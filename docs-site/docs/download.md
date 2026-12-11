@@ -1,0 +1,90 @@
+---
+title: 下载 FastPHP
+sidebar_position: 1
+---
+
+# 下载 FastPHP
+
+当前稳定版 **2.0.0**（2026-12-12）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
+
+## 1. 本地下载（立即可用）
+
+| 文件 | 内容 | 大小 |
+| --- | --- | --- |
+| [FastPHP-2.0.0-framework.zip](/download/FastPHP-2.0.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 85.4 KB / 50 个文件 |
+
+校验值（SHA256）：
+
+```text
+b4a3958d620e99c43007efef0e9bbe9356253d848e99114f3203a3a041d1202b
+```
+
+下载后核对：
+
+```bash
+# Windows PowerShell
+Get-FileHash .\FastPHP-2.0.0-framework.zip -Algorithm SHA256
+
+# macOS / Linux
+shasum -a 256 FastPHP-2.0.0-framework.zip
+```
+
+解压后就是这样：
+
+```text
+你的站点/
+├── index.php        入口
+├── .htaccess        Apache 重写规则
+├── composer.json
+├── fastphp/         框架核心（38 个文件）
+├── app/             应用目录：config.php、controllers、views、lang
+└── statics/         静态资源
+```
+
+把站点根目录指到这个文件夹，访问 `/?pathInfo=index` 就能看到欢迎页。
+
+## 2. GitHub
+
+```bash
+git clone https://github.com/adiljant/fastphp.git
+```
+
+## 3. Gitee（国内更快）
+
+```bash
+git clone https://gitee.com/adiljant/fastphp.git
+```
+
+## 4. Composer
+
+```bash
+composer require fastphp/fastphp
+```
+
+框架零强制依赖，不用 Composer 也能完整运行；包名以 Packagist 上登记的为准。
+
+## 版本与要求
+
+| 项目 | 2.0.0 |
+| --- | --- |
+| 发布日期 | 2026-12-12 |
+| PHP | >= 7.3，推荐 8.0+ |
+| 必需扩展 | 无；使用数据库需 `pdo_mysql` |
+| 可选扩展 | `mbstring`、`openssl`、`curl`、`fileinfo`、`gd`、`zip`、`exif`、`opcache` |
+| 许可 | Apache-2.0 |
+
+## 包里有什么
+
+- `fastphp/`：引导与常量、路由、`Controller` 基类、`Query` / `Model` / `Relation` / `Collection` / `Request` / `Response` / `Validate` / `Access`、三种缓存驱动、分页、模板渲染
+- `app/`：最小骨架，只有一个 `Index` 控制器和欢迎页
+- `MANIFEST.txt`：逐文件记录 SHA256 前 16 位与字节数，可逐项核对
+
+## 升级注意
+
+从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
+
+## 关于仓库地址
+
+- GitHub：[github.com/adiljant/fastphp](https://github.com/adiljant/fastphp)，已开放。
+- Gitee：镜像尚未创建，地址先按同名仓库预留；建好后即可直接 `clone`。
+- Composer：包名以 Packagist 登记为准，未发布前请用上面的本地 zip 或 Git 方式。

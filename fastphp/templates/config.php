@@ -1,0 +1,60 @@
+<?php
+/**
+ * FastPHP 全局配置文件
+ * @link      http://www.FastPHP.com
+ * @copyright Copyright (c) 2010-2020 FastPHP.com
+ * @license   http://www.FastPHP.com/license
+ * @package   FastPHP
+ * @author    haijun liu mail:5213606@qq.com
+ * @version   1.2.0
+ */
+return array(
+	//数据库配置
+	'db'                 => array(
+		'databaseType'   =>    'mysql',     // 数据库类型
+    	'host'           =>    '127.0.0.1', // 数据库主机地址
+    	'port'           =>    '3306',      // 数据库端口
+		'user'           =>    'root',      // 数据库账户
+		'pwd'            =>    'root',      // 数据库密码 
+		'dbname'         =>    'test',      // 数据库名称
+		'charset'        =>    'utf8',      // 字符集
+		'pre'            =>    ''           // 数据表统一前缀
+	),
+	// 缓存类型
+	'allowCacheType'     => array('file', 'memcache', 'redis'),
+	// 路由兜底：控制器/方法不存在时是否静默回退到 index（1.x 行为）
+	// 生产环境建议 false，返回 404 而不是把错误 url 当首页内容输出
+	'routeFallback'      => true,
+	// 缓存设置
+	'cache'             => array(
+		'type'          => 'file',
+		'host'          => '127.0.0.1', // 主机地址 [ 'memcache', 'redis' 需要设置 ]
+		'password'      => '', // 对应各类服务的密码, 为空代表不需要密码
+		'port'          => '6379', // 对应服务的端口
+		'pre'           => 'fastphp_'
+	),
+	// 权限控制（对应 FastPHP\tools\Access，详见开发手册「权限控制」一章）
+	// 不配置时权限类照常可用，只是没有任何权限来源，check() 一律不通过
+	'access'            => array(
+		'session'   => 'user',      // 登录用户保存在 session 里的键名
+		'uid'       => 'uid',       // 用户数组里的主键字段
+		'group'     => 'group',     // 用户数组里的用户组字段
+		'guest'     => 'guest',     // 未登录时视为的组
+		'super'     => 'admin',     // 超级组，默认拥有全部权限
+		'groups'    => array(       // 组名 => 权限列表（支持 post.add、post.*、*）
+			'guest'  => array(),
+			'user'   => array('post.add', 'post.edit.own', 'comment.add'),
+			'editor' => array('post.*', 'comment.*'),
+			'admin'  => array('*'),
+		),
+		'db'        => null,        // 可选：用户组表名，字段 name / rights / allow_ip
+		'loginUrl'  => null,        // 未登录且是页面请求时的跳转地址
+		'denyUrl'   => null,        // 无权限且是页面请求时的跳转地址
+		'token'     => false,       // 是否启用 CSRF，开启后表单需要带 _token
+		'tokenKey'  => '_token',
+		'tokenTtl'  => 7200,
+		'tokenOnce' => true,        // token 是否一次性
+		'ipAllow'   => array(),     // IP 白名单，支持 192.168.* 与 10.0.0.0/8
+		'ipDeny'    => array()      // IP 黑名单
+	)
+);

@@ -1,0 +1,406 @@
+---
+title: 模型 Model
+sidebar_position: 23
+---
+
+## 定义
+
+`app/models/article.php`：
+
+
+
+```
+<?php
+class Article extends Model {
+	protected $table = 'article';   // 不写则按类名推断：Article -> article
+	protected $pk    = 'id';
+}
+```
+
+用起来：
+
+
+
+```
+$m = model('article');               // 单例式取用
+$row = model('article')->find(1);    // 模型对象 | null
+$row = Article::find(1);             // 静态调用
+```
+
+`model()` 的加载顺序：`app/models/article.php` → `fastphp/models/article.php`。2.0 改成 app 优先，这样升级框架不会覆盖你的模型。
+
+模型类名就是文件名（驼峰首字母大写）：
+
+```
+class Article extends Model {}      // app/models/article.php
+```
+
+取模型写短名：`model('article')` 与 `model('Article')` 等价。
+
+关联同理：`belongsTo('user')` 直接命中 `app/models/user.php` 里的 `class User`。
+
+## 获取器：读的时候加工
+
+
+
+```
+class Article extends Model {
+	// 命名：get + 驼峰字段名 + Attr
+	public function getStatusAttr($value, $data){
+		$map = array(0 => '草稿', 1 => '已发布', 2 => '已下线');
+		return isset($map[$value]) ? $map[$value] : $value;
+	}
+	// 跨字段虚拟属性：数据库里没有 url 这一列
+	public function getUrlAttr($value, $data){
+		return '/article/'.$data['id'].'.html';
+	}
+}
+```
+
+
+
+```
+$row = model('article')->find(1);
+echo $row->status;             // 已发布
+echo $row->url;                // /article/1.html
+echo $row->toArray()['status'];// 也走获取器
+```
+
+> 虚拟属性（库里没这一列）在 2.0 可用，1.x 不行。这是 2.0 修的一个坑。
+
+## 修改器：写的时候加工
+
+
+
+```
+public function setTitleAttr($value, $data){
+	return trim($value);
+}
+public function setPasswordAttr($value, $data){
+	return password_hash($value, PASSWORD_DEFAULT);
+}
+```
+
+
+
+```
+$m = model('article');
+$m->title = '  带空格的标题  ';   // 落库自动 trim
+$m->save();
+```
+
+## 字段映射
+
+应对「数据库叫 `cate_id`，前端想叫 `category_id`」：
+
+
+
+```
+protected $map = array(
+	'cate_id'     => 'category_id',
+	'create_time' => 'created_at',
+);
+```
+
+
+
+```
+$m->fill(array('category_id' => 3));  // 自动还原成 cate_id 落库
+echo $m->category_id;                 // 读时自动映射
+print_r($m->toArray());               // 输出用别名键
+```
+
+## 类型转换与 JSON 字段
+
+
+
+```
+protected $casts = array(
+	'views'       => 'int',
+	'price'       => 'float',
+	'is_top'      => 'bool',
+	'create_time' => 'datetime',   // 时间戳 -> Y-m-d H:i:s
+	'config'      => 'json',
+);
+// 或者只标 JSON 列（等价于 casts = json）
+protected $json = array('extra', 'images');
+```
+
+
+
+```
+$m->extra = array('a' => 1, 'b' => array(2, 3));  // 自动 json_encode 落库
+$m->save();
+echo $m->extra['b'][0];   // 2，读出时自动 json_decode
+```
+
+## 自动时间戳
+
+
+
+```
+protected $autoWriteTimestamp = true;      // 开启
+protected $createTime = 'create_time';     // 新增时写
+protected $updateTime = 'update_time';     // 新增 + 更新都写
+protected $timestampType = 'int';          // int（默认）| datetime
+```
+
+也可以一行搞定类型：`protected $autoWriteTimestamp = 'datetime';`
+
+新增时不会覆盖已有的 `create_time`，只补空的。
+
+## 只读字段
+
+
+
+```
+protected $readonly = array('create_time', 'user_id');
+```
+
+更新时这些字段会被剔除，防住「表单偷偷带 `user_id` 改文章归属」这类越权。
+
+## 搜索器
+
+把「关键词 / 状态 / 时间区间」这类筛选条件写进模型，控制器只负责传参：
+
+
+
+```
+class Article extends Model {
+	public function searchTitleAttr($query, $value, $data){
+		if($value !== '' && !is_null($value)){
+			$query->where('title', 'like', '%'.$value.'%');
+		}
+	}
+	public function searchStatusAttr($query, $value, $data){
+		if($value !== '' && !is_null($value)){$query->where('status', $value);}
+	}
+	public function searchCreateTimeAttr($query, $value, $data){
+		if(!empty($value[0]) && !empty($value[1])){
+			$query->whereBetween('create_time', array(strtotime($value[0]), strtotime($value[1])));
+		}
+	}
+}
+```
+
+
+
+```
+// 控制器
+$query = Article::withSearch(array('title', 'status'), $this->request()->param());
+$list  = $query->order('id', 'desc')->paginate(15);
+```
+
+空值不会生效，所以「用户没填就不筛选」是自动的。
+
+## 查询范围
+
+
+
+```
+protected function scopePublished($query){
+	$query->where('status', 1);
+}
+protected function scopeCate($query, $cateId){
+	$query->where('cate_id', $cateId);
+}
+```
+
+三种调用方式：
+
+
+
+```
+Article::scope('published')->select();      // 显式
+Article::published()->select();             // 静态魔法
+model('article')->published()->cate(2)->select();// 实例链式
+```
+
+## 模型事件
+
+
+
+```
+class Article extends Model {
+	protected $event = array(
+		'before_insert' => 'fillSlug',
+		'after_insert'  => 'clearCache',
+	);
+	protected function fillSlug($model){
+		if(empty($model->slug)){$model->slug = md5($model->title);}
+	}
+	protected function clearCache($model){ /* ... */ }
+	// 也可以直接用方法名约定，不写 $event
+	protected function onBeforeUpdate($model){ /* ... */ }
+}
+```
+
+可用事件：`before_write`、`after_write`、`before_insert`、`after_insert`、`before_update`、`after_update`、`before_delete`、`after_delete`。
+
+## 软删除
+
+
+
+```
+protected $softDelete = true;
+protected $deleteTime = 'delete_time';
+```
+
+> 表结构建议
+> `delete_time INT UNSIGNED NULL DEFAULT NULL`
+> （与 ThinkPHP 一致）。如果你的列是
+> `NOT NULL DEFAULT 0`
+> ，2.0 也兼容查询，但
+> `restore()`
+> 会失败 —— 迁移时把列改成可空。
+
+
+
+```
+$m = model('article')->find(1);
+$m->delete();          // UPDATE ... SET delete_time = now()
+$m->trashed();         // true
+$m->restore();         // 恢复
+$m->forceDelete();     // 真删
+// 查询侧自动过滤
+model('article')->select();                  // delete_time IS NULL
+model('article')->withTrashed()->select();    // 含已删
+model('article')->onlyTrashed()->select();    // 只看已删
+```
+
+软删除条件拼在 `Query::buildWhere()` 里，`count()`、`paginate()`、关联查询都会自动带上，不用每处手写。
+
+## 延迟写入
+
+一次请求里要改很多行（浏览量、最后活跃时间），不想每次都发 SQL：
+
+
+
+```
+$m = model('article')->find(1);
+$m->views = $m->views + 1;
+$m->lazySave();     // 进队列
+// 请求结束时自动 flush；也可以手动
+\FastPHP\tools\Model::flushLazy();
+```
+
+同一主键多次入队只保留最后一次，最终只写一条 SQL。失败会 `error_log`，不影响主流程。
+
+## 虚拟模型
+
+把「计算结果 / 外部接口 / 多表聚合」包装成模型的样子，享受获取器和 `toArray()`：
+
+
+
+```
+class Stat extends Model {
+	protected $virtual = true;   // 没有数据表
+	public function dashboard(){
+		$m = new self();
+		$m->setRawData(array(
+			'user_total'    => 1024,
+			'article_total' => 5600,
+			'today_total'   => 38,
+		));
+		return $m;
+	}
+	public function getUserTotalAttr($value, $data){
+		return number_format($value);
+	}
+}
+```
+
+
+
+```
+$stat = (new Stat())->dashboard();
+echo $stat->user_total;   // 1,024
+print_r($stat->toArray());
+```
+
+虚拟模型调用 `newQuery()` 会抛异常，从设计上就不允许它误操作数据库。
+
+## 实体模型与 save 的判定
+
+`find()` 出来的对象 `exists() === true`，`new` 出来的是 `false`。同一个 `save()` 靠这个状态决定 INSERT 还是 UPDATE：
+
+
+
+```
+$m = new Article();
+$m->title = '新文章';
+$m->save();          // INSERT
+$m = Article::find(1);
+$m->title = '改标题';
+$m->save();          // UPDATE
+```
+
+## 在模型里校验
+
+
+
+```
+$m = model('article');
+$m->fill($this->request()->param());
+if(!$m->validate(array(
+	'title'  => 'require|length:2,50',
+	'status' => 'require|in:0,1,2',
+))){
+	echo $m->error;   // 第一条错误信息
+	exit;
+}
+$m->save();
+```
+
+
+
+***
+
+## 数据集 Collection
+
+模型查询返回的不是裸数组，而是 `Collection`（数据集）：既能当数组用，也能链式加工。
+
+```php
+$list = Article::where('status', 1)->select();
+
+foreach($list as $item){          // 可迭代
+	echo $item->title;
+}
+count($list);                     // 可计数
+$list[0]->title;                  // 可按下标取
+$list->first();                   // 第一条
+$list->last();                    // 最后一条
+$list->isEmpty();                 // 是否为空
+```
+
+常用方法（除 `each` / `push` 外都返回新集合，不破坏原数据）：
+
+| 方法 | 说明 | 示例 |
+| --- | --- | --- |
+| `all()` / `toArray()` | 转成数组（模型会逐个 `toArray()`） | `$list->toArray()` |
+| `column('title')` | 取一列 | `$list->column('title')` |
+| `column('title', 'id')` | 取一列并以 id 为键 | `$list->column('title', 'id')` |
+| `map(闭包)` | 逐条转换 | `$list->map(function($m){ return $m->id; })` |
+| `filter(闭包)` | 过滤 | `$list->filter(function($m){ return $m->status == 1; })` |
+| `each(闭包)` | 逐条执行（就地） | `$list->each(function($m){ $m->hit(); })` |
+| `sum('view')` | 求和 | `$total = $list->sum('view')` |
+| `avg/max/min('view')` | 平均 / 最大 / 最小 | `$list->max('view')` |
+| `chunk(100, 闭包)` | 分批处理，导出大表时用 | `$list->chunk(100, function($part){ ... })` |
+| `merge(集合或数组)` | 合并 | `$list->merge($other)` |
+| `push($item)` | 追加一条 | `$list->push($m)` |
+| `where('status', 1)` | 在已取回的数据里筛 | `$list->where('status', 1)` |
+
+返回类型一览：
+
+| 调用 | 返回 |
+| --- | --- |
+| `Article::select()` / `Article::where(...)->select()` | `Collection` |
+| `Article::find(1)` | 模型对象，找不到为 `null` |
+| `db('article')->select()` | 数组（查询构造器层不做包装） |
+| `db('article')->find()` | 数组 |
+
+接口里直接输出：
+
+```php
+return json($list->toArray());        // 或者 json_encode($list)，集合实现了 JsonSerializable
+```

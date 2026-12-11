@@ -1,0 +1,37 @@
+# ---- 依赖 ----
+node_modules/
+docs-site/node_modules/
+
+# ---- 构建与缓存 ----
+docs-site/build/
+docs-site/.docusaurus/
+.cache/
+
+# ---- 打包中间产物、历史备份与本地改稿脚本 ----
+build/
+*.zip
+!docs-site/static/download/*.zip
+
+# ---- 本地环境配置 ----
+app/config.php
+
+# ---- 运行时 ----
+sessions/
+tests/sessions/
+storage_php_server.log
+storage_php_server.err
+
+# ---- 旧版本备份（含旧品牌源码，不入库）----
+legacy_1.2.2/
+
+# ---- 解压出来的发行包副本（从 zip 可随时恢复）----
+FastPHP-2.0.0-framework/
+FastPHP-2.0.0/
+FastPHP-2.0.0-docs/
+
+# ---- 编辑器与系统 ----
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+desktop.ini

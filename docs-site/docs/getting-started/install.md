@@ -1,0 +1,121 @@
+---
+title: 安装与第一个页面
+sidebar_position: 2
+---
+
+## 环境要求
+
+
+
+* PHP >= 7.3，开启 `pdo_mysql`（MySQL）或 `pdo_sqlsrv`（SQL Server）、`mbstring`
+
+* Web 服务器：Nginx / Apache / IIS 均可；本地可用 `php -S`
+
+* 数据库：MySQL 5.5+ / MariaDB 10+
+
+## 三步跑起来
+
+**第一步**，把框架包解压到站点根目录，结构如下：
+
+
+
+```
+你的站点/
+├── index.php
+├── .htaccess
+├── fastphp/
+└── app/            ← 第一次访问会自动创建
+```
+
+**第二步**，改 `index.php`（一般不用改，只确认路径）：
+
+
+
+```
+<?php
+define('FP_DEBUG',     true);   // 开发期开，上线关
+define('FP_SHOWERROR', true);   // 开发期开，上线关
+define('FP_VIEW_TYPE', 'dir');  // 模板用目录形式：views/控制器/方法.php
+include 'fastphp/FastPHP.php';
+```
+
+**第三步**，浏览器访问站点根目录。框架检测到没有 `app/` 会自动生成骨架，然后看到 FastPHP 欢迎页。
+
+接着建 `app/config.php` 填数据库：
+
+
+
+```
+<?php
+return array(
+	'db' => array(
+		'host'         => '127.0.0.1',
+		'port'         => 3306,
+		'dbname'       => 'myapp',
+		'user'         => 'root',
+		'pwd'          => '你的密码',
+		'charset'      => 'utf8mb4',
+		'pre'          => 'pg_',        // 表前缀，没有就留空
+		'databaseType' => 'mysql',
+	),
+);
+```
+
+## 写第一个控制器
+
+`app/controllers/index.php`：
+
+
+
+```
+<?php
+class Index extends Controller {
+	public function index(){
+		$list = db('article')->where('status', 1)->order('id', 'desc')->limit(10)->select();
+		$this->assign('list', $list);
+		$this->assign('title', '最新文章');
+		// 不需要手动 display()，FP_AUTO_DISPLAY 为 true 时框架自动渲染
+	}
+}
+```
+
+`app/views/index/index.php`：
+
+
+
+```
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title><?php echo e($this->title); ?></title></head>
+<body>
+	<h1><?php echo e($this->title); ?></h1>
+	<ul>
+	<?php foreach($this->list as $row){ ?>
+		<li><a href="<?php echo u('article', 'detail', $row['id']); ?>"><?php echo e($row['title']); ?></a></li>
+	<?php } ?>
+	</ul>
+</body>
+</html>
+```
+
+访问 `http://你的域名/`，列表就出来了。
+
+> 模板里所有变量都挂在
+> `$this->`
+> 上，这是 FastPHP 一贯的约定，2.0 没有改。
+
+## 用内置服务器快速验证（不装 Nginx 也能测）
+
+
+
+```
+cd /path/to/site
+php -S 127.0.0.1:8899
+# 访问 http://127.0.0.1:8899/index.php?pathInfo=index/index
+```
+
+内置服务器不读 `.htaccess`，所以要带上 `?pathInfo=`。想用「干净 URL」，见[部署上线](/docs/deploy)的伪静态一节。
+
+
+
+***

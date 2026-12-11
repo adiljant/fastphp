@@ -1,0 +1,117 @@
+/**
+ * FastPHP 文档站样式
+ * 主色采用青绿，与框架官网基调一致，避免大面积紫蓝。
+ */
+
+:root {
+  --ifm-color-primary: #0f766e;
+  --ifm-color-primary-dark: #0d6a63;
+  --ifm-color-primary-darker: #0c645d;
+  --ifm-color-primary-darkest: #0a5250;
+  --ifm-color-primary-light: #11827a;
+  --ifm-color-primary-lighter: #128a80;
+  --ifm-color-primary-lightest: #159a8e;
+  --ifm-code-font-size: 92%;
+  --ifm-font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue',
+    Arial, sans-serif;
+  --ifm-font-family-monospace: 'JetBrains Mono', Consolas, 'Courier New',
+    Menlo, Monaco, monospace;
+  --ifm-heading-font-weight: 700;
+  --docusaurus-highlighted-code-line-bg: rgba(15, 118, 110, 0.12);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #4ecdc4;
+  --ifm-color-primary-dark: #38c5bb;
+  --ifm-color-primary-darker: #2fc0b6;
+  --ifm-color-primary-darkest: #279f97;
+  --ifm-color-primary-light: #66d4cd;
+  --ifm-color-primary-lighter: #72d8d1;
+  --ifm-color-primary-lightest: #95e2dc;
+  --docusaurus-highlighted-code-line-bg: rgba(78, 205, 196, 0.18);
+}
+
+/* 正文可读性 */
+.markdown p,
+.markdown li {
+  line-height: 1.75;
+}
+
+.markdown table {
+  display: table;
+  width: 100%;
+  font-size: 0.94rem;
+}
+
+.markdown table th {
+  background: var(--ifm-table-stripe-background);
+  font-weight: 600;
+}
+
+/* 代码块圆角与细边框 */
+.theme-code-block {
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 8px;
+}
+
+/* 行内代码在中文里不加过多留白 */
+code {
+  padding: 0.12rem 0.35rem;
+  border-radius: 4px;
+}
+
+/* 侧边栏分类标题 */
+.menu__list-item-collapsible > .menu__link {
+  font-weight: 600;
+}
+
+/* 首页 Hero */
+.hero--pg {
+  padding: 5rem 0 4rem;
+  background: linear-gradient(160deg, #0f766e 0%, #0b5a55 55%, #083f3c 100%);
+  color: #fff;
+}
+
+.hero--pg .hero__title {
+  font-size: 2.8rem;
+  letter-spacing: 0.5px;
+}
+
+.hero--pg .hero__subtitle {
+  font-size: 1.15rem;
+  opacity: 0.9;
+  margin-top: 0.75rem;
+}
+
+.hero--pg code {
+  background: rgba(255, 255, 255, 0.14);
+  color: #eafffd;
+}
+
+.pg-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin: 2.5rem 0;
+}
+
+.pg-card {
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 10px;
+  padding: 1.1rem 1.25rem;
+  background: var(--ifm-background-surface-color);
+}
+
+.pg-card h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.02rem;
+  color: var(--ifm-color-primary);
+}
+
+.pg-card p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ifm-color-emphasis-700);
+  line-height: 1.6;
+}

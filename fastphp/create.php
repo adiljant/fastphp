@@ -1,0 +1,106 @@
+<?php
+/**
+ * 项目基础构建
+ * @link      http://www.FastPHP.com
+ * @copyright Copyright (c) 2010-2018 FastPHP.
+ * @license   http://www.FastPHP.com/license
+ * @author    haijun liu mail:5213606@qq.com
+ * @version   1.1 Beta
+ */
+function create_app(){
+	//创建外层目录
+	mkdir(FP_PATH, 0777, true);
+	create_app_index_html(FP_PATH);
+	//创建控制器
+	mkdir(FP_PATH.'/'.FP_CONTROLLER, 0777, true);
+	create_app_index_html(FP_PATH.'/'.FP_CONTROLLER);
+	create_app_index_controller();
+	//创建视图
+	mkdir(FP_PATH.'/'.FP_VIEW, 0777, true);
+	create_app_index_html(FP_PATH.'/'.FP_VIEW);
+	create_app_index_view();
+	//创建模型目录（2.0：模型的默认搜索位置，优先于 fastphp/models）
+	mkdir(FP_PATH.'/models', 0777, true);
+	create_app_index_html(FP_PATH.'/models');
+	//创建验证器目录（2.0：控制器 / 模型 / 验证器统一「只写类名、不带后缀」）
+	mkdir(FP_PATH.'/'.FP_VALIDATOR, 0777, true);
+	create_app_index_html(FP_PATH.'/'.FP_VALIDATOR);
+	//创建语言包
+	mkdir(FP_PATH.'/'.FP_LANG_PACKAGE, 0777, true);
+	create_app_index_html(FP_PATH.'/'.FP_LANG_PACKAGE);
+	create_app_lang();
+	//创建分组配置
+	file_put_contents(FP_PATH.'/'.FP_CONF, '<?php return array();?>');
+	//路由文件
+	file_put_contents(FP_PATH.'/router.php', '<?php return array();?>');
+	//伪静态文件（写到站点根目录；已存在则保留用户的版本）
+	if(!is_file(FP_ROOT.FP_DS.'.htaccess')){
+	file_put_contents(FP_ROOT.FP_DS.'.htaccess', '<IfModule mod_rewrite.c>
+RewriteEngine on
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
+</IfModule>');
+	}
+}
+
+function create_app_index_html($dir){
+	file_put_contents($dir.'/index.html', '<html></html>');
+}
+
+function create_app_index_controller(){
+	/* 2.0：控制器类名就是 Index，不加 Controller 后缀；
+	   文件仍叫 index.php，自动加载会按大小写回退找到它。 */
+	$str = '<?php
+/*
+FastPHP.com 轻快的实力派！
+
+控制器命名：文件 app/controllers/index.php，类 class Index extends Controller
+*/
+class Index extends Controller{
+	
+	//__init 函数会在控制器被创建时自动运行用于初始化工作，如果您要使用它，请按照以下格式编写代码即可：
+	/*
+	public function __init(){
+		parent::__init();
+		//your code ......
+	}
+	*/
+	public function index(){
+		//系统会自动调用视图 index_index.php
+	}
+	
+}';
+	file_put_contents(FP_PATH.'/'.FP_CONTROLLER.'/index.php', $str);
+}
+
+function create_app_index_view(){
+	$str = '<?php if(!defined(\'FP_VERSION\')){exit;}?>
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>welcome to FastPHP</title>
+</head>
+<body>
+	<div style="font-size:22px; line-height:1.8em; font-family:微软雅黑; padding:100px;">
+		<span style="font-size:60px; font-family:微软雅黑;">(: </span><br />
+		Welcome to FastPHP ! <a href="http://www.fastphp.com" target="_blank">访问官网</a>
+	</div>
+</body>
+</html>';
+	if(FP_VIEW_TYPE == 'file'){
+		file_put_contents(FP_PATH.'/'.FP_VIEW.'/index_index.php', $str);
+	}else{
+		mkdir(FP_PATH.'/'.FP_VIEW.'/index', 0777, true);
+		file_put_contents(FP_PATH.'/'.FP_VIEW.'/index/index.php', $str);
+	}
+}
+
+function create_app_lang(){
+	$str = "<?php
+return array(
+	'APP_NAME'     => 'FastPHP',
+);";
+	file_put_contents(FP_PATH.'/'.FP_LANG_PACKAGE.'/zh.php', $str);
+}

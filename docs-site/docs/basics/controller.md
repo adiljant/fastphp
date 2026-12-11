@@ -1,0 +1,95 @@
+---
+title: 控制器 Controller
+sidebar_position: 20
+---
+
+## 最小控制器
+
+
+
+```
+<?php
+class Article extends Controller {
+	public function index(){}
+	public function detail(){}
+}
+```
+
+文件名 = 控制器名 + `.php`，类名 = 控制器名 + `Controller`，两者大小写都要对上（Linux 区分大小写）。
+
+## 生命周期
+
+
+
+```
+入口 index.php
+  → router() 解析 pathInfo
+  → require app/controllers/xxx.php
+  → new Index()
+  → __init()              公共初始化（登录校验、公共变量）
+  → 目标方法()
+  → display()             仅 FP_AUTO_DISPLAY = true
+```
+
+`__init()` 里必须调用 `parent::__init()`，否则 `$this->db`、`$this->templateDir` 不会初始化：
+
+
+
+```
+public function __init(){
+	parent::__init();
+	if(empty($_SESSION['admin_id'])){$this->redirect(u('user', 'login'));}
+}
+```
+
+## 输出与跳转
+
+
+
+```
+$this->assign('list', $list);              // 模板变量
+$html = $this->fetch();                    // 渲染成字符串（不输出）
+$this->display();                          // 直接输出
+$this->redirect('/login');                 // 302 跳转并 exit
+$this->json($data);                        // {"status":"ok","data":...}
+$this->json($data, 'error', 400);          // 2.0：自定义 type 和状态码
+$this->success('保存成功', array('id' => 3), '/article');
+$this->error('标题不能为空');               // 接口出 JSON，页面出提示页
+```
+
+`success()` / `error()` 会自动判断：AJAX、`FP_AUTO_DISPLAY = false`、`Accept: application/json` 三种情况出 JSON，其余出带跳转的提示页。
+
+## 常用属性
+
+
+
+```
+class Article extends Controller {
+	public $tableName = 'article';   // __init 后 $this->db 自动就绪
+	public $tableKey  = 'id';
+	public $order     = 'id desc';
+	public function index(){
+		$list = $this->dataList(15);        // 分页列表，分页对象在 $this->pager
+		$this->pager;                       // 分页对象
+		$row  = $this->getDataById();       // 用 $gets[0] 取一条
+	}
+}
+```
+
+## 基类方法不能被当成接口
+
+下面这些是基类方法，URL 里写它们会被拦回 `index`，防止把内部方法暴露出去：
+
+
+
+```
+__init display json dataList getDataById getDefaultVal skipToIndex
+getCacher cache clearCache removeCache initVal intVal
+assign fetch redirect success error request validate isPost isGet isAjax
+```
+
+所以你**不能**写 `?pathInfo=admin/success`。需要同名动作时换个方法名（如 `doSuccess`）。
+
+
+
+***

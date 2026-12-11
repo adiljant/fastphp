@@ -1,0 +1,23 @@
+{
+    "name": "shenhai/fastphp",
+    "description": "FastPHP 2.0 - 轻量、零强制依赖、多入口的 PHP 框架（数据库分层 / 关联查询 / 模型特性 / Request-Response-Validate）",
+    "keywords": [
+        "fastphp",
+        "framework",
+        "mvc",
+        "lightweight"
+    ],
+    "version": "2.0.0",
+    "authors": [
+        {
+            "name": "hcoder",
+            "email": "5213606@qq.com",
+            "homepage": "http://www.fastphp.com"
+        }
+    ],
+    "require": {
+        "php": ">=7.3"
+    },
+    "license": "Apache-2.0",
+    "homepage": "https://github.com/adiljant/fastphp"
+}

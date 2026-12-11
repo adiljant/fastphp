@@ -1,0 +1,175 @@
+# FastPHP 2.0
+
+**轻快的实力派 · 零依赖 PHP MVC 框架**
+
+FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即路由 / 函数式助手 / 轻量」这些传统风格的前提下，按 ThinkPHP 的现代工程实践重写的一版。它不是 1.x 的补丁包，API 命名与基类都对齐了 ThinkPHP，旧别名一律不再提供。
+
+- 版本：2.0.0
+- 环境：PHP 7.3+（推荐 8.1+），只需 PDO 与对应数据库驱动，不需要 Composer
+- 仓库：<https://github.com/adiljant/fastphp>
+- 许可：见 `composer.json`
+
+---
+
+## 特性
+
+**数据库三层**
+
+| 层 | 类 | 职责 |
+|---|---|---|
+| 连接 | `FastPHP\tools\Connection` | 建连、预处理、事务、断线重连 |
+| 构造 | `FastPHP\tools\Query` | 链式构造、条件 DSL、聚合、分页、`toSql()` |
+| 门面 | `FastPHP\tools\Db` | `db('article')` 的落地实现，自动绑定连接 |
+| 模型 | `FastPHP\tools\Model` | 业务语义：获取器、关联、软删除、事件…… |
+
+条件支持关联数组与运算符 DSL 混写，字段名走白名单，值全部走 PDO 预处理：
+
+```php
+db('article')
+    ->where(array('status' => 1, 'views' => array('>=' => 100)))
+    ->where('title', 'like', '%PHP%')
+    ->order('id desc')
+    ->limit(10)
+    ->select();
+```
+
+**模型能力**：获取器、修改器、搜索器、字段映射、自动时间戳、虚拟模型、实体模型、模型事件、只读字段、查询范围、数据集 `Collection`、JSON 字段、延迟写入、软删除、关联（`hasOne` / `hasMany` / `belongsTo` / `belongsToMany`，支持 `with()` 预载与 `withCount()`）。
+
+**请求响应**：`Request` 支持点语法取参、参数合并、类型转换；`Response` 统一 JSON / 跳转 / 下载 / 状态码。
+
+**验证器**：规则字符串（`require|max:25|unique:user`）、场景、批量验证、闭包规则、自定义消息与字段描述。
+
+**权限控制**：`Access` 参考 Typecho 的权限设计，覆盖登录态、用户组权限（支持 `post.*` 通配）、CSRF token、IP 白黑名单、资源归属判断；权限表可写配置，也可直接读库。
+
+**其它**：文件 / Memcache / Redis 三种缓存驱动、分页 `page()` / `paginate()`、语言包、trace 调试面板、脚手架 `create_app()`（首次访问自动生成 app 目录）。
+
+---
+
+## 快速开始
+
+1. 把包内文件放到站点根目录（`index.php` 与 `fastphp/` 同级）。
+2. 配好 Web 服务器：Nginx 用 `try_files $uri $uri/ /index.php?pathInfo=$uri&$args;`，Apache 用包内 `.htaccess`。
+3. 浏览器访问站点根目录。首次访问会自动生成 `app/` 骨架并显示欢迎页。
+4. 需要数据库时，改 `app/config.php` 里的 `db` 段即可。
+
+```php
+// app/config.php
+return array(
+    'db' => array(
+        'databaseType' => 'mysql',
+        'host'         => '127.0.0.1',
+        'port'         => 3306,
+        'user'         => 'root',
+        'pwd'          => '',
+        'dbname'       => 'demo',
+        'charset'      => 'utf8mb4',
+        'pre'          => 'pg_',
+    ),
+);
+```
+
+URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detail/12`。
+
+---
+
+## 目录结构
+
+```
+├── index.php                  入口文件
+├── .htaccess                  Apache 伪静态
+├── fastphp/                  框架核心
+│   ├── FastPHP.php           引导、路由、Controller 基类
+│   ├── functions.php     助手函数与自动加载
+│   ├── config.php             框架默认配置
+│   ├── create.php        app 骨架脚手架
+│   ├── templates/             错误页、trace 面板
+│   └── tools/                 Connection / Query / Model / Relation / Request / Response / Validate / Access / 缓存驱动
+├── app/                       应用目录（首次访问自动生成）
+│   ├── config.php             应用配置（覆盖框架默认值）
+│   ├── router.php             自定义路由
+│   ├── controllers/           控制器
+│   ├── models/                模型
+│   ├── validators/            验证器
+│   ├── views/                 视图
+│   └── lang/                  语言包
+├── docs/                      四份文档（开发手册 / API / 变更记录 / 升级计划）
+├── docs-site/                 Docusaurus 文档站源码
+├── statics/                   trace 面板静态资源
+└── tests/                     自检脚本
+```
+
+`app/` 之外的 `admin/`、`api/` 是同一套框架的其它入口，各自有独立的 `app` 目录与配置，互不影响。
+
+---
+
+## 命名规范
+
+| 对象 | 规则 | 例子 |
+|---|---|---|
+| 类 | 驼峰，首字母大写 | `Controller`、`Model`、`Article`、`Db` |
+| 函数 | 小写 + 下划线 | `get_client_ip`、`router`、`set_session` |
+| 方法与属性 | 小驼峰 | `getUserName`、`tableName`、`instance` |
+| 魔术方法 | `__` 开头 | `__call`、`__get`、`__construct` |
+| 文件名 | 小写 | `article.php`、`user.php` |
+
+**控制器 / 模型 / 验证器的类名与文件名严格一致，且都不带 `Controller` / `Model` / `Validate` 后缀**：
+
+```php
+// app/controllers/article.php
+class Article extends Controller { }
+
+// app/models/article.php
+class Article extends Model { }
+
+// app/validators/article.php  —— 与模型同名时用命名空间隔离
+namespace app\validators;
+class Article extends \FastPHP\tools\Validate { }
+```
+
+---
+
+## 文档
+
+| 文档 | 说明 |
+|---|---|
+| [开发手册](docs/FastPHP-2.0-开发手册.md) | 上手、路由、控制器、视图、数据库、模型、验证、部署、排错 |
+| [API 文档](docs/FastPHP-2.0-API文档.md) | 查询构造器、模型、验证器、助手函数逐条 API |
+| [变更记录](docs/FastPHP-2.0-变更记录.md) | 2.0 相对 1.2.2 的全部改动与迁移映射 |
+| [升级计划](docs/FastPHP-2.0-升级计划.md) | 缺陷清单、设计方案、路线图 |
+| [文档站](docs-site/README.md) | Docusaurus 站点，`npm install && npm start` 本地预览 |
+
+---
+
+## 自检
+
+```bash
+php tests/sql_compile_test.php   # 12 项，SQL 构造与安全
+php tests/unit_test.php          # 40 项，模型 / 验证 / 请求响应
+php tests/access_test.php        # 64 项，权限控制
+php tests/access_http_test.php   # 24 项，需站点已运行
+```
+
+需要数据库的端到端自检：配好 `app/config.php` 后访问 `?pathInfo=selftest`，73 项断言。
+
+---
+
+## 与 1.2.2 的关系
+
+2.0 继承了 FastPHP 的设计宗旨与代码风格，但没有保留 1.x 的类名别名与方法别名。升级时的对应关系：
+
+| 1.2.2 | 2.0 |
+|---|---|
+| `class indexController extends controller` | `class Index extends Controller` |
+| `class Article extends model` | `class Article extends Model` |
+| `$db->fetchAll()` | `$db->select()` |
+| `$db->fetch()` | `$db->find()` |
+| `$db->add()` | `$db->insert()` |
+| `$this->tableName` | `$this->table` |
+
+完整清单见[变更记录](docs/FastPHP-2.0-变更记录.md)。
+
+---
+
+## 关于
+
+FastPHP 由 haijun liu（5213606@qq.com）创建，官网 <http://www.fastphp.com>。2.0 在其 1.2.2 基础上重写，保留原有版权与许可声明。

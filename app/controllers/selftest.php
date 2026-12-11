@@ -1,0 +1,764 @@
+<?php
+/**
+ * FastPHP 2.0 站点自检
+ * 访问：/index.php?pathInfo=selftest        HTML 报告
+ *      /index.php?pathInfo=selftest/api    JSON 报告
+ *
+ * 说明：本控制器会重建测试数据（truncate + insert），只用于测试站点。
+ */
+class Selftest extends Controller {
+
+	private $results = array();
+	private $pass    = 0;
+	private $fail    = 0;
+	public  $trace   = false;
+
+	public function index(){
+		$this->run();
+		$this->renderHtml();
+		exit;
+	}
+
+	public function api(){
+		$this->run();
+		$this->json(array(
+			'ok'      => $this->fail === 0,
+			'pass'    => $this->pass,
+			'fail'    => $this->fail,
+			'total'   => $this->pass + $this->fail,
+			'php'     => PHP_VERSION,
+			'results' => $this->results,
+		));
+		exit;
+	}
+
+	/* ================== 断言工具 ================== */
+
+	private function ok($name, $cond, $extra = ''){
+		$cond = (bool)$cond;
+		if($cond){$this->pass++;}else{$this->fail++;}
+		$this->results[] = array(
+			'name' => $name,
+			'pass' => $cond,
+			'extra'=> $cond ? '' : (string)$extra,
+		);
+		return $cond;
+	}
+
+	private function section($name){
+		$this->results[] = array('name' => $name, 'section' => true, 'pass' => true);
+	}
+
+	private function attempt($name, \Closure $fn){
+		try{
+			$r = $fn();
+			if($r === true){$this->ok($name, true);}
+			elseif($r === null){$this->ok($name, true);}
+			else{$this->ok($name, false, is_string($r) ? $r : json_encode($r, JSON_UNESCAPED_UNICODE));}
+		}catch(\Throwable $e){
+			$this->ok($name, false, get_class($e).': '.$e->getMessage());
+		}
+	}
+
+	/* ================== 数据准备 ================== */
+
+	private function resetData(){
+		db('article')->truncate();
+		db('comment')->truncate();
+		db('article_tag')->truncate();
+		db('user')->truncate();
+		db('tag')->truncate();
+		db('cate')->truncate();
+
+		db('cate')->insertAll(array(
+			array('id' => 1, 'name' => '框架', 'sort' => 10),
+			array('id' => 2, 'name' => '数据库', 'sort' => 20),
+			array('id' => 3, 'name' => '前端', 'sort' => 30),
+		));
+		db('user')->insertAll(array(
+			array('id' => 1, 'nickname' => '张三', 'avatar' => '/a.png', 'status' => 1, 'create_time' => 1700000000),
+			array('id' => 2, 'nickname' => '李四', 'avatar' => '/b.png', 'status' => 1, 'create_time' => 1700000100),
+			array('id' => 3, 'nickname' => '王五', 'avatar' => '/c.png', 'status' => 0, 'create_time' => 1700000200),
+		));
+		db('tag')->insertAll(array(
+			array('id' => 1, 'name' => 'php'),
+			array('id' => 2, 'name' => 'mysql'),
+			array('id' => 3, 'name' => 'orm'),
+		));
+		db('article')->insertAll(array(
+			array('id' => 1, 'cate_id' => 1, 'user_id' => 1, 'title' => 'PHP 框架入门', 'content' => 'x', 'views' => 100, 'status' => 1, 'is_top' => 1, 'price' => 9.90, 'create_time' => 1700000000, 'update_time' => 1700000000),
+			array('id' => 2, 'cate_id' => 1, 'user_id' => 2, 'title' => 'PHP 数组条件',   'content' => 'x', 'views' => 200, 'status' => 1, 'is_top' => 0, 'price' => 0,    'create_time' => 1700000010, 'update_time' => 1700000010),
+			array('id' => 3, 'cate_id' => 2, 'user_id' => 1, 'title' => 'MySQL 索引优化', 'content' => 'x', 'views' => 300, 'status' => 1, 'is_top' => 0, 'price' => 0,    'create_time' => 1700000020, 'update_time' => 1700000020),
+			array('id' => 4, 'cate_id' => 2, 'user_id' => 3, 'title' => 'ThinkPHP 对比',  'content' => 'x', 'views' => 50,  'status' => 0, 'is_top' => 0, 'price' => 0,    'create_time' => 1700000030, 'update_time' => 1700000030),
+			array('id' => 5, 'cate_id' => 3, 'user_id' => 2, 'title' => 'CSS 布局',       'content' => 'x', 'views' => 80,  'status' => 2, 'is_top' => 0, 'price' => 0,    'create_time' => 1700000040, 'update_time' => 1700000040),
+		));
+		db('comment')->insertAll(array(
+			array('id' => 1, 'article_id' => 1, 'user_id' => 2, 'content' => '写得好', 'create_time' => 1700000100),
+			array('id' => 2, 'article_id' => 1, 'user_id' => 3, 'content' => '学习了', 'create_time' => 1700000200),
+			array('id' => 3, 'article_id' => 2, 'user_id' => 1, 'content' => 'mark',   'create_time' => 1700000300),
+		));
+		db('article_tag')->insertAll(array(
+			array('article_id' => 1, 'tag_id' => 1, 'sort' => 1),
+			array('article_id' => 1, 'tag_id' => 2, 'sort' => 2),
+			array('article_id' => 2, 'tag_id' => 2, 'sort' => 1),
+		));
+	}
+
+	/* ================== 全部用例 ================== */
+
+	private function run(){
+		try{
+			$this->resetData();
+		}catch(\Throwable $e){
+			$this->ok('测试数据初始化（连库）', false, get_class($e).': '.$e->getMessage());
+			return;
+		}
+
+		$this->testQuery();
+		$this->testModel();
+		$this->testRelation();
+		$this->testScopeSearch();
+		$this->testPaginate();
+		$this->testTransaction();
+		$this->testLazy();
+		$this->testValidate();
+		$this->testRequestResponse();
+		$this->testVirtualAndCollection();
+		$this->testSecurity();
+	}
+
+	/* ---------- 查询构造器 ---------- */
+
+	private function testQuery(){
+		$this->section('查询构造器 Query');
+
+		$this->attempt('where 字段/值', function(){
+			return db('cate')->where('name', '框架')->count() === 1;
+		});
+		$this->attempt('where 运算符 >=', function(){
+			return db('article')->where('views', '>=', 200)->count() === 2;
+		});
+		$this->attempt('数组条件：多运算符同字段', function(){
+			$n = db('article')->where(array('views' => array('>=' => 100, '<=' => 250)))->count();
+			return $n === 2 ? true : '实际 '.$n;
+		});
+		$this->attempt('数组条件：in', function(){
+			return db('article')->where(array('id' => array('in' => array(1, 3, 5))))->count() === 3;
+		});
+		$this->attempt('数组条件：like', function(){
+			// 命中：PHP 框架入门 / PHP 数组条件 / ThinkPHP 对比
+			return db('article')->where(array('title' => array('like' => '%PHP%')))->count() === 3;
+		});
+		$this->attempt('数组条件：between', function(){
+			return db('article')->where(array('views' => array('between' => array(80, 200))))->count() === 3;
+		});
+		$this->attempt('列表值自动 IN', function(){
+			return db('article')->where(array('id' => array(1, 2)))->count() === 2;
+		});
+		$this->attempt('whereGroup 括号分组', function(){
+			$n = db('article')->where('status', 1)->whereGroup(function($q){
+				$q->where('user_id', 2)->orWhere('is_top', 1);
+			})->count();
+			return $n === 2 ? true : '实际 '.$n;
+		});
+		$this->attempt('whereRaw 占位符', function(){
+			return db('article')->whereRaw('views > ? and status = ?', array(90, 1))->count() === 3;
+		});
+		$this->attempt('when 条件追加', function(){
+			$n = db('article')->when(true, function($q){$q->where('status', 1);})->count();
+			return $n === 3 ? true : '实际 '.$n;
+		});
+		$this->attempt('order / limit', function(){
+			$rows = db('article')->order('views', 'desc')->limit(2)->select();
+			return count($rows) === 2 && (int)$rows[0]['views'] === 300;
+		});
+		$this->attempt('field 指定字段', function(){
+			$rows = db('article')->field('id, title')->limit(1)->select();
+			return array_keys($rows[0]) === array('id', 'title');
+		});
+		$this->attempt('find / value / column', function(){
+			$row  = db('article')->where('id', 1)->find();
+			$v    = db('article')->where('id', 1)->value('title');
+			$ids  = db('article')->order('id', 'asc')->column('id');
+			return $row['id'] == 1 && $v === 'PHP 框架入门' && count($ids) === 5;
+		});
+		$this->attempt('聚合 count/sum/max/avg', function(){
+			$q = db('article');
+			return $q->count() === 5
+				&& (int)$q->sum('views') === 730
+				&& (int)$q->max('views') === 300
+				&& (int)$q->avg('views') === 146;
+		});
+		$this->attempt('联表 leftJoin + 别名', function(){
+			$rows = db('article')->alias('a')
+				->leftJoin('user u', 'a.user_id = u.id')
+				->field('a.id, u.nickname')
+				->where('a.id', 1)
+				->select();
+			return isset($rows[0]['nickname']) && $rows[0]['nickname'] === '张三';
+		});
+		$this->attempt('insert 返回自增 ID', function(){
+			$id = db('cate')->insert(array('name' => '临时分类', 'sort' => 99));
+			if(!$id){return '未返回 ID';}
+			$ok = db('cate')->where('id', $id)->count() === 1;
+			db('cate')->where('id', $id)->delete();
+			return $ok;
+		});
+		$this->attempt('increment 字段自增', function(){
+			db('article')->where('id', 5)->increment('views', 5);
+			return (int)db('article')->where('id', 5)->value('views') === 85;
+		});
+		$this->attempt('updateOrInsert', function(){
+			db('cate')->updateOrInsert(array('id' => 1), array('sort' => 11));
+			$sort = (int)db('cate')->where('id', 1)->value('sort');
+			db('cate')->where('id', 1)->update(array('sort' => 10));
+			return $sort === 11;
+		});
+	}
+
+	/* ---------- 模型 ---------- */
+
+	private function testModel(){
+		$this->section('模型 Model');
+
+		$newId = 0;
+		$this->attempt('新增：修改器 trim + 自动时间戳', function() use (&$newId){
+			$m = new article();
+			$m->title    = '   新文章标题   ';
+			$m->cate_id  = 2;
+			$m->user_id  = 1;
+			$m->status   = 1;
+			$m->content  = '正文';
+			$m->extra    = array('a' => 1, 'b' => array(2, 3));
+			$m->images   = array('/1.jpg', '/2.jpg');
+			$m->price    = '12.5';
+			$m->is_top   = true;
+			$m->save();
+			$newId = $m->id;
+			if(!$newId){return '无主键';}
+			$row = db('article')->where('id', $newId)->find();
+			if($row['title'] !== '新文章标题'){return '标题未 trim：'.$row['title'];}
+			if((int)$row['create_time'] <= 0 || (int)$row['update_time'] <= 0){return '时间戳未写入';}
+			return true;
+		});
+
+		$this->attempt('获取器：status 转中文', function() use (&$newId){
+			$m = model('article')->find($newId);
+			return $m->status === '已发布' ? true : '实际 '.$m->status;
+		});
+
+		$this->attempt('获取器：跨字段虚拟属性 url', function() use (&$newId){
+			$m = model('article')->find($newId);
+			return $m->url === '/article/'.$newId.'.html' ? true : '实际 '.$m->url;
+		});
+
+		$this->attempt('字段映射：category_id -> cate_id', function() use (&$newId){
+			$m = model('article')->find($newId);
+			if((int)$m->category_id !== 2){return '读别名失败';}
+			$arr = $m->toArray();
+			if(!array_key_exists('category_id', $arr) || array_key_exists('cate_id', $arr)){return 'toArray 映射不对';}
+			return true;
+		});
+
+		$this->attempt('JSON 字段：数组写入 / 读出', function() use (&$newId){
+			$m = model('article')->find($newId);
+			if(!is_array($m->extra) || $m->extra['b'][0] !== 2){return 'extra 解码失败';}
+			if(!is_array($m->images) || count($m->images) !== 2){return 'images 解码失败';}
+			$raw = db('article')->where('id', $newId)->value('extra');
+			return strpos($raw, '"a":1') !== false ? true : '库里不是 JSON：'.$raw;
+		});
+
+		$this->attempt('类型转换：int / float / bool', function() use (&$newId){
+			db('article')->where('id', $newId)->update(array('views' => 7, 'price' => 3.25, 'is_top' => 0));
+			$m = model('article')->find($newId);
+			return $m->views === 7 && abs($m->price - 3.25) < 0.001 && $m->is_top === false;
+		});
+
+		$this->attempt('hidden 字段不出现在 toArray', function() use (&$newId){
+			$arr = model('article')->find($newId)->toArray();
+			return !array_key_exists('content', $arr);
+		});
+
+		$this->attempt('只读字段：更新时被剔除', function() use (&$newId){
+			$m = model('article')->find($newId);
+			$before = (int)$m->user_id;
+			$m->user_id = 999;
+			$m->save();
+			$after = (int)db('article')->where('id', $newId)->value('user_id');
+			return $after === $before ? true : 'user_id 被改成 '.$after;
+		});
+
+		$this->attempt('更新：update_time 自动变化', function() use (&$newId){
+			$old = (int)db('article')->where('id', $newId)->value('update_time');
+			sleep(1);
+			$m = model('article')->find($newId);
+			$m->title = '改过的标题';
+			$m->save();
+			$new = (int)db('article')->where('id', $newId)->value('update_time');
+			return $new > $old ? true : "旧 {$old} 新 {$new}";
+		});
+
+		$this->attempt('模型事件 before_insert 触发', function(){
+			return in_array('before_insert', article::$events, true);
+		});
+
+		$this->attempt('exists() 状态', function() use (&$newId){
+			$m = model('article')->find($newId);
+			$n = new article();
+			return $m->exists() === true && $n->exists() === false;
+		});
+
+		$this->attempt('软删除：delete / 查询过滤 / withTrashed / onlyTrashed / restore', function() use (&$newId){
+			$m = model('article')->find($newId);
+			$m->delete();
+			if(model('article')->where('id', $newId)->count() !== 0){return '删除后仍被查到';}
+			if(model('article')->withTrashed()->where('id', $newId)->count() !== 1){return 'withTrashed 查不到';}
+			if(model('article')->onlyTrashed()->where('id', $newId)->count() !== 1){return 'onlyTrashed 查不到';}
+			$m->restore();
+			return model('article')->where('id', $newId)->count() === 1;
+		});
+
+		$this->attempt('软删除：forceDelete 真删', function() use (&$newId){
+			$m = model('article')->find($newId);
+			$m->forceDelete();
+			return model('article')->withTrashed()->where('id', $newId)->count() === 0;
+		});
+
+		$this->attempt('模型校验 validate + error', function(){
+			$m = new article();
+			$ok = $m->validate(array('title' => 'require|length:2,50'));
+			if($ok !== false){return '空标题竟然通过';}
+			return !empty($m->error) ? true : 'error 为空';
+		});
+
+		$this->attempt('静态 create / find', function(){
+			$m = article::create(array('title' => '静态创建', 'cate_id' => 1, 'user_id' => 1, 'status' => 1));
+			$f = article::find($m->id);
+			$ok = $f && $f->title === '静态创建';
+			$f->forceDelete();
+			return $ok;
+		});
+	}
+
+	/* ---------- 关联 ---------- */
+
+	private function testRelation(){
+		$this->section('关联查询 Relation');
+
+		$this->attempt('belongsTo：文章 -> 作者', function(){
+			$a = model('article')->find(1);
+			return $a->user && $a->user->nickname === '张三' ? true : '取不到作者';
+		});
+
+		$this->attempt('hasMany：文章 -> 评论', function(){
+			$a = model('article')->find(1);
+			return $a->comments->count() === 2 ? true : '评论数 '.$a->comments->count();
+		});
+
+		$this->attempt('belongsToMany：文章 <-> 标签', function(){
+			$a = model('article')->find(1);
+			$names = $a->tags->column('name');
+			sort($names);
+			return $names === array('mysql', 'php') ? true : json_encode($names, JSON_UNESCAPED_UNICODE);
+		});
+
+		$this->attempt('多对多 attach / detach / sync', function(){
+			$a = model('article')->find(1);
+			$a->tags()->attach(3);
+			if($a->tags()->getResults($a)->count() !== 3){return 'attach 失败';}
+			$a->tags()->detach(3);
+			if($a->tags()->getResults($a)->count() !== 2){return 'detach 失败';}
+			$a->tags()->sync(array(1));
+			$n = $a->tags()->getResults($a)->count();
+			$a->tags()->sync(array(1, 2));
+			return $n === 1 ? true : 'sync 后为 '.$n;
+		});
+
+		$this->attempt('with 预载：一次性取回关联', function(){
+			$list = model('article')->with(array('user', 'comments'))->whereIn('id', array(1, 2))->select();
+			if($list->count() !== 2){return '主表数量不对';}
+			$first = $list->first();
+			if(!isset($first->getRelations()['user'])){return 'user 未预载';}
+			if($first->user->nickname !== '张三'){return '预载数据错';}
+			return true;
+		});
+
+		$this->attempt('withCount 统计关联数量', function(){
+			$list = model('article')->withCount(array('comments'))->whereIn('id', array(1, 2))->select();
+			$map  = array();
+			foreach($list as $row){$map[(int)$row->id] = (int)$row->comments_count;}
+			return (isset($map[1]) && $map[1] === 2 && isset($map[2]) && $map[2] === 1)
+				? true : json_encode($map);
+		});
+	}
+
+	/* ---------- 范围 / 搜索器 ---------- */
+
+	private function testScopeSearch(){
+		$this->section('查询范围与搜索器');
+
+		$this->attempt('scope() 显式调用', function(){
+			return model('article')->scope('published')->count() === 3;
+		});
+
+		$this->attempt('静态魔法 scope：article::published()', function(){
+			return article::published()->count() === 3;
+		});
+
+		$this->attempt('带参数 scope：cate(2)', function(){
+			return article::cate(2)->count() === 2;
+		});
+
+		$this->attempt('withSearch 搜索器', function(){
+			$q = article::withSearch(array('title'), array('title' => 'PHP'));
+			// 命中 PHP 框架入门 / PHP 数组条件 / ThinkPHP 对比
+			return $q->count() === 3;
+		});
+
+		$this->attempt('withSearch 空值不生效', function(){
+			$q = article::withSearch(array('title', 'status'), array('title' => '', 'status' => ''));
+			return $q->count() === 5;
+		});
+	}
+
+	/* ---------- 分页 ---------- */
+
+	private function testPaginate(){
+		$this->section('分页');
+
+		$this->attempt('paginate 基本结构', function(){
+			$r = model('article')->order('id', 'asc')->paginate(2, 1);
+			return $r['total'] === 5 && $r['pages'] === 3 && $r['page'] === 1 && count($r['data']) === 2;
+		});
+
+		$this->attempt('paginate 第二页数据偏移', function(){
+			$r = model('article')->order('id', 'asc')->paginate(2, 2);
+			$ids = array();
+			foreach($r['data'] as $row){$ids[] = (int)$row->id;}
+			return $ids === array(3, 4) ? true : json_encode($ids);
+		});
+
+		$this->attempt('group 场景 count 正确（子查询）', function(){
+			$r = db('article')->field('cate_id, count(*) as c')->group('cate_id')->paginate(2, 1);
+			return $r['total'] === 3 ? true : 'total='.$r['total'];
+		});
+
+		$this->attempt('page(2,2) 双参语义', function(){
+			$rows = db('article')->order('id', 'asc')->page(2, 2)->select();
+			$ids  = array();
+			foreach($rows as $row){$ids[] = (int)$row['id'];}
+			return $ids === array(3, 4) ? true : json_encode($ids);
+		});
+	}
+
+	/* ---------- 事务 ---------- */
+
+	private function testTransaction(){
+		$this->section('事务');
+
+		$this->attempt('闭包事务：异常回滚', function(){
+			try{
+				\FastPHP\tools\Database::transaction(function($conn){
+					db('cate')->insert(array('name' => '回滚分类', 'sort' => 1));
+					throw new \Exception('force rollback');
+				});
+			}catch(\Throwable $e){}
+			return db('cate')->where('name', '回滚分类')->count() === 0;
+		});
+
+		$this->attempt('闭包事务：正常提交', function(){
+			\FastPHP\tools\Database::transaction(function($conn){
+				db('cate')->insert(array('name' => '提交分类', 'sort' => 2));
+			});
+			$n = db('cate')->where('name', '提交分类')->count();
+			db('cate')->where('name', '提交分类')->delete();
+			return $n === 1;
+		});
+
+		$this->attempt('嵌套事务：savepoint 回滚内层', function(){
+			\FastPHP\tools\Database::transaction(function($conn){
+				db('cate')->insert(array('name' => '外层A', 'sort' => 3));
+				try{
+					\FastPHP\tools\Database::transaction(function($conn2){
+						db('cate')->insert(array('name' => '内层B', 'sort' => 4));
+						throw new \Exception('inner fail');
+					});
+				}catch(\Throwable $e){}
+				db('cate')->insert(array('name' => '外层C', 'sort' => 5));
+			});
+			$a = db('cate')->where('name', '外层A')->count();
+			$b = db('cate')->where('name', '内层B')->count();
+			$c = db('cate')->where('name', '外层C')->count();
+			db('cate')->whereIn('name', array('外层A', '外层C'))->delete();
+			if($a !== 1 || $c !== 1){return '外层未提交 A='.$a.' C='.$c;}
+			return $b === 0 ? true : '内层未回滚';
+		});
+	}
+
+	/* ---------- 延迟写入 ---------- */
+
+	private function testLazy(){
+		$this->section('延迟写入');
+
+		$this->attempt('lazySave 入队，flush 后落库', function(){
+			$m = model('article')->find(5);
+			$m->views = 12345;
+			$m->lazySave();
+			$before = (int)db('article')->where('id', 5)->value('views');
+			\FastPHP\tools\Model::flushLazy();
+			$after = (int)db('article')->where('id', 5)->value('views');
+			return ($before !== 12345 && $after === 12345) ? true : "flush 前 {$before}，后 {$after}";
+		});
+	}
+
+	/* ---------- 验证器 ---------- */
+
+	private function testValidate(){
+		$this->section('验证 Validate');
+
+		$this->attempt('基础规则组合', function(){
+			$v = validate(array(
+				'title'    => 'require|length:2,50',
+				'email'    => 'require|email',
+				'mobile'   => 'mobile',
+				'status'   => 'require|in:0,1,2',
+				'price'    => 'float|between:0,99999',
+			));
+			$good = $v->check(array('title' => '标题', 'email' => 'a@b.com', 'mobile' => '13800138000', 'status' => 1, 'price' => 12.5));
+			$bad  = $v->check(array('title' => '', 'email' => 'x', 'mobile' => '123', 'status' => 9, 'price' => 'abc'));
+			if(!$good){return '合法数据未通过：'.$v->getError();}
+			return $bad === false ? true : '非法数据竟然通过';
+		});
+
+		$this->attempt('长度规则按字符计（中文）', function(){
+			$v = validate(array('title' => 'length:2,4'));
+			return $v->check(array('title' => '中文三个')) ? true : $v->getError();
+		});
+
+		$this->attempt('unique 数据库唯一', function(){
+			$v = validate(array('title' => 'unique:article,title'));
+			$dup = $v->check(array('title' => 'PHP 框架入门'));
+			$new = $v->check(array('title' => '不存在的标题'));
+			return ($dup === false && $new === true) ? true : '重复='.var_export($dup, true);
+		});
+
+		$this->attempt('unique 排除自身', function(){
+			$v = validate(array('title' => 'unique:article,title,1,id'));
+			return $v->check(array('title' => 'PHP 框架入门')) ? true : $v->getError();
+		});
+
+		$this->attempt('场景 scene', function(){
+			$v = validate(array(
+				'title' => 'require',
+				'email' => 'require|email',
+			))->scene('edit', array('title'));
+			return $v->check(array('title' => '只有标题')) ? true : $v->getError();
+		});
+
+		$this->attempt('自定义消息', function(){
+			$v = validate(array('title' => 'require'), array('title.require' => '标题必须填写'));
+			$v->check(array('title' => ''));
+			return $v->getError() === '标题必须填写' ? true : $v->getError();
+		});
+
+		$this->attempt('闭包规则', function(){
+			$v = validate(array('code' => array(function($value, $data){
+				return $value === 'ABC' ? true : '邀请码不正确';
+			})));
+			$ok  = $v->check(array('code' => 'ABC'));
+			$bad = $v->check(array('code' => 'XXX'));
+			return ($ok && $bad === false) ? true : '闭包规则异常';
+		});
+
+		$this->attempt('batch 收集全部错误', function(){
+			$v = validate(array('a' => 'require', 'b' => 'require'))->batch(true);
+			$v->check(array());
+			return count($v->getErrors()) === 2 ? true : json_encode($v->getErrors(), JSON_UNESCAPED_UNICODE);
+		});
+	}
+
+	/* ---------- 请求 / 响应 ---------- */
+
+	private function testRequestResponse(){
+		$this->section('请求与响应');
+
+		$this->attempt('request() 取参数', function(){
+			$r = request();
+			return ($r->get('probe') === 'yes' && $r->param('probe') === 'yes') ? true : 'probe='.var_export($r->get('probe'), true);
+		});
+
+		$this->attempt('request() only / except', function(){
+			$r = request();
+			$only = $r->only(array('probe'));
+			$ex   = $r->except(array('probe'));
+			return (isset($only['probe']) && !isset($ex['probe'])) ? true : '过滤结果不对';
+		});
+
+		$this->attempt('request() 方法与 ip', function(){
+			$r = request();
+			return $r->isGet() && $r->method() === 'GET' && $r->ip() !== '';
+		});
+
+		$this->attempt('Response::json 中文不转义', function(){
+			$res = \FastPHP\tools\Response::json(array('msg' => '中文', 'n' => 1));
+			$c   = $res->getContent();
+			return (strpos($c, '中文') !== false && strpos($c, '\\u') === false) ? true : $c;
+		});
+
+		$this->attempt('Response 状态码与头', function(){
+			$res = \FastPHP\tools\Response::make('x', 201, array('X-Test' => '1'));
+			return $res->getCode() === 201 && $res->getHeaders()['X-Test'] === '1';
+		});
+	}
+
+	/* ---------- 虚拟模型 / 数据集 ---------- */
+
+	private function testVirtualAndCollection(){
+		$this->section('虚拟模型与数据集');
+
+		$this->attempt('虚拟模型：无表、有获取器', function(){
+			$s = (new stat())->dashboard();
+			return $s->user_total === '1,234' ? true : '实际 '.$s->user_total;
+		});
+
+		$this->attempt('虚拟模型禁止查询数据库', function(){
+			$s = new stat();
+			try{
+				$s->newQuery();
+			}catch(\Throwable $e){
+				return true;
+			}
+			return '未抛异常';
+		});
+
+		$this->attempt('Collection 常用方法', function(){
+			$c = collect(array(3, 1, 2));
+			return count($c) === 3 && $c->sum() === 6 && $c->first() === 3
+				&& $c->map(function($v){return $v * 2;})->all() === array(6, 2, 4)
+				&& $c->filter(function($v){return $v > 1;})->all() === array(3, 2);
+		});
+
+		$this->attempt('模型集合 column / toArray', function(){
+			$list = model('article')->order('id', 'asc')->limit(3)->select();
+			return $list->column('id') === array(1, 2, 3) && count($list->toArray()) === 3;
+		});
+	}
+
+	/* ---------- 安全边界 ---------- */
+
+	private function testSecurity(){
+		$this->section('安全边界');
+
+		$this->attempt('order 注入被拒绝', function(){
+			try{
+				db('article')->order('id; drop table fp_article')->select();
+			}catch(\Throwable $e){
+				return true;
+			}
+			return '未拦截';
+		});
+
+		$this->attempt('无条件 update 被拒绝', function(){
+			try{
+				db('article')->update(array('title' => 'x'));
+			}catch(\Throwable $e){
+				return true;
+			}
+			return '未拦截';
+		});
+
+		$this->attempt('无条件 delete 被拒绝', function(){
+			try{
+				db('article')->delete();
+			}catch(\Throwable $e){
+				return true;
+			}
+			return '未拦截';
+		});
+
+		$this->attempt('字段名非法字符被拒绝', function(){
+			try{
+				db('article')->where('id`=1 -- ', 1)->select();
+			}catch(\Throwable $e){
+				return true;
+			}
+			return '未拦截';
+		});
+	}
+
+	/* ================== 诊断 ================== */
+
+	public function debug(){
+		$out = array();
+		$q = db('article')->where(array('title' => array('like' => '%PHP%')));
+		$out['like_sql']   = $q->toSql();
+		$out['like_bind']  = $q->getBindings();
+		$out['like_count'] = $q->count();
+		$out['titles']     = db('article')->column('title');
+
+		$q2 = db('article')->field('cate_id, count(*) as c')->group('cate_id');
+		$out['group_sql']   = $q2->toSql();
+		$out['group_count'] = $q2->count();
+
+		$out['page2'] = db('article')->order('id', 'asc')->page(2, 2)->select();
+
+		$v = validate(array('code' => array(function($value, $data){
+			return $value === 'ABC' ? true : '邀请码不正确';
+		})));
+		$out['closure_rule_result'] = $v->check(array('code' => 'XXX'));
+		$out['closure_errors']      = $v->getErrors();
+
+		$out['response_methods'] = get_class_methods('FastPHP\\tools\\Response');
+
+		echo '<pre>'.e(print_r($out, true)).'</pre>';
+		exit;
+	}
+
+	/* ================== 渲染 ================== */
+
+	private function renderHtml(){
+		$total = $this->pass + $this->fail;
+		$allOk = $this->fail === 0;
+		$rows  = '';
+		foreach($this->results as $r){
+			if(!empty($r['section'])){
+				$rows .= '<tr class="sec"><td colspan="3">'.e($r['name']).'</td></tr>';
+				continue;
+			}
+			$rows .= '<tr class="'.($r['pass'] ? 'ok' : 'no').'">'
+				.'<td class="st">'.($r['pass'] ? 'PASS' : 'FAIL').'</td>'
+				.'<td>'.e($r['name']).'</td>'
+				.'<td class="ex">'.e($r['extra']).'</td></tr>';
+		}
+		$html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+			.'<meta name="viewport" content="width=device-width,initial-scale=1">'
+			.'<title>FastPHP 2.0 站点自检</title><style>'
+			.'body{margin:0;padding:28px;background:#f6f7f9;color:#1f2328;font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;}'
+			.'h1{font-size:20px;margin:0 0 6px;}'
+			.'.sub{color:#6b7280;margin-bottom:18px;font-size:13px;}'
+			.'.cards{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px;}'
+			.'.card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px 18px;min-width:120px;}'
+			.'.card b{display:block;font-size:24px;line-height:1.2;}'
+			.'.card span{color:#6b7280;font-size:12px;}'
+			.'.ok b{color:#0f7b3f;}.no b{color:#b42318;}'
+			.'table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;}'
+			.'td{padding:8px 12px;border-bottom:1px solid #f0f1f3;vertical-align:top;}'
+			.'tr.sec td{background:#eef2f7;font-weight:600;color:#334155;}'
+			.'td.st{width:64px;font-weight:700;font-size:12px;}'
+			.'tr.ok td.st{color:#0f7b3f;}tr.no td.st{color:#b42318;}'
+			.'td.ex{color:#b42318;font-family:Consolas,monospace;font-size:12px;}'
+			.'.foot{margin-top:16px;color:#6b7280;font-size:12px;}'
+			.'</style></head><body>'
+			.'<h1>FastPHP 2.0 站点自检</h1>'
+			.'<div class="sub">PHP '.PHP_VERSION.' · 数据库 '.e(sc('db', 'dbname')).' · '.date('Y-m-d H:i:s').'</div>'
+			.'<div class="cards">'
+			.'<div class="card '.($allOk ? 'ok' : 'no').'"><b>'.($allOk ? '全部通过' : '存在失败').'</b><span>总体结果</span></div>'
+			.'<div class="card ok"><b>'.$this->pass.'</b><span>通过</span></div>'
+			.'<div class="card '.($this->fail ? 'no' : '').'"><b>'.$this->fail.'</b><span>失败</span></div>'
+			.'<div class="card"><b>'.$total.'</b><span>用例总数</span></div>'
+			.'</div><table>'.$rows.'</table>'
+			.'<div class="foot">JSON 版本：<code>?pathInfo=selftest/api</code>（附 <code>&amp;probe=yes</code> 用于请求测试）</div>'
+			.'</body></html>';
+		echo $html;
+	}
+}

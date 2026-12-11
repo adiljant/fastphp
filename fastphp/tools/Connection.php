@@ -1,0 +1,225 @@
+<?php
+/**
+ * 数据库连接（PDO 封装）
+ * FastPHP 2.0
+ *
+ * 职责：只负责连接、执行、事务、SQL 日志。
+ * 不负责 SQL 拼装（交给 Query），不负责表映射（交给 Model）。
+ */
+namespace FastPHP\tools;
+
+class Connection {
+
+	// 连接池：按配置名复用
+	protected static $instances = array();
+
+	protected $config;
+	protected $name;
+	protected $pdo;
+	protected $transactions = 0;
+	protected $log = true;
+
+	public function __construct($config, $name = 'db'){
+		$this->config = is_array($config) ? $config : array();
+		$this->name   = $name;
+	}
+
+	/**
+	 * 获取连接实例
+	 * @param array  $config 配置数组
+	 * @param string $name   配置名称（同一次请求内同名复用同一个 PDO）
+	 */
+	public static function getInstance($config, $name = 'db'){
+		if(empty(self::$instances[$name])){
+			self::$instances[$name] = new self($config, $name);
+		}
+		return self::$instances[$name];
+	}
+
+	/**
+	 * 关闭全部连接（测试或长驻进程使用）
+	 */
+	public static function reset(){
+		self::$instances = array();
+	}
+
+	/**
+	 * 获取 PDO 对象（懒连接）
+	 */
+	public function pdo(){
+		if($this->pdo instanceof \PDO){return $this->pdo;}
+		$conf    = $this->config;
+		$type    = empty($conf['databaseType']) ? 'mysql' : strtolower($conf['databaseType']);
+		$charset = empty($conf['charset']) ? 'utf8mb4' : $conf['charset'];
+		$options = array(
+			\PDO::ATTR_ERRMODE            => \PDO::ERRMODE_EXCEPTION,
+			\PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
+			\PDO::ATTR_EMULATE_PREPARES   => false,
+		);
+		try{
+			switch($type){
+				case 'sqlsrv':
+					$dsn = "sqlsrv:Server={$conf['host']},{$conf['port']};Database={$conf['dbname']}";
+					break;
+				case 'mysql':
+				default:
+					$dsn = "mysql:host={$conf['host']};port={$conf['port']};dbname={$conf['dbname']};charset={$charset}";
+			}
+			$this->pdo = new \PDO($dsn, $conf['user'], $conf['pwd'], $options);
+			if($type == 'mysql'){
+				// 与 DSN 保持一致，避免 SET NAMES 覆盖
+				$this->pdo->exec('SET NAMES '.$charset);
+			}
+		}catch(\PDOException $e){
+			throw new \FastException('数据库连接失败：'.$e->getMessage());
+		}catch(\Throwable $e){
+			throw new \FastException('数据库连接失败：'.$e->getMessage());
+		}
+		return $this->pdo;
+	}
+
+	/**
+	 * 执行 SQL，返回 PDOStatement
+	 * @param string $sql
+	 * @param array  $bind 位置占位符参数
+	 */
+	public function query($sql, $bind = array()){
+		$bind      = is_array($bind) ? array_values($bind) : array($bind);
+		$startTime = microtime(true);
+		try{
+			$stmt = $this->pdo()->prepare($sql);
+			foreach($bind as $k => $v){
+				$type = \PDO::PARAM_STR;
+				if(is_int($v)){$type = \PDO::PARAM_INT;}
+				elseif(is_bool($v)){$type = \PDO::PARAM_BOOL;}
+				elseif(is_null($v)){$type = \PDO::PARAM_NULL;}
+				$stmt->bindValue($k + 1, $v, $type);
+			}
+			$stmt->execute();
+			$this->record($sql, true, $startTime);
+			return $stmt;
+		}catch(\PDOException $e){
+			$this->record($sql, false, $startTime, $e->getMessage());
+			throw new \FastException('SQL 执行失败：'.$e->getMessage().' [ SQL ] '.$sql);
+		}
+	}
+
+	/**
+	 * 执行写入类 SQL，返回影响行数
+	 */
+	public function execute($sql, $bind = array()){
+		$stmt = $this->query($sql, $bind);
+		return $stmt->rowCount();
+	}
+
+	/**
+	 * 取单行
+	 */
+	public function fetchOne($sql, $bind = array()){
+		$stmt = $this->query($sql, $bind);
+		$row  = $stmt->fetch(\PDO::FETCH_ASSOC);
+		return $row === false ? null : $row;
+	}
+
+	/**
+	 * 取多行
+	 */
+	public function fetchAll($sql, $bind = array()){
+		$stmt = $this->query($sql, $bind);
+		return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+	}
+
+	/**
+	 * 取单值
+	 */
+	public function fetchColumn($sql, $bind = array()){
+		$stmt = $this->query($sql, $bind);
+		return $stmt->fetchColumn();
+	}
+
+	public function lastInsertId(){
+		return $this->pdo()->lastInsertId();
+	}
+
+	/* ---------------- 事务（支持嵌套保存点） ---------------- */
+
+	public function beginTransaction(){
+		$pdo = $this->pdo();
+		if($this->transactions == 0){
+			$pdo->beginTransaction();
+		}else{
+			$pdo->exec('SAVEPOINT fp_trans_'.$this->transactions);
+		}
+		$this->transactions++;
+		return true;
+	}
+
+	public function commit(){
+		if($this->transactions <= 0){return false;}
+		$this->transactions--;
+		if($this->transactions > 0){
+			$this->pdo()->exec('RELEASE SAVEPOINT fp_trans_'.$this->transactions);
+		}else{
+			$this->pdo()->commit();
+		}
+		return true;
+	}
+
+	public function rollback(){
+		if($this->transactions <= 0){return false;}
+		$this->transactions--;
+		if($this->transactions > 0){
+			$this->pdo()->exec('ROLLBACK TO SAVEPOINT fp_trans_'.$this->transactions);
+		}else{
+			$this->pdo()->rollBack();
+		}
+		return true;
+	}
+
+	/**
+	 * 闭包事务：异常自动回滚并继续抛出
+	 */
+	public function transaction(\Closure $callback){
+		$this->beginTransaction();
+		try{
+			$result = $callback($this);
+			$this->commit();
+			return $result;
+		}catch(\Throwable $e){
+			$this->rollback();
+			throw $e;
+		}
+	}
+
+	public function inTransaction(){
+		return $this->transactions > 0;
+	}
+
+	/* ---------------- 配置与日志 ---------------- */
+
+	public function getConfig($key = null){
+		if(is_null($key)){return $this->config;}
+		return isset($this->config[$key]) ? $this->config[$key] : null;
+	}
+
+	public function getName(){return $this->name;}
+
+	public function tablePrefix(){
+		return empty($this->config['pre']) ? '' : $this->config['pre'];
+	}
+
+	public function setLog($flag){$this->log = (bool)$flag; return $this;}
+
+	protected function record($sql, $ok, $startTime, $error = ''){
+		if(!$this->log){return;}
+		if(!isset($GLOBALS['sql_log']) || !is_array($GLOBALS['sql_log'])){
+			$GLOBALS['sql_log'] = array();
+		}
+		$GLOBALS['sql_log'][] = array(
+			$ok ? '执行成功' : '执行失败',
+			$sql,
+			round((microtime(true) - $startTime) * 1000, 2),
+			$error,
+		);
+	}
+}
