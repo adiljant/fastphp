@@ -180,4 +180,4 @@ php tests/access_http_test.php   # 24 项，需站点已运行
 
 ## 关于
 
-FastPHP 由 haijun liu（5213606@qq.com）创建，官网 <http://www.fastphp.com>。2.0 在其 1.2.2 基础上重写，保留原有版权与许可声明。
+FastPHP 由 haijun liu（5213606@qq.com）创建，官网 <http://fastphp.hawaskar.com>。2.0 在其 1.2.2 基础上重写，保留原有版权与许可声明。
