@@ -229,7 +229,7 @@ if(!$v->check($data)){ echo $v->getError(); }
 
 ### 2.1 获取框架
 
-三种方式任选一种。
+三种方式任选一种。官网 <https://fastphp.hawaskar.com>，作者 adiljan。
 
 **本地包**（解压即用）：`FastPHP-2.0.0-framework.zip`，85 KB / 50 个文件，含框架核心、最小 `app` 骨架和入口文件。
 

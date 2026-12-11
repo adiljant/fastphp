@@ -83,8 +83,10 @@ composer require fastphp/fastphp
 
 从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
 
-## 关于仓库地址
+## 关于仓库与官网
 
-- GitHub：[github.com/adiljant/fastphp](https://github.com/adiljant/fastphp)，已开放。
-- Gitee：镜像尚未创建，地址先按同名仓库预留；建好后即可直接 `clone`。
+- 官网：<https://fastphp.hawaskar.com>
+- GitHub：<https://github.com/adiljant/fastphp>
+- Gitee：<https://gitee.com/adiljant/fastphp>（国内访问更快）
+- 作者：adiljan
 - Composer：包名以 Packagist 登记为准，未发布前请用上面的本地 zip 或 Git 方式。

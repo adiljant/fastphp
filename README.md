@@ -6,8 +6,11 @@ FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即�
 
 - 版本：2.0.0
 - 环境：PHP 7.3+（推荐 8.1+），只需 PDO 与对应数据库驱动，不需要 Composer
-- 仓库：<https://github.com/adiljant/fastphp>
-- 许可：见 `composer.json`
+- 官网：<https://fastphp.hawaskar.com>
+- GitHub：<https://github.com/adiljant/fastphp>
+- Gitee：<https://gitee.com/adiljant/fastphp>
+- 作者：adiljan
+- 许可：Apache-2.0
 
 ---
 

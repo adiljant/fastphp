@@ -7,10 +7,10 @@ const config = {
   tagline: '轻快的实力派 · 零依赖 PHP MVC 框架',
   favicon: 'img/logo.svg',
 
-  url: 'https://www.fastphp.com',
+  url: 'https://fastphp.hawaskar.com',
   baseUrl: '/',
-  organizationName: 'FastPHP',
-  projectName: 'FastPHP',
+  organizationName: 'adiljan',
+  projectName: 'fastphp',
   trailingSlash: false,
 
   onBrokenLinks: 'warn',
@@ -84,6 +84,11 @@ const config = {
             label: 'GitHub',
             position: 'right',
           },
+          {
+            href: 'https://gitee.com/adiljant/fastphp',
+            label: 'Gitee',
+            position: 'right',
+          },
         ],
       },
       footer: {
@@ -111,10 +116,12 @@ const config = {
             items: [
               { label: '排错手册', to: '/docs/appendix/troubleshooting' },
               { label: '助手函数', to: '/docs/appendix/helpers' },
+              { label: 'GitHub', href: 'https://github.com/adiljant/fastphp' },
+              { label: 'Gitee', href: 'https://gitee.com/adiljant/fastphp' },
             ],
           },
         ],
-        copyright: `Copyright © ${new Date().getFullYear()} FastPHP. 轻快的实力派.`,
+        copyright: `Copyright © ${new Date().getFullYear()} adiljan · FastPHP 2.0 · Apache-2.0`,
       },
       prism: {
         theme: themes.github,
