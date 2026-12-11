@@ -52,6 +52,14 @@ db('article')
 3. 浏览器访问站点根目录。首次访问会自动生成 `app/` 骨架并显示欢迎页。
 4. 需要数据库时，改 `app/config.php` 里的 `db` 段即可。
 
+> 从 Git 仓库 clone 时 `app/config.php` 不在版本库里（本地环境差异不入库），先复制一份再改：
+>
+> ```bash
+> cp app/config.sample.php app/config.php    # Windows: copy app\config.sample.php app\config.php
+> ```
+>
+> 发行 zip 里已经带好 `config.php`，不需要这一步。
+
 ```php
 // app/config.php
 return array(
