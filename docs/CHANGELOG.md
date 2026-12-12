@@ -26,6 +26,16 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 - 四种关联：`HasOne`、`HasMany`、`BelongsTo`、`BelongsToMany`，支持 `with` 预载入与 `withCount`。
 - `FastPHP\tools\Collection`：数据集对象，链式 `map` / `filter` / `pluck` / `toArray`。
 
+**媒体处理**
+
+- `FastPHP\tools\Captcha`：PNG 图形验证码，答案写 session，`check()` 默认校验即销毁，支持 `ttl` 过期、自定义字符集与字体；CLI 环境自动降级为进程内缓存。
+- `FastPHP\tools\Upload`：接管 `$_FILES`，按「错误码 → 大小 → 扩展名 → 真实 MIME → 图片二次校验 → 目录 → 同名 → is_uploaded_file」逐层校验后落盘，返回 `url` / `path` / `absolute` / `name` / `ext` / `size` / `mime` / `md5`。
+- `FastPHP\tools\Upload::one()` 单字段、`upload()` 全字段（含 `name[]` 多文件自动展开）。
+- `FastPHP\tools\Image`：缩放、裁剪、旋转、圆角/正圆、文字水印、图片水印，全部返回 `$this` 支持链式调用。
+- 随框架字体 `fastphp/tools/fonts/auxin.otf`，验证码与水印共用，可自定义。
+- 助手函数 `captcha()` / `upload()` / `image()`。
+- 示例控制器 `app/controllers/media.php`：`media/captcha` 出图、`media/upload` 接收上传、`media/thumb` 图片处理。
+
 **请求与校验**
 
 - `FastPHP\tools\Request`：单例，`param` / `get` / `post` / `file` / `header` / `ip` / `isAjax` / `isPost`。

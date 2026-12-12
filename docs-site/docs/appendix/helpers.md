@@ -21,14 +21,17 @@ sidebar_position: 70
 | `sc($key1, $key2)`                                     | 读全局配置（框架配置 + 应用覆盖）                                       |
 | `p($var)`                                              | 打印调试                                                     |
 | `lang($key)`                                           | 语言包                                                      |
-| `setToken()` / `getToken()`                            | CSRF token                                               |
-| `setSession()` / `getSession()` / `removeSession()`    | session 读写                                               |
+| `set_token()` / `get_token()`                            | CSRF token                                               |
+| `set_session()` / `get_session()` / `remove_session()`    | session 读写                                               |
 | `set_cookie()` / `get_cookie()` / `remove_cookie()` | cookie 读写                                                |
 | `cost()`                                             | 当前耗时与内存                                                  |
 | `post($name, $value)`                             | POST 参数兜底                                            |
-| `trimAll($str)`                                        | 递归去空格                                                    |
-| `dataToOption($data, $currentId)`                      | 生成 `<option>`                                            |
-| `isSelected($a, $b)`                                   | 输出 `selected`                                            |
+| `trim_all($str)`                                        | 递归去空格                                                    |
+| `data_to_option($data, $currentId)`                      | 生成 `<option>`                                            |
+| `is_selected($a, $b)`                                   | 输出 `selected`                                            |
+| `captcha($config = array())` | 验证码实例，`captcha()->img()` 一行出图 |
+| `upload($config = array())` | 上传实例，`upload()->one('file')` |
+| `image($src, $font = null)` | 图片处理实例，`image($src)->thumb(200)->save()` |
 
 ## 常量
 

@@ -787,3 +787,33 @@ function cache_name($name, $parameter = '', $isSuper = true){
 	if(empty($cacheConfig['name2md5'])){ return $cacheName; }
 	return md5($cacheName);
 }
+
+/**
+ * 图形验证码
+ * ------------------------------------------------------------------
+ * 模板里一行出图：<?php captcha()->img(); ?>
+ * 表单校验：captcha()->check($input)
+ * 自定义：captcha(array('length' => 4, 'width' => 100, 'height' => 36))
+ */
+function captcha($config = array()){
+	return new \FastPHP\tools\Captcha($config);
+}
+
+/**
+ * 文件上传
+ * ------------------------------------------------------------------
+ * $res = upload()->one('file');
+ * $res = upload(array('maxSize' => 5242880, 'exts' => array('jpg', 'pdf')))->upload();
+ */
+function upload($config = array()){
+	return new \FastPHP\tools\Upload($config);
+}
+
+/**
+ * 图片处理
+ * ------------------------------------------------------------------
+ * image('public/upload/a.jpg')->thumb(600, 600)->save('public/upload/b.jpg');
+ */
+function image($src, $font = null){
+	return new \FastPHP\tools\Image($src, $font);
+}

@@ -40,21 +40,23 @@
 
 14. [分页](#14-分页)
 
-15. [权限控制 Access](#15-权限控制-access)
+15. [验证码 / 上传 / 图片](#15-验证码--上传--图片)
 
-16. [安全实践](#16-安全实践)
+16. [权限控制 Access](#16-权限控制-access)
 
-17. [性能实践](#17-性能实践)
+17. [安全实践](#17-安全实践)
 
-18. [部署上线](#18-部署上线)
+18. [性能实践](#18-性能实践)
 
-19. [从 1.2.2 迁移](#19-从-122-迁移)
+19. [部署上线](#19-部署上线)
 
-20. [排错手册](#20-排错手册)
+20. [从 1.2.2 迁移](#20-从-122-迁移)
 
-21. [附录：助手函数与常量速查](#21-附录助手函数与常量速查)
+21. [排错手册](#21-排错手册)
 
-22. [更新日志](#22-更新日志)
+22. [附录：助手函数与常量速查](#22-附录助手函数与常量速查)
+
+23. [更新日志](#23-更新日志)
 
 
 
@@ -361,7 +363,7 @@ php -S 127.0.0.1:8899
 # 访问 http://127.0.0.1:8899/index.php?pathInfo=index/index
 ```
 
-内置服务器不读 `.htaccess`，所以要带上 `?pathInfo=`。想用「干净 URL」，见第 18 章「部署上线」的伪静态一节。
+内置服务器不读 `.htaccess`，所以要带上 `?pathInfo=`。想用「干净 URL」，见第 19 章「部署上线」的伪静态一节。
 
 
 
@@ -550,7 +552,7 @@ c('db', 'host');       // 与 sc() 等价
 | --- | --- | --- |
 | `routeFallback` | `true` | 控制器/方法不存在时是否回退到 `index`，生产建议 `false` |
 | `allowCacheType` | `file, memcache, redis` | 允许的缓存驱动白名单 |
-| `access` | 见第 15 章 | 权限控制：session 键、分组、CSRF、IP 名单 |
+| `access` | 见第 16 章 | 权限控制：session 键、分组、CSRF、IP 名单 |
 
 ### 4.5 常量与配置的分工
 
@@ -2741,13 +2743,363 @@ $r['total'];   // 分类数，正确
 
 ***
 
-## 15. 权限控制 Access
+## 15. 验证码 / 上传 / 图片
+
+三个类都在 `fastphp/tools/` 下，用 `FastPHP\tools\` 命名空间，随框架发行，只依赖 GD（PHP 默认编译进来）。
+
+| 类 | 文件 | 一句话 |
+| --- | --- | --- |
+| `Captcha` | `fastphp/tools/Captcha.php` | 生成 PNG 验证码，答案写 session，`check()` 校验 |
+| `Upload` | `fastphp/tools/Upload.php` | 接管 `$_FILES`，校验后落盘，返回可直接入库的数组 |
+| `Image` | `fastphp/tools/Image.php` | 缩放、裁剪、旋转、圆角、文字水印、图片水印 |
+
+字体随框架提供：`fastphp/tools/fonts/auxin.otf`（验证码与水印共用）。换字体把 `font` 指向自己的 `.ttf/.otf` 即可。
+
+### 15.1 验证码 Captcha
+
+最省事的写法，模板里一行出图：
+
+```php
+<?php captcha()->img(); ?>
+```
+
+`img()` 会做三件事：生成图片、把答案以小写写进 session、以 `image/png` 输出。它不返回内容，调用后应当结束请求。
+
+在控制器里：
+
+```php
+class Login extends Controller{
+
+	// 验证码图片
+	public function captcha(){
+		captcha(array(
+			'length'  => 4,
+			'width'   => 110,
+			'height'  => 36,
+			'session' => 'login_captcha',
+			'ttl'     => 180
+		))->img();
+		exit;
+	}
+
+	// 校验
+	public function check(){
+		$code = $this->request->get('code');
+		$ok   = captcha(array('session' => 'login_captcha'))->check($code);
+		$this->json(array('code' => $ok ? 1 : 0, 'msg' => $ok ? '通过' : '验证码错误'));
+	}
+}
+```
+
+`check()` 默认「校验通过即销毁」，同一张验证码不能提交第二次。需要允许多次尝试时传 `false`：
+
+```php
+captcha(array('session' => 'login_captcha'))->check($code, false);
+```
+
+#### 配置项
+
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `length` | `5` | 字符个数，最少 2 |
+| `width` / `height` | `120` / `30` | 图片尺寸，最小 60x20 |
+| `charset` | 去掉了 o/l/i/0/1 | 随机因子，可按需替换 |
+| `fontsize` | `16` | 字号 |
+| `font` | `fastphp/tools/fonts/auxin.otf` | 字体文件，路径不存在直接报错 |
+| `line` | `6` | 干扰线条数 |
+| `dot` | `80` | 干扰点数 |
+| `angle` | `30` | 单个字符最大倾斜角度 |
+| `session` | `fp_captcha` | session 键名，一个页面有多个验证码时用它区分 |
+| `ttl` | `300` | 有效期（秒），超时视为失效 |
+
+也兼容旧写法：`new Captcha(4, 100, 36)`，三个参数依次是长度、宽、高。
+
+#### 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| `img()` | 生成 + 写 session + 输出 PNG，然后结束 |
+| `make()` | 只生成，返回 `GdImage`，不输出（自己 `header()` + `imagepng()`） |
+| `code()` | 当前验证码原文（小写） |
+| `check($input, $clear = true)` | 校验，大小写不敏感，`$clear` 为 true 时通过即销毁 |
+| `store()` | 手动把当前 code 写入 session |
+| `clear()` | 删除当前 session 里的验证码 |
+| `stored()` | 读已保存的答案，过期返回空串 |
+| `destroy()` | 释放图片资源 |
+
+#### 注意
+
+- 验证码必须有 session。`start_session()` 在 CLI 下不可用，`Captcha` 已做降级：CLI 只用进程内静态缓存，不会报错。
+- `ttl` 判断发生在 `check()` 里，过期即视为错误并自动清除。
+- 字符集里去掉了 `o/l/i/0/1`，因为小字号下它们和数字、字母容易混。
+- 输出前会发 `Cache-Control: no-store`，避免浏览器缓存导致换了码还显示旧图。
+
+### 15.2 文件上传 Upload
+
+```php
+class UploadDemo extends Controller{
+
+	public function index(){
+		$res = upload()->one('file');          // 处理字段 file
+		if(!$res['result']){
+			return $this->json(array('code' => 0, 'msg' => $res['error']));
+		}
+		$this->json(array('code' => 1, 'url' => $res['url'], 'name' => $res['name']));
+	}
+}
+```
+
+`one()` 返回单条结果；`upload()` 返回结果列表，会把 `$_FILES` 里所有字段（包括 `name[]` 这种多文件结构）展开成一条条处理。
+
+#### 配置项
+
+```php
+$up = upload(array(
+	'maxSize'  => 5 * 1024 * 1024,           // 5M，0 表示不限制
+	'exts'     => array('jpg', 'png', 'pdf'),// 扩展名白名单，小写，可带点
+	'savePath' => 'public/upload/attach',    // 相对站点根；写绝对路径也认
+	'urlPath'  => '/upload/attach',          // 对外访问前缀
+	'autoSub'  => true,                      // 按 年/月/日 分目录
+	'autoName' => true,                      // 随机文件名；false 用原名（会清洗）
+	'replace'  => true,                      // 同名是否覆盖
+	'checkMime'=> true,                      // 校验真实 MIME 与扩展名是否一致
+	'field'    => null                       // 固定字段名，省得每次传
+));
+```
+
+| 键 | 默认 |
+| --- | --- |
+| `maxSize` | `2097152`（2M） |
+| `exts` | `jpg, jpeg, png, gif, webp` |
+| `savePath` | `public/upload` |
+| `urlPath` | `/public/upload` |
+| `autoSub` | `true` |
+| `autoName` | `true` |
+| `replace` | `true` |
+| `checkMime` | `true` |
+
+#### 返回结构
+
+```php
+array(
+	'result'    => true,
+	'error'     => '',
+	'path'      => 'public/upload/2026/12/13/20261213000754aac75f.png',  // 相对站点根
+	'absolute'  => '/www/wwwroot/site/public/upload/...png',              // 绝对路径
+	'url'       => '/public/upload/2026/12/13/20261213000754aac75f.png',  // 存这个
+	'file_path' => '/public/upload/...png',                                // 与 url 相同，兼容旧字段
+	'name'      => '20261213000754aac75f.png',
+	'ext'       => 'png',
+	'size'      => 2774,
+	'mime'      => 'image/png',
+	'md5'       => '0f5e233cade53f7755e10f882bdfd800'
+);
+```
+
+失败时只有 `result` 与 `error` 两个键，`error` 是给人看的中文原因：
+
+| 情况 | error |
+| --- | --- |
+| `$_FILES` 自带错误码 | 超过 php.ini 允许的大小 / 文件上传不完整 / 没有选择文件 / 找不到临时目录 / 写文件到硬盘出错 等 |
+| 超过 `maxSize` | 上传文件大小超过限制 |
+| 扩展名不在白名单 | 不允许上传 .php 文件 |
+| MIME 与扩展名不符 | 文件类型与扩展名不一致 |
+| 伪造成图片的脚本 | 不是有效的图片文件 |
+| 目录不可写 | 上传目录没有写权限 |
+| 非 HTTP 上传的临时文件 | 上传文件错误 |
+
+#### 校验顺序
+
+`错误码 → 大小 → 扩展名 → 真实 MIME（图片再 getimagesize 一次）→ 建目录 → 同名判断 → is_uploaded_file → move_uploaded_file`
+
+`is_uploaded_file()` 放在最后，是为了让「扩展名不对」「太大」这类问题先给出明确提示；伪造 `$_FILES` 的调用最终仍会被它挡下，安全性不受影响。
+
+#### 文件名处理
+
+`autoName = false` 时用原文件名，但会先清洗：
+
+- `basename()` 去掉路径，`../../shell.php.jpg` 不会带出目录
+- 去掉 `<>:"|?*` 与控制字符，替换成 `_`
+- 保留中文与 `-_.`，长度截到 80 字符
+- 扩展名一律用白名单里识别出来的那个，原名的后缀不参与落盘
+
+所以原文件名是 `photo.PHP` 时，扩展名识别为 `php`，直接拒绝，不会写成 `.php` 文件。
+
+#### 前端表单
+
+```html
+<form action="<?php echo u('upload', 'index'); ?>" method="post" enctype="multipart/form-data">
+	<input type="file" name="file">
+	<button type="submit">上传</button>
+</form>
+```
+
+多文件：
+
+```html
+<input type="file" name="files[]" multiple>
+```
+
+```php
+$list = upload(array('field' => 'files'))->upload();
+foreach($list as $one){
+	if($one['result']){ $urls[] = $one['url']; }
+}
+```
+
+### 15.3 图片处理 Image
+
+```php
+// 打开 → 缩放 → 圆角 → 保存，一条链
+$out = image('public/upload/a.jpg')->thumb(200, 200)->round()->saveTo('public/upload/avatar.png');
+
+// 只做缩略图，保持比例，不裁不拉伸
+image('public/upload/a.jpg')->thumb(600, 600)->save('public/upload/thumb.jpg', 85);
+
+// 强制尺寸（可能变形）
+image('public/upload/a.jpg')->thumb(600, 400, false)->save('public/upload/thumb.jpg');
+
+// 按比例缩
+image('public/upload/a.jpg')->thumb(null, null, true, 0.5)->save('public/upload/half.jpg');
+
+// 裁剪
+image('public/upload/a.jpg')->crop(100, 100, 300, 300)->save('public/upload/face.jpg');
+
+// 旋转（逆时针为正），透明背景
+image('public/upload/a.png')->rotate(45, 'transparent')->save('public/upload/rot.png');
+
+// 文字水印
+image('public/upload/a.jpg')->textmark('FastPHP')->save('public/upload/wm.jpg');
+
+// 图片水印，右下角，40% 不透明度
+image('public/upload/a.jpg')->picmark('public/upload/logo.png', 5, 40)->save('public/upload/wm.jpg');
+```
+
+#### 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| `__construct($src, $font = null)` | 打开图片；不存在或格式不支持直接抛 `FastException` |
+| `width()` / `height()` / `mime()` / `format()` / `info()` / `resource()` | 当前图片信息与 GD 资源 |
+| `Image::read($src)` | 静态，不打开图片只读宽高与 MIME，失败返回 `false` |
+| `thumb($w, $h, $flag = true, $scale = 0)` | 缩放。`$scale` 优先；`$flag = false` 强制尺寸；默认等比装进 `$w x $h`；只给一个维度按该维度等比 |
+| `crop($x, $y, $w, $h)` | 裁剪，越界自动截断 |
+| `rotate($angle, $bg = array(255,255,255))` | 旋转，`$bg = 'transparent'` 输出透明 PNG |
+| `round($radius = null)` | 圆角/正圆裁剪，取短边成正方形，输出 PNG。默认半径是短边的一半 |
+| `textmark($text, $fontsize = 20, $color = array(255,255,255,50), $angle = 0, $point = 9)` | 文字水印。`$text` 传数组即多行；`$angle = 0` 按图片对角倾斜；图片装不下返回 `false` 不硬加 |
+| `picmark($markimg, $point = 1, $opacity = 100)` | 图片水印 |
+| `markLocation($outerbox, $innerbox, $point, $angle = 0, $padding = 20)` | 九宫格坐标计算，返回 `array('x', 'y')` |
+| `output($quality = 90)` | 直接输出到浏览器 |
+| `save($path = null, $quality = 90)` | 保存；`$path` 为空时存到 `public/upload/` |
+| `saveTo($path = null, $quality = 90)` | 保存并返回路径 |
+| `toString($quality = 90)` | 返回图片二进制字符串 |
+| `destroy()` | 释放资源，析构时自动调用 |
+
+#### 九宫格位置
+
+`textmark()` 与 `picmark()` 的 `$point`：
+
+```
+1 左上   2 上中   3 右上
+4 左中   9 居中   5 右中
+7 左下   6 下中   8 右下
+```
+
+默认边距 20px。旋转水印会按角度做垂直补偿，避免倾斜后被裁掉。
+
+#### 注意
+
+- **先缩后圆**：`round()` 逐像素处理，400px 以内很快，原图直接圆要几百毫秒。常规写法是 `thumb(200)->round()`。
+- `round()` 输出 PNG，因为只有 PNG 有 alpha 通道；之后再 `save('x.jpg')` 会丢透明，圆角变白底。
+- 缩放采用 `imagecopyresampled()`，缩小质量正常；需要更锐利的缩略图请先 `thumb` 到 2 倍再缩一半。
+- 构造函数会校验格式白名单（jpg/jpeg/png/gif/webp/bmp），不认识的格式抛异常，不会静默返回空图。
+- 处理完记得让对象自然析构，或显式 `destroy()`；批量处理大量图时，循环里每张都 `unset($img)` 更稳。
+- 引擎要求 GD 带 FreeType（`imagettftext`）。检查：
+
+```php
+var_dump(function_exists('imagettftext'));
+```
+
+### 15.4 三个助手函数
+
+| 函数 | 等价写法 |
+| --- | --- |
+| `captcha($config = array())` | `new \FastPHP\tools\Captcha($config)` |
+| `upload($config = array())` | `new \FastPHP\tools\Upload($config)` |
+| `image($src, $font = null)` | `new \FastPHP\tools\Image($src, $font)` |
+
+不带任何参数时全部走默认配置，所以「生成一张默认验证码」就是 `captcha()->img()`。
+
+### 15.5 完整示例：带验证码的登录 + 头像上传
+
+控制器：
+
+```php
+class User extends Controller{
+
+	// 登录页
+	public function login(){
+		$this->display('login');
+	}
+
+	// 验证码
+	public function captcha(){
+		captcha(array('length' => 4, 'session' => 'login_captcha', 'ttl' => 180))->img();
+		exit;
+	}
+
+	// 提交登录
+	public function doLogin(){
+		if(!captcha(array('session' => 'login_captcha'))->check($this->request->post('code'))){
+			return $this->error('验证码错误');
+		}
+		$data = $this->request->only(array('username', 'password'));
+		$user = User::where('username', $data['username'])->find();
+		if(!$user || $user['password'] !== md5($data['password'])){
+			return $this->error('账号或密码错误');
+		}
+		set_session('user', $user);
+		$this->success('登录成功', u('index', 'index'));
+	}
+
+	// 上传头像：落盘 + 缩到 200 + 圆角
+	public function avatar(){
+		$res = upload(array('exts' => array('jpg', 'jpeg', 'png'), 'maxSize' => 2097152))->one('avatar');
+		if(!$res['result']){
+			return $this->json(array('code' => 0, 'msg' => $res['error']));
+		}
+		$out = image($res['absolute'])->thumb(200, 200)->round()->saveTo(
+			FP_ROOT.FP_DS.'public'.FP_DS.'upload'.FP_DS.'avatar'.FP_DS.md5($res['name']).'.png'
+		);
+		$this->json(array('code' => 1, 'url' => '/public/upload/avatar/'.basename($out)));
+	}
+}
+```
+
+模板（`app/views/user/login.php`）：
+
+```html
+<form method="post" action="<?php echo u('user', 'doLogin'); ?>">
+	<p><input name="username" placeholder="用户名"></p>
+	<p><input name="password" type="password" placeholder="密码"></p>
+	<p>
+		<input name="code" maxlength="4" placeholder="验证码">
+		<img src="<?php echo u('user', 'captcha'); ?>" onclick="this.src='<?php echo u('user','captcha'); ?>?_='+Math.random()" width="110" height="36">
+	</p>
+	<button type="submit">登录</button>
+</form>
+```
+
+`onclick` 里加随机数是为了绕开浏览器缓存，点一下就换一张。
+
+
+## 16. 权限控制 Access
 
 `FastPHP\tools\Access`，全局别名 `Access`。
 
 它管四件事：谁登录了、这个用户能不能做这件事、表单是不是本站发的、这个 IP 让不让进。设计上参考了 Typecho 的 `Typecho_Access`，但实现是独立的，没有引入任何依赖。
 
-### 15.1 配置
+### 16.1 配置
 
 `app/config.php`（或全局 `fastphp/config.php`）：
 
@@ -2778,7 +3130,7 @@ $r['total'];   // 分类数，正确
 
 完整默认值在 `fastphp/config.php` 的 `access` 段里，`app/config.php` 只写要改的部分即可（会递归合并）。
 
-### 15.2 登录与退出
+### 16.2 登录与退出
 
 ```php
 $access = access();          // 函数形式
@@ -2814,7 +3166,7 @@ $access->rights();    // 当前组的权限数组
 $access->isSuper();   // 是否超级组
 ```
 
-### 15.3 权限判断
+### 16.3 权限判断
 
 规则语法：
 
@@ -2845,7 +3197,7 @@ if($this->access()->can('post.add')){ ... }
 | 未登录，且规则是 `*` | HTTP 401 |
 | 普通页面请求 | 跳 `loginUrl` / `denyUrl`；都没配就抛 FastException 走错误页 |
 
-### 15.4 控制器自动鉴权
+### 16.4 控制器自动鉴权
 
 不想在每个方法里写 check，就在控制器顶部声明 `$authRules`：
 
@@ -2866,7 +3218,7 @@ class Article extends Controller {
 
 鉴权在 `__init()` 里执行。覆写 `__init()` 时要先写自己的逻辑再 `parent::__init()`，否则自己的代码会跑在鉴权之前。
 
-### 15.5 CSRF token
+### 16.5 CSRF token
 
 开启 `'token' => true` 后，POST 请求都要带 token。
 
@@ -2901,7 +3253,7 @@ X-CSRF-Token: <token>
 X-Token:      <token>
 ```
 
-### 15.6 资源归属
+### 16.6 资源归属
 
 改别人的文章、删别人的评论，这类判断用 `checkOwner()`：
 
@@ -2919,7 +3271,7 @@ $this->access()->checkOwner($row['user_id'], '不能编辑他人的文章');
 $this->access()->checkOwner($row['user_id'], null, 'post.edit');
 ```
 
-### 15.7 IP 限制
+### 16.7 IP 限制
 
 ```php
 'ipDeny'  => array('1.2.3.4', '9.9.*'),
@@ -2934,7 +3286,7 @@ $this->access()->checkIp();   // 不通过直接 403
 
 注意 `ipAllow` 非空就等于「只允许这些网段」，适合后台、内网接口；它和 `ipDeny` 是先后两道关，先查黑名单，再查白名单。
 
-### 15.8 权限存数据库
+### 16.8 权限存数据库
 
 权限多了以后写在配置里不好维护，可以建一张用户组表：
 
@@ -2957,11 +3309,11 @@ CREATE TABLE fp_usergroup (
 
 `rights` 字段用逗号或竖线分隔，支持 `post.*` 通配；`allow_ip` 用逗号分隔，会并入 IP 白名单。
 
-### 15.9 和 set_token() 的关系
+### 16.9 和 set_token() 的关系
 
 框架另有一对单 cookie token 函数 `set_token()` / `get_token()`：不分动作、不设有效期、用完即删，适合简单表单。需要按动作隔离、带有效期、可一次性消费时用 `Access` 的 `token()` / `checkToken()`。
 
-### 15.10 一个完整的登录控制器
+### 16.10 一个完整的登录控制器
 
 ```php
 class Login extends Controller {
@@ -3000,9 +3352,9 @@ class Login extends Controller {
 
 ***
 
-## 16. 安全实践
+## 17. 安全实践
 
-### 16.1 SQL 注入
+### 17.1 SQL 注入
 
 
 
@@ -3027,7 +3379,7 @@ db('article')->where('id', (int)$_GET['id']);
 db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 ```
 
-### 16.2 XSS
+### 17.2 XSS
 
 输出到 HTML 一律 `e()`：
 
@@ -3039,7 +3391,7 @@ db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 
 不要把 1.x 的 `FP_POST_FILTER` 当成主要防线 —— 它会破坏数据（把引号删掉），只在遗留项目里开。
 
-### 16.3 CSRF
+### 17.3 CSRF
 
 框架没内置 CSRF 中间件（保持轻量），但提供了 token 助手：
 
@@ -3054,7 +3406,7 @@ if(!hash_equals(getToken(), (string)$this->request()->post('_token'))){
 }
 ```
 
-### 16.4 上传
+### 17.4 上传
 
 
 
@@ -3083,7 +3435,7 @@ location ^~ /uploads/ {
 }
 ```
 
-### 16.5 越权
+### 17.5 越权
 
 用模型的 `$readonly` 挡住批量赋值里的敏感字段：
 
@@ -3106,9 +3458,9 @@ if($article->user_id != $_SESSION['uid']){$this->error('无权操作');}
 
 ***
 
-## 17. 性能实践
+## 18. 性能实践
 
-### 17.1 别在循环里查库
+### 18.1 别在循环里查库
 
 
 
@@ -3123,7 +3475,7 @@ $list = model('article')->with(array('user'))->select();
 $users = db('user')->whereIn('id', array_column($list, 'user_id'))->column('nickname', 'id');
 ```
 
-### 17.2 大数据量
+### 18.2 大数据量
 
 
 
@@ -3133,11 +3485,11 @@ $users = db('user')->whereIn('id', array_column($list, 'user_id'))->column('nick
 
 * 只取需要的列：`field('id, title')`
 
-### 17.3 延迟写入
+### 18.3 延迟写入
 
 浏览量、最后活跃时间这类「允许最终一致」的写操作，用 `lazySave()` 合并成一次 UPDATE。
 
-### 17.4 缓存策略
+### 18.4 缓存策略
 
 
 
@@ -3148,7 +3500,7 @@ $users = db('user')->whereIn('id', array_column($list, 'user_id'))->column('nick
 | 详情页           | 缓存 10 分钟，更新时 `removeCache()` |
 | 用户 session 相关 | 不缓存                          |
 
-### 17.5 OPcache
+### 18.5 OPcache
 
 生产环境务必开：
 
@@ -3162,7 +3514,7 @@ opcache.max_accelerated_files=10000
 opcache.validate_timestamps=0   ; 上线后关掉，改代码要 reload
 ```
 
-### 17.6 索引
+### 18.6 索引
 
 框架帮你写出正确的 SQL，但索引得自己建。常见：
 
@@ -3178,9 +3530,9 @@ ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 
 ***
 
-## 18. 部署上线
+## 19. 部署上线
 
-### 18.1 上线前检查清单
+### 19.1 上线前检查清单
 
 
 
@@ -3202,7 +3554,7 @@ ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 
 * [ ] 备份策略就位
 
-### 18.2 Nginx 站点配置
+### 19.2 Nginx 站点配置
 
 
 
@@ -3237,7 +3589,7 @@ server {
 }
 ```
 
-### 18.3 Apache
+### 19.3 Apache
 
 根目录 `.htaccess`（框架包里已经带了）：
 
@@ -3254,7 +3606,7 @@ RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
 
 需要 `AllowOverride All` 且开启 `mod_rewrite`。
 
-### 18.4 phpStudy（Windows 本地 / 内网）
+### 19.4 phpStudy（Windows 本地 / 内网）
 
 
 
@@ -3280,7 +3632,7 @@ if (!-e $request_filename){
 
 如果不想占用 80 端口做隔离，可以为测试站点单独起一套 Nginx 配置（独立端口 + 独立 vhost 目录），不影响已有站点。
 
-### 18.5 用 CLI 跑自检
+### 19.5 用 CLI 跑自检
 
 
 
@@ -3290,7 +3642,7 @@ php tests/sql_compile_test.php        # SQL 编译测试
 php tests/unit_test.php               # 单元测试
 ```
 
-### 18.6 多入口部署
+### 19.6 多入口部署
 
 `admin/` 和 `api/` 是独立目录，Nginx 里不需要额外配置 —— 它们通过 `/admin/index.php`、`/api/index.php` 访问，各自用自己的 `app/`。
 
@@ -3307,7 +3659,7 @@ server {
 }
 ```
 
-### 18.7 HTTPS
+### 19.7 HTTPS
 
 
 
@@ -3327,9 +3679,9 @@ server {
 
 ***
 
-## 19. 从 1.2.2 迁移
+## 20. 从 1.2.2 迁移
 
-### 19.1 迁移步骤
+### 20.1 迁移步骤
 
 
 
@@ -3347,7 +3699,7 @@ server {
 
 7. 把 `$_GET` / `$_POST` 逐步换成 `request()->param()`（可选）
 
-### 19.2 必须知道的破坏性变更
+### 20.2 必须知道的破坏性变更
 
 
 
@@ -3360,7 +3712,7 @@ server {
 | 分组 `count()` 结果变准              | 原来算错的数字会变                                         | 如果代码依赖错误值做判断，需要复核                            |
 | 找不到控制器返回 404（需手动开）             | 默认仍是回落首页                                          | 想开就设 `routeFallback = false`                 |
 
-### 19.3 逐条替换对照
+### 20.3 逐条替换对照
 
 
 
@@ -3398,7 +3750,7 @@ db('article')->where('a.id = 1')->join('left join fp_user u on u.id = a.user_id'
 db('article')->alias('a')->leftJoin('user u', 'a.user_id = u.id')->where('a.id', 1)->select();
 ```
 
-### 19.4 迁移后建议做的三件事
+### 20.4 迁移后建议做的三件事
 
 
 
@@ -3412,9 +3764,9 @@ db('article')->alias('a')->leftJoin('user u', 'a.user_id = u.id')->where('a.id',
 
 ***
 
-## 20. 排错手册
+## 21. 排错手册
 
-### 20.1 白屏 / 500
+### 21.1 白屏 / 500
 
 
 
@@ -3426,7 +3778,7 @@ db('article')->alias('a')->leftJoin('user u', 'a.user_id = u.id')->where('a.id',
 
 4. 看 `app/` 目录是否真的生成了
 
-### 20.2 `could not find driver`
+### 21.2 `could not find driver`
 
 `pdo_mysql` 没开。phpStudy 下检查 `php.ini` 是否为空文件、`extension_dir` 是否指向 `ext`：
 
@@ -3447,7 +3799,7 @@ php -r "print_r(PDO::getAvailableDrivers());"
 # 应输出 Array ( [0] => mysql )
 ```
 
-### 20.3 `SQLSTATE[HY000] [1045] Access denied`
+### 21.3 `SQLSTATE[HY000] [1045] Access denied`
 
 账号密码错，或该账号没有这个库的权限。注意 2.0 的配置来自 `app/config.php`，不是 `fastphp/config.php`：
 
@@ -3457,7 +3809,7 @@ php -r "print_r(PDO::getAvailableDrivers());"
 sc('db');   // 打印最终生效的数据库配置
 ```
 
-### 20.4 `控制器不存在` / 一直是首页
+### 21.4 `控制器不存在` / 一直是首页
 
 
 
@@ -3469,11 +3821,11 @@ sc('db');   // 打印最终生效的数据库配置
 
 * URL 是否是 `?pathInfo=控制器/方法`，注意不是 `/控制器/方法`（除非配了伪静态）
 
-### 20.5 模型里 `$this->m` 是 null
+### 21.5 模型里 `$this->m` 是 null
 
 模型没设 `$tableName` 且没设 `$table`。要么在类里声明，要么用 `$this->db()` 取查询对象。
 
-### 20.6 获取器不生效
+### 21.6 获取器不生效
 
 
 
@@ -3481,11 +3833,11 @@ sc('db');   // 打印最终生效的数据库配置
 
 * 读的时候走 `$model->字段` 或 `$model['字段']` 或 `toArray()`；直接读 `getData()['字段']` 不过获取器
 
-### 20.7 虚拟属性读出来是 null
+### 21.7 虚拟属性读出来是 null
 
 2.0 已支持 `getXxxAttr` 定义的、库里没有的字段。如果仍是 null，检查方法名拼写（大小写）和方法可见性（必须是 `public`）。
 
-### 20.8 软删除 `restore()` 报 `Column 'delete_time' cannot be null`
+### 21.8 软删除 `restore()` 报 `Column 'delete_time' cannot be null`
 
 表结构是 `NOT NULL DEFAULT 0`。改成：
 
@@ -3495,7 +3847,7 @@ sc('db');   // 打印最终生效的数据库配置
 ALTER TABLE fp_article MODIFY delete_time INT UNSIGNED NULL DEFAULT NULL;
 ```
 
-### 20.9 分页总数不对
+### 21.9 分页总数不对
 
 
 
@@ -3505,7 +3857,7 @@ ALTER TABLE fp_article MODIFY delete_time INT UNSIGNED NULL DEFAULT NULL;
 
 * `distinct` 场景会自动包 `SELECT DISTINCT 1` 子查询
 
-### 20.10 `Cannot access offset of type string on string`
+### 21.10 `Cannot access offset of type string on string`
 
 `page(2, 15)->select()` 返回的是行数组，不是 `array(数据, 分页)`。按新语义取值：
 
@@ -3516,15 +3868,15 @@ $rows = db('article')->page(2, 15)->select();
 foreach($rows as $row){ /* $row['id'] */ }
 ```
 
-### 20.11 `page_N` 分页链接 404
+### 21.11 `page_N` 分页链接 404
 
 伪静态没配。Nginx 加 rewrite，Apache 确认 `AllowOverride All`。
 
-### 20.12 联表报「数据库配置 a 不存在」
+### 21.12 联表报「数据库配置 a 不存在」
 
 `db('article', 'a')` 的第二个参数是**连接名**。别名要用 `alias('a')`。
 
-### 20.13 关联取不到数据
+### 21.13 关联取不到数据
 
 
 
@@ -3536,7 +3888,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 模型类名要能被自动加载：`app/models/user.php` 里写 `class User`，类名与文件名一致
 
-### 20.14 缓存不更新
+### 21.14 缓存不更新
 
 
 
@@ -3546,11 +3898,11 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 调试期 `define('FP_CLOSE_CACHE', true)`
 
-### 20.15 `headers already sent`
+### 21.15 `headers already sent`
 
 在 `header()` 之前有输出（包括 BOM、空行、`echo`）。检查 PHP 文件开头是否有 BOM，`?>` 后是否有空行。
 
-### 20.16 中文乱码
+### 21.16 中文乱码
 
 
 
@@ -3560,11 +3912,11 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 文件本身存为 UTF-8 无 BOM
 
-### 20.17 `Class 'Index' not found`
+### 21.17 `Class 'Index' not found`
 
 `require_once` 到了文件，但类名不对。文件名 `article.php` 里必须是 `class Index extends Controller`。
 
-### 20.18 上传失败
+### 21.18 上传失败
 
 
 
@@ -3574,11 +3926,11 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 上传目录没有写权限
 
-### 20.19 页面底部 trace 面板挡内容
+### 21.19 页面底部 trace 面板挡内容
 
 上线前 `FP_DEBUG` 关掉即可；或者控制器里 `public $trace = false;`。
 
-### 20.20 升级后老页面报「必须继承自 controller」
+### 21.20 升级后老页面报「必须继承自 controller」
 
 某个控制器没有继承基类，或者继承了一个不存在的类名。检查 `class Index extends Controller` 是否写对。
 
@@ -3586,9 +3938,9 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 ***
 
-## 21. 附录：助手函数与常量速查
+## 22. 附录：助手函数与常量速查
 
-### 21.1 助手函数
+### 22.1 助手函数
 
 
 
@@ -3606,16 +3958,16 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `sc($key1, $key2)`                                     | 读全局配置（框架配置 + 应用覆盖）                                       |
 | `p($var)`                                              | 打印调试                                                     |
 | `lang($key)`                                           | 语言包                                                      |
-| `setToken()` / `getToken()`                            | CSRF token                                               |
-| `setSession()` / `getSession()` / `removeSession()`    | session 读写                                               |
+| `set_token()` / `get_token()`                            | CSRF token                                               |
+| `set_session()` / `get_session()` / `remove_session()`    | session 读写                                               |
 | `set_cookie()` / `get_cookie()` / `remove_cookie()` | cookie 读写                                                |
 | `cost()`                                             | 当前耗时与内存                                                  |
 | `post($name, $value = '')`                              | 取 POST 参数（已按 `FP_POST_FILTER` 过滤）                     |
-| `trimAll($str)`                                        | 递归去空格                                                    |
-| `dataToOption($data, $currentId)`                      | 生成 `<option>`                                            |
-| `isSelected($a, $b)`                                   | 输出 `selected`                                            |
+| `trim_all($str)`                                        | 递归去空格                                                    |
+| `data_to_option($data, $currentId)`                      | 生成 `<option>`                                            |
+| `is_selected($a, $b)`                                   | 输出 `selected`                                            |
 
-### 21.2 常量
+### 22.2 常量
 
 
 
@@ -3640,7 +3992,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `FP_M`             | 路由解析          | 当前方法名                         |
 | `FP_URL`           | 路由解析          | 当前 URL 段                      |
 
-### 21.3 工具类一览
+### 22.3 工具类一览
 
 
 
@@ -3660,7 +4012,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `\FastPHP\tools\dataChecker`                                        | 1.x 表单检查器（保留）                                         |
 | `\FastPHP\tools\caches\*`                                           | file /redis/memcache 缓存                               |
 
-### 21.4 代码风格建议
+### 22.4 代码风格建议
 
 框架本身用 Tab 缩进、`array()` 语法（兼容 PHP 5 风格），你的业务代码可以用 `[]`，只要不混着来。命名上：
 
@@ -3674,7 +4026,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 表名单数 `article`，不要 `articles`
 
-### 21.5 三份文档怎么配合看
+### 22.5 三份文档怎么配合看
 
 
 
@@ -3689,11 +4041,11 @@ foreach($rows as $row){ /* $row['id'] */ }
 ***
 
 **版本 2.0.0・保持轻量，不保持停滞。**
-## 22. 更新日志
+## 23. 更新日志
 
 完整版见同目录 [CHANGELOG.md](./CHANGELOG.md)，线上地址 <https://fastphp.hawaskar.com/changelog>。格式参考 Keep a Changelog，版本号遵循语义化版本。
 
-### 22.1 2.0.0（2026-12-12）
+### 23.1 2.0.0（2026-12-12）
 
 基于 phpGrace 1.2.2 重写，保留纯原生 PHP、零依赖、无 Composer、单文件入口的宗旨。
 
@@ -3721,6 +4073,6 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 - 1.x 全部函数别名；旧框架缩写前缀命名统一为 `cost()` / `set_cookie()` / `get_cookie()` / `remove_cookie()`；类名后缀。
 
-### 22.2 1.2.2
+### 23.2 1.2.2
 
-上一代 phpGrace 的最后一个版本，仅作迁移基线保留，不再维护。升级见第 19 章。
+上一代 phpGrace 的最后一个版本，仅作迁移基线保留，不再维护。升级见第 20 章。

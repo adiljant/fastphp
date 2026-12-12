@@ -1,0 +1,149 @@
+---
+title: 图形验证码
+sidebar_position: 29
+---
+
+`Captcha` 生成 PNG 验证码图片，答案自动写进 session，`check()` 校验。只依赖 GD，字体随框架提供。
+
+## 一行出图
+
+模板里最省事的写法：
+
+```php
+<?php captcha()->img(); ?>
+```
+
+`img()` 做三件事：生成图片、把答案（小写）写进 session、以 `image/png` 输出，然后应当结束请求。
+
+## 控制器用法
+
+```php
+class Login extends Controller{
+
+	// 验证码图片
+	public function captcha(){
+		captcha(array(
+			'length'  => 4,
+			'width'   => 110,
+			'height'  => 36,
+			'session' => 'login_captcha',
+			'ttl'     => 180
+		))->img();
+		exit;
+	}
+
+	// 校验
+	public function check(){
+		$code = $this->request->get('code');
+		$ok   = captcha(array('session' => 'login_captcha'))->check($code);
+		$this->json(array('code' => $ok ? 1 : 0, 'msg' => $ok ? '通过' : '验证码错误'));
+	}
+}
+```
+
+`check()` 默认「校验通过即销毁」，同一张验证码不能提交第二次。需要允许多次尝试时传 `false`：
+
+```php
+captcha(array('session' => 'login_captcha'))->check($code, false);
+```
+
+## 配置项
+
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `length` | `5` | 字符个数，最少 2 |
+| `width` / `height` | `120` / `30` | 图片尺寸，最小 60x20 |
+| `charset` | 去掉了 o/l/i/0/1 | 随机因子 |
+| `fontsize` | `16` | 字号 |
+| `font` | `fastphp/tools/fonts/auxin.otf` | 字体文件，路径不存在直接报错 |
+| `line` | `6` | 干扰线条数 |
+| `dot` | `80` | 干扰点数 |
+| `angle` | `30` | 单个字符最大倾斜角度 |
+| `session` | `fp_captcha` | session 键名，一页多个验证码时用它区分 |
+| `ttl` | `300` | 有效期（秒），超时视为失效 |
+
+也兼容旧写法 `new Captcha(4, 100, 36)`，三个参数依次是长度、宽、高。
+
+## 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| `img()` | 生成 + 写 session + 输出 PNG |
+| `make()` | 只生成，返回 `GdImage`，自己输出 |
+| `code()` | 当前验证码原文（小写） |
+| `check($input, $clear = true)` | 校验，大小写不敏感 |
+| `store()` | 手动把当前 code 写入 session |
+| `clear()` | 删除当前 session 里的验证码 |
+| `stored()` | 读已保存的答案，过期返回空串 |
+| `destroy()` | 释放图片资源 |
+
+## 注意
+
+- 验证码依赖 session。`start_session()` 在 CLI 下不可用，`Captcha` 已做降级：CLI 只用进程内静态缓存，不会报错，方便写单测。
+- `ttl` 在 `check()` 里判断，过期即错误并自动清除。
+- 字符集去掉了 `o/l/i/0/1`，小字号下它们容易混。
+- 输出前发 `Cache-Control: no-store`，避免浏览器缓存导致换了码还显示旧图。
+
+## 模板里点击换图
+
+```html
+<img src="<?php echo u('user', 'captcha'); ?>"
+     onclick="this.src='<?php echo u('user','captcha'); ?>?_='+Math.random()"
+     width="110" height="36">
+```
+
+`?_=` 加随机数是为了绕开浏览器缓存。
+
+## 完整示例：带验证码的登录
+
+```php
+class User extends Controller{
+
+	public function login(){
+		$this->display('login');
+	}
+
+	public function captcha(){
+		captcha(array('length' => 4, 'session' => 'login_captcha', 'ttl' => 180))->img();
+		exit;
+	}
+
+	public function doLogin(){
+		if(!captcha(array('session' => 'login_captcha'))->check($this->request->post('code'))){
+			return $this->error('验证码错误');
+		}
+		$data = $this->request->only(array('username', 'password'));
+		$user = User::where('username', $data['username'])->find();
+		if(!$user || $user['password'] !== md5($data['password'])){
+			return $this->error('账号或密码错误');
+		}
+		set_session('user', $user);
+		$this->success('登录成功', u('index', 'index'));
+	}
+}
+```
+
+```html
+<form method="post" action="<?php echo u('user', 'doLogin'); ?>">
+	<p><input name="username" placeholder="用户名"></p>
+	<p><input name="password" type="password" placeholder="密码"></p>
+	<p>
+		<input name="code" maxlength="4" placeholder="验证码">
+		<img src="<?php echo u('user','captcha'); ?>"
+		     onclick="this.src='<?php echo u('user','captcha'); ?>?_='+Math.random()"
+		     width="110" height="36">
+	</p>
+	<button type="submit">登录</button>
+</form>
+```
+
+## 验证规则
+
+验证器里可以直接校验表单里的 code，但**业务上仍要走一次 `check()`**，因为验证码是一次性的：
+
+```php
+$v = validate(array('code' => 'require|length:4'))->check($data);
+if(!captcha()->check($data['code'])){
+	return error('验证码错误或已过期');
+}
+```

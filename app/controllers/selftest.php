@@ -125,6 +125,7 @@ class Selftest extends Controller {
 		$this->testRequestResponse();
 		$this->testVirtualAndCollection();
 		$this->testSecurity();
+		$this->testMedia();
 	}
 
 	/* ---------- 查询构造器 ---------- */
@@ -863,6 +864,104 @@ class Selftest extends Controller {
 	}
 
 	/* ================== 渲染 ================== */
+
+
+	/* ---------- 验证码 / 上传 / 图片 ---------- */
+
+	private function testMedia(){
+		$this->section('图形验证码 / 文件上传 / 图片处理');
+
+		$this->attempt('验证码生成 100x36', function(){
+			$c = new \FastPHP\tools\Captcha(array('length' => 4, 'width' => 100, 'height' => 36));
+			$img = $c->make();
+			return ($img instanceof \GdImage) && imagesx($img) === 100 && imagesy($img) === 36 && strlen($c->code()) === 4;
+		});
+
+		$this->attempt('验证码校验与一次性', function(){
+			$c = new \FastPHP\tools\Captcha(array('length' => 4));
+			$c->make();
+			$code = $c->code();
+			return $c->check($code) === true && $c->check($code) === false;
+		});
+
+		$this->attempt('验证码驼峰忽略大小写', function(){
+			$c = new \FastPHP\tools\Captcha(array('length' => 4));
+			$c->make();
+			return $c->check(strtoupper($c->code())) === true;
+		});
+
+		$this->attempt('图片等比缩放', function(){
+			$tmp = FP_ROOT.FP_DS.'public'.FP_DS.'upload'.FP_DS.'_selftest_src.png';
+			$im = imagecreatetruecolor(400, 300);
+			imagefilledrectangle($im, 0, 0, 400, 300, imagecolorallocate($im, 40, 120, 200));
+			imagepng($im, $tmp);
+			imagedestroy($im);
+			$img = new \FastPHP\tools\Image($tmp);
+			$img->thumb(200, 200);
+			$ok = $img->width() === 200 && $img->height() === 150;
+			$img->destroy();
+			unlink($tmp);
+			return $ok;
+		});
+
+		$this->attempt('图片圆角输出透明 PNG', function(){
+			$tmp = FP_ROOT.FP_DS.'public'.FP_DS.'upload'.FP_DS.'_selftest_round.png';
+			$im = imagecreatetruecolor(200, 200);
+			imagefilledrectangle($im, 0, 0, 200, 200, imagecolorallocate($im, 200, 60, 60));
+			imagepng($im, $tmp);
+			imagedestroy($im);
+			$img = new \FastPHP\tools\Image($tmp);
+			$img->round();
+			$corner = imagecolorat($img->resource(), 1, 1);
+			$center = imagecolorat($img->resource(), 100, 100);
+			$ok = $img->format() === 'png'
+				&& (($corner >> 24) & 0x7F) >= 120
+				&& (($center >> 24) & 0x7F) <= 5;
+			$img->destroy();
+			unlink($tmp);
+			return $ok;
+		});
+
+		$this->attempt('图片裁剪', function(){
+			$tmp = FP_ROOT.FP_DS.'public'.FP_DS.'upload'.FP_DS.'_selftest_crop.png';
+			$im = imagecreatetruecolor(300, 200);
+			imagepng($im, $tmp);
+			imagedestroy($im);
+			$img = new \FastPHP\tools\Image($tmp);
+			$img->crop(50, 40, 100, 80);
+			$ok = $img->width() === 100 && $img->height() === 80;
+			$img->destroy();
+			unlink($tmp);
+			return $ok;
+		});
+
+		$this->attempt('上传拒绝 php 扩展名', function(){
+			$_FILES = array('f' => array('name' => 'shell.php', 'type' => 'image/jpeg', 'tmp_name' => __FILE__, 'error' => 0, 'size' => 10));
+			$r = upload(array('exts' => array('jpg', 'png')))->one('f');
+			$_FILES = array();
+			return $r['result'] === false && strpos($r['error'], '不允许') !== false;
+		});
+
+		$this->attempt('上传超过大小限制', function(){
+			$_FILES = array('f' => array('name' => 'a.png', 'type' => 'image/png', 'tmp_name' => __FILE__, 'error' => 0, 'size' => 999999));
+			$r = upload(array('maxSize' => 1024))->one('f');
+			$_FILES = array();
+			return $r['result'] === false && strpos($r['error'], '大小') !== false;
+		});
+
+		$this->attempt('上传非 HTTP 文件被挡', function(){
+			$_FILES = array('f' => array('name' => 'a.png', 'type' => 'image/png', 'tmp_name' => __FILE__, 'error' => 0, 'size' => 10));
+			$r = upload(array('exts' => array('png')))->one('f');
+			$_FILES = array();
+			return $r['result'] === false;
+		});
+
+		$this->attempt('助手函数可用', function(){
+			return captcha() instanceof \FastPHP\tools\Captcha
+				&& upload() instanceof \FastPHP\tools\Upload
+				&& function_exists('image');
+		});
+	}
 
 	private function renderHtml(){
 		$total = $this->pass + $this->fail;
