@@ -12,7 +12,7 @@ sidebar_position: 11
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
 | [FastPHP-2.0.0-framework.zip](/download/FastPHP-2.0.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 81.9 KB / 49 个文件 |
-| [FastPHP-2.0.0-docs.zip](/download/FastPHP-2.0.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 374.6 KB |
+| [FastPHP-2.0.0-docs.zip](/download/FastPHP-2.0.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 298.6 KB |
 
 校验值（SHA256）：
 

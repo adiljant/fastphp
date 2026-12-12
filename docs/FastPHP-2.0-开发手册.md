@@ -233,7 +233,7 @@ if(!$v->check($data)){ echo $v->getError(); }
 
 三种方式任选一种。官网 <https://fastphp.hawaskar.com>，作者 adiljan。
 
-**本地包**（解压即用）：`FastPHP-2.0.0-framework.zip`，81.6 KB / 49 个文件，含框架核心、最小 `app` 骨架和入口文件。
+**本地包**（解压即用）：`FastPHP-2.0.0-framework.zip`，81.9 KB / 49 个文件，含框架核心、最小 `app` 骨架和入口文件。
 
 **Git / Gitee**：
 
