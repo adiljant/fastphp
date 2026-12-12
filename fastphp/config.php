@@ -31,6 +31,39 @@ return array(
 	'view'              => array(
 		'layout'        => null,
 	),
+	// 验证码（FastPHP\tools\Captcha 的默认值；构造时传数组只覆盖对应键）
+	// font 为 null 时用随框架的 fastphp/tools/fonts/auxin.otf
+	'captcha'           => array(
+		'length'        => 4,             // 字符个数
+		'width'         => 110,           // 宽
+		'height'        => 36,            // 高
+		'charset'       => 'abcdefghkmnprstuvwxyzABCDEFGHKMNPRSTUVWXYZ23456789',
+		'fontsize'      => 16,            // 字号
+		'font'          => null,          // 字体文件，null 用框架自带
+		'line'          => 6,             // 干扰线
+		'dot'           => 80,            // 干扰点
+		'angle'         => 30,            // 单字最大倾斜角度
+		'session'       => 'fp_captcha',  // session 键名
+		'ttl'           => 300            // 有效期（秒）
+	),
+	// 文件上传（FastPHP\tools\Upload 的默认值；构造时传数组只覆盖对应键）
+	// savePath 相对站点根，写绝对路径也认；urlPath 是对外访问前缀
+	'upload'            => array(
+		'maxSize'       => 2097152,       // 2M，0 表示不限
+		'exts'          => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
+		'savePath'      => 'public/upload',
+		'urlPath'       => '/public/upload',
+		'autoSub'       => true,           // 按 年/月/日 分目录
+		'autoName'      => true,           // 随机文件名
+		'replace'       => true,           // 同名覆盖
+		'checkMime'     => true            // 校验真实 MIME
+	),
+	// 图片处理（FastPHP\tools\Image 的默认值）
+	// quality 小于 100 时 jpg/webp 按质量压缩，png 换算成压缩级别
+	'image'             => array(
+		'quality'       => 90,
+		'font'          => null            // 水印字体，null 用框架自带
+	),
 	// 缓存设置
 	'cache'             => array(
 		'type'          => 'file',

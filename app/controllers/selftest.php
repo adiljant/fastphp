@@ -956,6 +956,21 @@ class Selftest extends Controller {
 			return $r['result'] === false;
 		});
 
+		$this->attempt('验证码默认值来自配置文件', function(){
+			$c = new \FastPHP\tools\Captcha();
+			return $c->option('width') === sc('captcha', 'width') && $c->option('height') === sc('captcha', 'height');
+		});
+
+		$this->attempt('验证码传参覆盖配置', function(){
+			return captcha(array('width' => 200))->option('width') === 200
+				&& captcha(array('width' => 200))->option('height') === sc('captcha', 'height');
+		});
+
+		$this->attempt('上传默认值来自配置文件', function(){
+			return upload()->config('savePath') === sc('upload', 'savePath')
+				&& upload()->config('maxSize') === sc('upload', 'maxSize');
+		});
+
 		$this->attempt('助手函数可用', function(){
 			return captcha() instanceof \FastPHP\tools\Captcha
 				&& upload() instanceof \FastPHP\tools\Upload

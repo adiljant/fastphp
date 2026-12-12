@@ -172,6 +172,85 @@ c('db', 'port');   // 与 sc('db', 'port') 完全一致
 
 详见[权限控制 Access](../advanced/access.md)。
 
+### 验证码 `captcha`
+
+`FastPHP\tools\Captcha` 的默认值。构造时传数组只覆盖对应键，其余沿用这里：
+
+```php
+<?php
+'captcha' => array(
+	'length'   => 4,             // 字符个数
+	'width'    => 110,
+	'height'   => 36,
+	'charset'  => 'abcdefghkmnprstuvwxyzABCDEFGHKMNPRSTUVWXYZ23456789',
+	'fontsize' => 16,
+	'font'     => null,          // null 用 fastphp/tools/fonts/auxin.otf
+	'line'     => 6,             // 干扰线
+	'dot'      => 80,            // 干扰点
+	'angle'    => 30,            // 单字最大倾斜
+	'session'  => 'fp_captcha',  // session 键名
+	'ttl'      => 300,           // 有效期（秒）
+),
+```
+
+```php
+// 全局改成 4 位、尺寸 100x36，就不用每次写参数
+app/config.php: 'captcha' => array('length' => 4, 'width' => 100, 'height' => 36)
+
+// 临时换一次（只覆盖传入的键）
+captcha(array('width' => 160, 'session' => 'login_captcha'))->img();
+```
+
+### 上传 `upload`
+
+```php
+<?php
+'upload' => array(
+	'maxSize'   => 2097152,        // 2M，0 不限
+	'exts'      => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
+	'savePath'  => 'public/upload',// 相对站点根，也可写绝对路径
+	'urlPath'   => '/public/upload',
+	'autoSub'   => true,           // 年/月/日 分目录
+	'autoName'  => true,           // 随机文件名
+	'replace'   => true,           // 同名覆盖
+	'checkMime' => true,           // 校验真实 MIME
+),
+```
+
+```php
+// 全站统一放到 uploads 下
+app/config.php: 'upload' => array('savePath' => 'uploads', 'urlPath' => '/uploads')
+
+// 单次放宽到 5M、只收图片
+upload(array('maxSize' => 5 * 1024 * 1024, 'exts' => array('jpg', 'png')))->one('file');
+```
+
+### 图片 `image`
+
+```php
+<?php
+'image' => array(
+	'quality' => 90,      // 压缩质量：jpg/webp 0-100，png 换算成压缩级别
+	'font'    => null,    // 水印字体，null 用框架自带
+),
+```
+
+```php
+// 全站缩略图统一 85
+app/config.php: 'image' => array('quality' => 85)
+
+// 这一张要无损
+image('a.jpg')->thumb(600)->save('a2.jpg', 100);
+```
+
+三个类的默认值都在 `fastphp/config.php`，实际读取顺序是：
+
+```text
+调用时传的参数  >  本入口 app/config.php  >  fastphp/config.php  >  类内兜底
+```
+
+详见[图形验证码](../basics/captcha.md)、[文件上传](../basics/upload.md)、[图片处理](../basics/image.md)。
+
 ### 其他
 
 | 配置项 | 默认 | 作用 |

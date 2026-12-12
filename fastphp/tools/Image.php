@@ -33,6 +33,7 @@ class Image{
 	private $image  = null;
 	private $font   = null;
 	private $ratio  = 0;
+	private $quality = 90;
 
 	private static $allow = array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp');
 
@@ -59,7 +60,30 @@ class Image{
 			throw new \FastException('图片打开失败：'.$src);
 		}
 		$this->ratio = rad2deg(atan2($this->height, $this->width));
-		$this->font  = $font ? $font : FP_IN.'tools'.FP_DS.'fonts'.FP_DS.'auxin.otf';
+
+		// 默认值来自 fastphp/config.php 的 image 段（app/config.php 可覆盖）
+		$conf = self::frameworkConfig();
+		if(isset($conf['quality'])){$this->quality = (int)$conf['quality'];}
+		if(is_null($font) && !empty($conf['font'])){$font = $conf['font'];}
+		$this->font = $font ? $font : FP_IN.'tools'.FP_DS.'fonts'.FP_DS.'auxin.otf';
+	}
+
+	/** 当前生效的默认值（$key 为空返回全部） */
+	public function option($key = null){
+		$all = array('quality' => $this->quality, 'font' => $this->font);
+		if(is_null($key)){return $all;}
+		return array_key_exists($key, $all) ? $all[$key] : null;
+	}
+
+	/** 读框架配置（CLI 或未加载配置时返回空数组） */
+	private static function frameworkConfig(){
+		if(!function_exists('sc')){return array();}
+		try{
+			$conf = sc('image');
+			return is_array($conf) ? $conf : array();
+		}catch(\Throwable $e){
+			return array();
+		}
 	}
 
 	/* ------------------------------------------------------------------ 基本信息 */
@@ -353,7 +377,7 @@ class Image{
 	/* ------------------------------------------------------------------ 输出 */
 
 	/** 直接输出到浏览器 */
-	public function output($quality = 90){
+	public function output($quality = null){
 		if(!headers_sent()){
 			header('Content-Type: '.$this->mime);
 			header('Cache-Control: private, max-age=0');
@@ -365,7 +389,7 @@ class Image{
 	 * 保存到文件
 	 * @param string|null $path 目标路径，为空时存到 public/upload/日期_随机.ext
 	 */
-	public function save($path = null, $quality = 90){
+	public function save($path = null, $quality = null){
 		if(is_null($path)){
 			$dir  = FP_ROOT.FP_DS.'public'.FP_DS.'upload'.FP_DS;
 			$path = $dir.date('YmdHis').substr(md5(uniqid('', true)), 0, 6).'.'.$this->format;
@@ -378,7 +402,7 @@ class Image{
 	}
 
 	/** 保存并返回路径 */
-	public function saveTo($path = null, $quality = 90){
+	public function saveTo($path = null, $quality = null){
 		if(is_null($path)){
 			$path = FP_ROOT.FP_DS.'public'.FP_DS.'upload'.FP_DS.date('YmdHis').substr(md5(uniqid('', true)), 0, 6).'.'.$this->format;
 		}
@@ -387,7 +411,7 @@ class Image{
 	}
 
 	/** 输出成字符串（可用于接口返回 base64 或写缓存） */
-	public function toString($quality = 90){
+	public function toString($quality = null){
 		ob_start();
 		$this->render(null, $quality);
 		return ob_get_clean();
@@ -419,7 +443,8 @@ class Image{
 		return null;
 	}
 
-	private function render($path, $quality){
+	private function render($path, $quality = null){
+		if(is_null($quality)){$quality = $this->quality;}
 		$quality = max(0, min(100, (int)$quality));
 		switch($this->format){
 			case 'jpg':

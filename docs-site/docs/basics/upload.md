@@ -26,30 +26,34 @@ class UploadDemo extends Controller{
 
 ## 配置项
 
+默认值在 `fastphp/config.php` 的 `upload` 段，`app/config.php` 写同名键即可整站覆盖：
+
 ```php
-$up = upload(array(
-	'maxSize'  => 5 * 1024 * 1024,           // 5M，0 表示不限制
-	'exts'     => array('jpg', 'png', 'pdf'),// 扩展名白名单，可带点、大小写不敏感
-	'savePath' => 'public/upload/attach',    // 相对站点根；写绝对路径也认
-	'urlPath'  => '/upload/attach',          // 对外访问前缀
-	'autoSub'  => true,                      // 按 年/月/日 分目录
-	'autoName' => true,                      // 随机文件名；false 用原名（会清洗）
-	'replace'  => true,                      // 同名是否覆盖
-	'checkMime'=> true,                      // 校验真实 MIME 与扩展名是否一致
-	'field'    => null                       // 固定字段名
-));
+<?php
+// app/config.php —— 全站上传都放到 uploads/
+return array('upload' => array('savePath' => 'uploads', 'urlPath' => '/uploads'));
 ```
 
-| 键 | 默认 |
-| --- | --- |
-| `maxSize` | `2097152`（2M） |
-| `exts` | `jpg, jpeg, png, gif, webp` |
-| `savePath` | `public/upload` |
-| `urlPath` | `/public/upload` |
-| `autoSub` | `true` |
-| `autoName` | `true` |
-| `replace` | `true` |
-| `checkMime` | `true` |
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `maxSize` | `2097152`（2M） | 单文件上限，`0` 不限 |
+| `exts` | `jpg jpeg png gif webp` | 允许的扩展名，大小写不敏感，写 `'JPG'` 也行 |
+| `savePath` | `public/upload` | 保存目录，相对站点根；也可写绝对路径 |
+| `urlPath` | `/public/upload` | 返回 url 的对应前缀 |
+| `autoSub` | `true` | 按 年/月/日 分子目录 |
+| `autoName` | `true` | 随机文件名（时间 + md5 前 6 位） |
+| `replace` | `true` | 同名文件是否覆盖 |
+| `checkMime` | `true` | 用 finfo 校验真实 MIME |
+
+优先级（高 → 低）：**构造时传入 > 本入口 `app/config.php` > `fastphp/config.php` > 类内兜底**。
+
+```php
+<?php
+upload()->config('savePath');                 // 'public/upload'，读当前生效值
+upload()->config();                           // 全部配置
+
+upload(array('maxSize' => 5242880))->one('file');   // 这一次放宽到 5M
+```
 
 ## 返回结构
 

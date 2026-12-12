@@ -228,6 +228,34 @@ ok('captcha() 返回实例', captcha(array('length' => 4)) instanceof Captcha);
 ok('upload() 返回实例', upload() instanceof Upload);
 ok('image() 返回实例', image($src) instanceof Image);
 
+/* ---------------- 5. 配置来源与优先级 ---------------- */
+// 框架配置文件 fastphp/config.php 已含 captcha / upload / image 三段
+ok('Captcha 默认值来自配置文件（宽 110）', (new Captcha())->option('width') === 110);
+ok('Captcha 默认值来自配置文件（高 36）', (new Captcha())->option('height') === 36);
+ok('Captcha session 键来自配置', (new Captcha())->option('session') === 'fp_captcha');
+ok('Captcha 实时传参覆盖配置', captcha(array('width' => 200))->option('width') === 200);
+ok('Captcha 实时传参不影响其它项', captcha(array('width' => 200))->option('height') === 36);
+ok('Captcha 旧写法仍覆盖宽高', (new Captcha(4, 300, 80))->option('width') === 300 && (new Captcha(4, 300, 80))->option('height') === 80);
+ok('Captcha 旧写法沿用配置的 session', (new Captcha(4, 300, 80))->option('session') === 'fp_captcha');
+
+ok('Upload 默认值来自配置文件（savePath）', upload()->config('savePath') === 'public/upload');
+ok('Upload 默认值来自配置文件（maxSize 2M）', upload()->config('maxSize') === 2097152);
+ok('Upload 实时传参覆盖配置', upload(array('savePath' => 'public/up2'))->config('savePath') === 'public/up2');
+ok('Upload 实时传参不影响其它项', upload(array('savePath' => 'public/up2'))->config('urlPath') === '/public/upload');
+ok('Upload 未配置的键回落兜底', upload()->config('autoSub') === true);
+
+ok('Image quality 来自配置文件', (new Image($src))->option('quality') === 90);
+ok('Image quality 可在调用时覆盖', (function() use ($src, $tmp){
+	$img = new Image($src);
+	$out = $tmp.FP_DS.'q50.jpg';
+	$img->thumb(50)->save($out, 50);
+	$size50 = filesize($out);
+	$img->thumb(50)->save($tmp.FP_DS.'q90.jpg', 90);
+	$size90 = filesize($tmp.FP_DS.'q90.jpg');
+	return $size90 > $size50;
+})());
+ok('Image font 路径来自配置兜底', (new Image($src))->option('font') === FP_IN.'tools'.FP_DS.'fonts'.FP_DS.'auxin.otf');
+
 /* ---------------- 清理 ---------------- */
 foreach(glob($tmp.FP_DS.'*') as $f){
 	if(is_file($f)){unlink($f);}

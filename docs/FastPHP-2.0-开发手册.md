@@ -546,6 +546,75 @@ c('db', 'host');       // 与 sc() 等价
 
 优先级（高 → 低）：模板 `$this->layout()` → 控制器 `$layout` → 入口 `app/config.php` → `fastphp/config.php`。详见第 11 章。
 
+**验证码 captcha**
+
+```php
+<?php
+'captcha' => array(
+	'length'   => 4,
+	'width'    => 110,
+	'height'   => 36,
+	'charset'  => 'abcdefghkmnprstuvwxyzABCDEFGHKMNPRSTUVWXYZ23456789',
+	'fontsize' => 16,
+	'font'     => null,          // null 用 fastphp/tools/fonts/auxin.otf
+	'line'     => 6,             // 干扰线条数
+	'dot'      => 80,            // 干扰点数
+	'angle'    => 30,            // 单字最大倾斜角
+	'session'  => 'fp_captcha',  // 校验时读取的 session 键
+	'ttl'      => 300,           // 有效期（秒）
+),
+```
+
+**上传 upload**
+
+```php
+<?php
+'upload' => array(
+	'maxSize'   => 2097152,        // 2M，0 表示不限
+	'exts'      => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
+	'savePath'  => 'public/upload',// 相对站点根，也可写绝对路径
+	'urlPath'   => '/public/upload',
+	'autoSub'   => true,           // 按 年/月/日 分子目录
+	'autoName'  => true,           // 随机生成文件名
+	'replace'   => true,           // 同名文件覆盖
+	'checkMime' => true,           // 校验真实 MIME，防改名木马
+),
+```
+
+**图片 image**
+
+```php
+<?php
+'image' => array(
+	'quality' => 90,      // jpg/webp 0-100；png 换算为压缩级别
+	'font'    => null,    // 水印字体，null 用框架自带
+),
+```
+
+这三个段的取值有三个来源，优先级（高 → 低）：
+
+```text
+调用时传入的数组  >  本入口 app/config.php  >  fastphp/config.php  >  类内兜底
+```
+
+```php
+<?php
+// app/config.php —— 全站生效，不用每次写参数
+return array(
+	'upload' => array('savePath' => 'uploads', 'urlPath' => '/uploads', 'maxSize' => 5210000),
+);
+
+// 某一次单独放宽
+upload(array('maxSize' => 10485760))->one('file');
+
+// 读取当前生效值
+captcha()->option('width');   // 110
+upload()->config('savePath');  // public/upload
+image('a.jpg')->option('quality'); // 90
+```
+
+详见第 15 章。
+
 **其他**
 
 | 配置项 | 默认 | 作用 |
@@ -2801,18 +2870,20 @@ captcha(array('session' => 'login_captcha'))->check($code, false);
 
 | 键 | 默认 | 说明 |
 | --- | --- | --- |
-| `length` | `5` | 字符个数，最少 2 |
-| `width` / `height` | `120` / `30` | 图片尺寸，最小 60x20 |
+| `length` | `4` | 字符个数，最少 2 |
+| `width` / `height` | `110` / `36` | 图片尺寸，最小 60x20 |
 | `charset` | 去掉了 o/l/i/0/1 | 随机因子，可按需替换 |
 | `fontsize` | `16` | 字号 |
-| `font` | `fastphp/tools/fonts/auxin.otf` | 字体文件，路径不存在直接报错 |
+| `font` | `null` → 框架自带 `auxin.otf` | 写了路径但文件不存在直接抛 `FastException` |
 | `line` | `6` | 干扰线条数 |
 | `dot` | `80` | 干扰点数 |
 | `angle` | `30` | 单个字符最大倾斜角度 |
 | `session` | `fp_captcha` | session 键名，一个页面有多个验证码时用它区分 |
 | `ttl` | `300` | 有效期（秒），超时视为失效 |
 
-也兼容旧写法：`new Captcha(4, 100, 36)`，三个参数依次是长度、宽、高。
+上表是 `fastphp/config.php` 的出厂值，`app/config.php` 写同名键可整站覆盖，构造时传数组只覆盖本次（详见 15.5）。
+
+也兼容旧写法：`new Captcha(4, 100, 36)`，三个参数依次是长度、宽、高，其余键照旧读配置。
 
 #### 方法
 
@@ -2877,6 +2948,9 @@ $up = upload(array(
 | `autoName` | `true` |
 | `replace` | `true` |
 | `checkMime` | `true` |
+
+默认值来自 `fastphp/config.php` 的 `upload` 段，`app/config.php` 写同名键可整站覆盖（详见 15.5）；
+`upload()->config('savePath')` 可读当前生效值。
 
 #### 返回结构
 
@@ -2989,11 +3063,13 @@ image('public/upload/a.jpg')->picmark('public/upload/logo.png', 5, 40)->save('pu
 | `textmark($text, $fontsize = 20, $color = array(255,255,255,50), $angle = 0, $point = 9)` | 文字水印。`$text` 传数组即多行；`$angle = 0` 按图片对角倾斜；图片装不下返回 `false` 不硬加 |
 | `picmark($markimg, $point = 1, $opacity = 100)` | 图片水印 |
 | `markLocation($outerbox, $innerbox, $point, $angle = 0, $padding = 20)` | 九宫格坐标计算，返回 `array('x', 'y')` |
-| `output($quality = 90)` | 直接输出到浏览器 |
-| `save($path = null, $quality = 90)` | 保存；`$path` 为空时存到 `public/upload/` |
-| `saveTo($path = null, $quality = 90)` | 保存并返回路径 |
-| `toString($quality = 90)` | 返回图片二进制字符串 |
+| `output($quality = null)` | 直接输出到浏览器 |
+| `save($path = null, $quality = null)` | 保存；`$path` 为空时存到 `public/upload/` |
+| `saveTo($path = null, $quality = null)` | 保存并返回路径 |
+| `toString($quality = null)` | 返回图片二进制字符串 |
 | `destroy()` | 释放资源，析构时自动调用 |
+
+`$quality` 留空即用 `fastphp/config.php` 里 `image.quality` 的值（默认 90），传 0-100 则本次生效；图片字体 `font` 留空即用框架自带 `auxin.otf`。
 
 #### 九宫格位置
 
@@ -3028,9 +3104,48 @@ var_dump(function_exists('imagettftext'));
 | `upload($config = array())` | `new \FastPHP\tools\Upload($config)` |
 | `image($src, $font = null)` | `new \FastPHP\tools\Image($src, $font)` |
 
-不带任何参数时全部走默认配置，所以「生成一张默认验证码」就是 `captcha()->img()`。
+不带任何参数时全部走 `fastphp/config.php` 里的默认配置，所以「生成一张默认验证码」就是 `captcha()->img()`。
 
-### 15.5 完整示例：带验证码的登录 + 头像上传
+### 15.5 配置从哪来
+
+三个类的默认值都放在 `fastphp/config.php` 的 `captcha` / `upload` / `image` 段（见 4.4），
+`app/config.php` 写同名键即可覆盖整站，构造时传入的数组只覆盖本次。
+
+```text
+调用时传入  >  本入口 app/config.php  >  fastphp/config.php  >  类内兜底
+```
+
+```php
+<?php
+// app/config.php —— 一次配好，页面上就不用再传
+return array(
+	'captcha' => array('length' => 4, 'width' => 110, 'height' => 36),
+	'upload'  => array('savePath' => 'uploads', 'urlPath' => '/uploads', 'maxSize' => 5242880),
+	'image'   => array('quality' => 85),
+);
+```
+
+```php
+<?php
+// 只临时改一项，其余沿用配置
+captcha(array('width' => 160))->img();
+upload(array('maxSize' => 10485760))->one('file');
+image('a.jpg')->thumb(600)->save('a600.jpg', 95);
+
+// 读当前生效值
+captcha()->option('width');        // 110
+upload()->config('savePath');      // public/upload
+image('a.jpg')->option('quality'); // 90
+```
+
+注意：
+
+- 配置只在**构造对象时读取一次**，之后实例保持自己的值；改 `sc()` 不会影响已经创建的实例。
+- `Image` 的 `save()/saveTo()/output()/toString()` 第二个参数留空（`null`）才用配置的 `quality`；传数字则本次生效。
+- 字体 `font` 写 `null` 表示用 `fastphp/tools/fonts/auxin.otf`；写了路径但文件不存在会直接抛 `FastException`，不会再退回 GD 内置字体（内置字体中文全是方框）。
+- 上传的 `exts` 会统一转小写，写 `'JPG'`、`.jpg` 都能识别。
+
+### 15.6 完整示例：带验证码的登录 + 头像上传
 
 控制器：
 

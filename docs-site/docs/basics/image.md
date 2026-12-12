@@ -38,6 +38,34 @@ image('public/upload/a.jpg')->picmark('public/upload/logo.png', 5, 40)->save('pu
 
 除 `save()` / `output()` / `saveTo()` / `toString()` 外，所有变换方法都返回 `$this`，可以一直链下去。
 
+## 配置项
+
+默认值在 `fastphp/config.php` 的 `image` 段：
+
+```php
+<?php
+// fastphp/config.php
+'image' => array(
+	'quality' => 90,      // jpg/webp 0-100；png 换算为 gzcompress 级别
+	'font'    => null,    // 水印字体，null 用框架自带 auxin.otf
+),
+```
+
+```php
+<?php
+// app/config.php —— 全站缩略图统一 85
+return array('image' => array('quality' => 85));
+
+// 单次调用可覆盖
+image('a.jpg')->thumb(600)->save('a600.jpg', 95);
+
+// 读当前生效值
+image('a.jpg')->option('quality');  // 90
+```
+
+优先级（高 → 低）：**方法参数 > 本入口 `app/config.php` > `fastphp/config.php` > 类内兜底**。
+`save()/saveTo()/output()/toString()` 的第二个参数留空即用配置的 `quality`。
+
 ## 方法
 
 | 方法 | 说明 |

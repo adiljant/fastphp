@@ -34,6 +34,19 @@
 namespace FastPHP\tools;
 
 class Upload{
+	// 兜底默认值；框架配置文件 fastphp/config.php 的 upload 段会覆盖它们
+	protected $defaults = array(
+		'maxSize'   => 2097152,                                  // 2M
+		'exts'      => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
+		'savePath'  => 'public/upload',
+		'urlPath'   => '/public/upload',
+		'autoSub'   => true,
+		'autoName'  => true,
+		'replace'   => true,
+		'checkMime' => true,
+		'field'     => null
+	);
+
 	protected $config = array();
 
 	private static $errorMap = array(
@@ -66,18 +79,20 @@ class Upload{
 	);
 
 	public function __construct(array $config = array()){
-		$this->config = array_merge(array(
-			'maxSize'   => 2097152,                                  // 2M
-			'exts'      => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
-			'savePath'  => 'public/upload',
-			'urlPath'   => '/public/upload',
-			'autoSub'   => true,
-			'autoName'  => true,
-			'replace'   => true,
-			'checkMime' => true,
-			'field'     => null
-		), $config);
+		// 优先级：调用方传入 > 框架配置文件（app/config.php 可覆盖）> 类内兜底
+		$this->config = array_merge($this->defaults, self::frameworkConfig(), $config);
 		$this->config['exts'] = array_map(function($v){ return strtolower(ltrim($v, '.')); }, (array)$this->config['exts']);
+	}
+
+	/** 读框架配置（CLI 或未加载配置时返回空数组） */
+	private static function frameworkConfig(){
+		if(!function_exists('sc')){return array();}
+		try{
+			$conf = sc('upload');
+			return is_array($conf) ? $conf : array();
+		}catch(\Throwable $e){
+			return array();
+		}
 	}
 
 	/** 读取配置 */

@@ -49,20 +49,44 @@ captcha(array('session' => 'login_captcha'))->check($code, false);
 
 ## 配置项
 
+默认值在 `fastphp/config.php` 的 `captcha` 段，`app/config.php` 写同名键即可整站覆盖：
+
+```php
+<?php
+// app/config.php
+return array('captcha' => array('length' => 4, 'width' => 110, 'height' => 36));
+```
+
 | 键 | 默认 | 说明 |
 | --- | --- | --- |
-| `length` | `5` | 字符个数，最少 2 |
-| `width` / `height` | `120` / `30` | 图片尺寸，最小 60x20 |
+| `length` | `4` | 字符个数，最少 2 |
+| `width` / `height` | `110` / `36` | 图片尺寸，最小 60x20 |
 | `charset` | 去掉了 o/l/i/0/1 | 随机因子 |
 | `fontsize` | `16` | 字号 |
-| `font` | `fastphp/tools/fonts/auxin.otf` | 字体文件，路径不存在直接报错 |
+| `font` | `null` → 框架自带 `fastphp/tools/fonts/auxin.otf` | 字体文件，路径不存在直接抛 `FastException` |
 | `line` | `6` | 干扰线条数 |
 | `dot` | `80` | 干扰点数 |
 | `angle` | `30` | 单个字符最大倾斜角度 |
 | `session` | `fp_captcha` | session 键名，一页多个验证码时用它区分 |
 | `ttl` | `300` | 有效期（秒），超时视为失效 |
 
-也兼容旧写法 `new Captcha(4, 100, 36)`，三个参数依次是长度、宽、高。
+取值的优先级（高 → 低）：**构造时传入 > 本入口 `app/config.php` > `fastphp/config.php` > 类内兜底**。
+
+```php
+<?php
+// 整站配置已生效，这里只临时放宽宽度，其余键沿用配置
+captcha(array('width' => 160))->img();
+
+// 只读当前生效值
+$c = captcha();
+$c->option('width');    // 110
+$c->option();           // 全部生效值
+
+// 旧写法仍然可用：长度、宽、高（其余键照样读配置）
+$c = new Captcha(4, 300, 80);
+```
+
+配置只在**构造时读取一次**，之后改 `sc()` 不会影响已创建的实例。
 
 ## 方法
 

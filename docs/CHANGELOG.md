@@ -34,6 +34,9 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 - `FastPHP\tools\Image`：缩放、裁剪、旋转、圆角/正圆、文字水印、图片水印，全部返回 `$this` 支持链式调用。
 - 随框架字体 `fastphp/tools/fonts/auxin.otf`，验证码与水印共用，可自定义。
 - 助手函数 `captcha()` / `upload()` / `image()`。
+- 三个类的默认配置写进 `fastphp/config.php` 的 `captcha` / `upload` / `image` 段，`app/config.php` 可整站覆盖；
+  构造时传入的数组只覆盖本次，优先级 `传参 > app/config.php > fastphp/config.php > 类内兜底`。
+- `Captcha::option()` / `Upload::config()` / `Image::option()` 读取当前生效值。
 - 示例控制器 `app/controllers/media.php`：`media/captcha` 出图、`media/upload` 接收上传、`media/thumb` 图片处理。
 
 **请求与校验**

@@ -30,9 +30,9 @@ namespace FastPHP\tools;
 class Captcha{
 	// 去掉容易混淆的 o/l/i/0/1
 	private $charset   = 'abcdefghkmnprstuvwxyzABCDEFGHKMNPRSTUVWXYZ23456789';
-	private $length    = 5;
-	private $width     = 120;
-	private $height    = 30;
+	private $length    = 4;
+	private $width     = 110;
+	private $height    = 36;
 	private $fontsize  = 16;
 	private $font      = null;
 	private $useFont   = true;
@@ -45,31 +45,74 @@ class Captcha{
 	private $code      = '';
 	private static $cache = array();             // 无 session 环境（CLI）兜底
 
-	public function __construct($config = array(), $width = 120, $height = 30){
-		// 旧写法：new Captcha(5, 120, 30)
-		if(!is_array($config)){
-			$this->length = max(2, (int)$config);
-			$this->width  = (int)$width;
-			$this->height = (int)$height;
+	public function __construct($config = array(), $width = null, $height = null){
+		// 1. 先套框架配置文件：fastphp/config.php 的 captcha 段（应用 config.php 可覆盖）
+		$this->apply(self::config());
+
+		// 2. 再套调用方传入的：数组按 key 覆盖；标量是旧写法的长度
+		if(is_array($config)){
+			$this->apply($config);
 		}else{
-			$map = array(
-				'length' => 'length', 'charset' => 'charset', 'width' => 'width', 'height' => 'height',
-				'fontsize' => 'fontsize', 'font' => 'font', 'line' => 'lineCount',
-				'dot' => 'dotCount', 'angle' => 'maxAngle', 'session' => 'session', 'ttl' => 'ttl'
-			);
-			foreach($map as $key => $prop){
-				if(array_key_exists($key, $config)){$this->$prop = $config[$key];}
-			}
-			if(isset($config['font']) && $config['font'] !== '' && !is_file($config['font'])){
-				throw new \FastException('验证码字体文件不存在：'.$config['font']);
-			}
+			$this->length = (int)$config;
+			if(!is_null($width)){$this->width  = (int)$width;}
+			if(!is_null($height)){$this->height = (int)$height;}
 		}
+
 		$this->length = max(2, (int)$this->length);
 		$this->width  = max(60, (int)$this->width);
 		$this->height = max(20, (int)$this->height);
-		if(is_null($this->font)){$this->font = FP_IN.'tools'.FP_DS.'fonts'.FP_DS.'auxin.otf';}
-		// 没有字体文件时退回 GD 内置字体，保证仍能出图
-		$this->useFont = (is_file($this->font) && function_exists('imagettftext'));
+		if(is_null($this->font)){
+			$this->font = FP_IN.'tools'.FP_DS.'fonts'.FP_DS.'auxin.otf';
+		}
+		if(!is_file($this->font)){
+			throw new \FastException('验证码字体文件不存在：'.$this->font);
+		}
+		// 没有 FreeType 时退回 GD 内置字体，保证仍能出图
+		$this->useFont = function_exists('imagettftext');
+	}
+
+	/** 当前生效的配置（$key 为空返回全部） */
+	public function option($key = null){
+		$all = array(
+			'length'   => $this->length,
+			'width'    => $this->width,
+			'height'   => $this->height,
+			'charset'  => $this->charset,
+			'fontsize' => $this->fontsize,
+			'font'     => $this->font,
+			'line'     => $this->lineCount,
+			'dot'      => $this->dotCount,
+			'angle'    => $this->maxAngle,
+			'session'  => $this->session,
+			'ttl'      => $this->ttl
+		);
+		if(is_null($key)){return $all;}
+		return array_key_exists($key, $all) ? $all[$key] : null;
+	}
+
+	/** 把一组配置套到当前实例上，null 值忽略（沿用默认） */
+	private function apply(array $config){
+		$map = array(
+			'length' => 'length', 'charset' => 'charset', 'width' => 'width', 'height' => 'height',
+			'fontsize' => 'fontsize', 'font' => 'font', 'line' => 'lineCount',
+			'dot' => 'dotCount', 'angle' => 'maxAngle', 'session' => 'session', 'ttl' => 'ttl'
+		);
+		foreach($map as $key => $prop){
+			if(array_key_exists($key, $config) && !is_null($config[$key])){
+				$this->$prop = $config[$key];
+			}
+		}
+	}
+
+	/** 读框架配置（CLI 或未加载配置时返回空数组） */
+	private static function config(){
+		if(!function_exists('sc')){return array();}
+		try{
+			$conf = sc('captcha');
+			return is_array($conf) ? $conf : array();
+		}catch(\Throwable $e){
+			return array();
+		}
 	}
 
 	/** 生成并输出 PNG，同时把答案写入 session */
