@@ -15,7 +15,7 @@ sidebar_position: 31
 
 
 
-```
+```php
 db('article')->whereRaw("id = ".$_GET['id']);      // 错
 ```
 
@@ -23,7 +23,7 @@ db('article')->whereRaw("id = ".$_GET['id']);      // 错
 
 
 
-```
+```php
 db('article')->where('id', (int)$_GET['id']);
 db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 ```
@@ -34,7 +34,7 @@ db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 
 
 
-```
+```php
 <?php echo e($row['title']); ?>
 ```
 
@@ -46,7 +46,7 @@ db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 
 
 
-```
+```php
 // 表单里
 <input type="hidden" name="_token" value="<?php echo setToken(); ?>">
 // 控制器里校验
@@ -59,7 +59,7 @@ if(!hash_equals(getToken(), (string)$this->request()->post('_token'))){
 
 
 
-```
+```php
 $file = $this->request()->file('avatar');
 if($file && $file['error'] === UPLOAD_ERR_OK){
 	$ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
@@ -78,7 +78,7 @@ Nginx 里给上传目录加：
 
 
 
-```
+```nginx
 location ^~ /uploads/ {
     location ~ .php$ { deny all; }
 }
@@ -90,7 +90,7 @@ location ^~ /uploads/ {
 
 
 
-```
+```php
 protected $readonly = array('user_id', 'is_admin', 'create_time');
 ```
 
@@ -98,7 +98,7 @@ protected $readonly = array('user_id', 'is_admin', 'create_time');
 
 
 
-```
+```php
 $article = model('article')->find($id);
 if($article->user_id != $_SESSION['uid']){$this->error('无权操作');}
 ```

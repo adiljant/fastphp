@@ -7,7 +7,7 @@ sidebar_position: 24
 
 
 
-```
+```php
 class Article extends Model {
 	// 文章 -> 作者：本表 user_id 指向 user.id
 	public function user(){
@@ -36,7 +36,7 @@ class Article extends Model {
 
 
 
-```
+```php
 $row = model('article')->find(1);
 echo $row->user->nickname;      // 懒加载，第一次访问才发 SQL
 foreach($row->comments as $c){  // 返回 Collection
@@ -48,7 +48,7 @@ foreach($row->comments as $c){  // 返回 Collection
 
 
 
-```
+```php
 $list = model('article')->with(array('user', 'comments'))->select();
 foreach($list as $row){
 	echo $row->user->nickname;   // 已预载，零额外 SQL
@@ -63,7 +63,7 @@ foreach($list as $row){
 
 
 
-```
+```php
 $list = model('article')->withCount(array('comments'))->select();
 foreach($list as $row){
 	echo $row->comments_count;
@@ -74,7 +74,7 @@ foreach($list as $row){
 
 
 
-```
+```php
 $article = model('article')->find(1);
 $article->tags()->attach(3);                        // 加一个
 $article->tags()->attach(4, array('sort' => 10));   // 带中间表附加字段

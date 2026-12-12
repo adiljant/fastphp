@@ -73,7 +73,7 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 
 ## 目录结构
 
-```
+```text
 ├── index.php                  入口文件
 ├── .htaccess                  Apache 伪静态
 ├── fastphp/                  框架核心

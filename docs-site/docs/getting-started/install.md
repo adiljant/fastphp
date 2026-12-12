@@ -19,7 +19,7 @@ sidebar_position: 2
 
 
 
-```
+```text
 你的站点/
 ├── index.php
 ├── .htaccess
@@ -31,7 +31,7 @@ sidebar_position: 2
 
 
 
-```
+```php
 <?php
 define('FP_DEBUG',     true);   // 开发期开，上线关
 define('FP_SHOWERROR', true);   // 开发期开，上线关
@@ -45,7 +45,7 @@ include 'fastphp/FastPHP.php';
 
 
 
-```
+```php
 <?php
 return array(
 	'db' => array(
@@ -67,7 +67,7 @@ return array(
 
 
 
-```
+```php
 <?php
 class Index extends Controller {
 	public function index(){
@@ -83,7 +83,7 @@ class Index extends Controller {
 
 
 
-```
+```php
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><title><?php echo e($this->title); ?></title></head>
@@ -108,7 +108,7 @@ class Index extends Controller {
 
 
 
-```
+```bash
 cd /path/to/site
 php -S 127.0.0.1:8899
 # 访问 http://127.0.0.1:8899/index.php?pathInfo=index/index

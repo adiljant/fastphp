@@ -6,7 +6,7 @@ sidebar_position: 25
 ## 基础用法
 
 
-```
+```php
 $validate = validate(array(
 	'title'    => 'require|length:2,50',
 	'email'    => 'require|email',
@@ -47,7 +47,7 @@ print_r($validate->getErrors());           // 全部（需 batch）
 
 
 
-```
+```php
 $validate = validate(array(
 	'title'    => 'require|length:2,50',
 	'email'    => 'require|email',
@@ -60,7 +60,7 @@ $validate->check($data);
 
 
 
-```
+```php
 $validate = validate(
 	array(
 		'title' => 'require|length:2,50',
@@ -80,7 +80,7 @@ $validate = validate(
 
 
 
-```
+```php
 $validate->batch(true)->check($data);
 $errors = $validate->getErrors();   // 一次性拿到所有错误
 ```
@@ -89,7 +89,7 @@ $errors = $validate->getErrors();   // 一次性拿到所有错误
 
 
 
-```
+```php
 $validate = validate(array(
 	'code' => array(function($value, $data){
 		return $value === 'ABC' ? true : '邀请码不正确';
@@ -103,7 +103,7 @@ $validate = validate(array(
 
 
 
-```
+```php
 // 新增：用户名不能重复
 'title' => 'unique:article,title'
 // 编辑：排除自己
@@ -116,7 +116,7 @@ $validate = validate(array(
 
 
 
-```
+```php
 class Base extends Controller {
 	protected function check($rules, $messages = array()){
 		$validate = $this->validate($rules, $messages);
@@ -130,7 +130,7 @@ class Base extends Controller {
 
 
 
-```
+```php
 class Article extends Base {
 	public function save(){
 		$data = $this->check(array(

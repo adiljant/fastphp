@@ -7,7 +7,7 @@ sidebar_position: 22
 
 
 
-```
+```php
 db('article');               // 什么都没执行，不会连库
 db('article')->count();      // 这时才 new PDO
 ```
@@ -18,7 +18,7 @@ db('article')->count();      // 这时才 new PDO
 
 
 
-```
+```php
 db('article');                // 默认连接 db
 db('article', 'db_log');      // 指定连接（配置里的键名）
 db('article')->alias('a');    // 表别名用 alias()
@@ -34,7 +34,7 @@ db('article')->alias('a');    // 表别名用 alias()
 
 
 
-```
+```php
 // ① 关联数组 + 运算符 DSL
 db('article')->where(array(
 	'status'      => 1,
@@ -58,7 +58,7 @@ db('article')->where('id = ? and status = ?', array(1, 1))->find();
 
 
 
-```
+```php
 // 括号分组：WHERE status = 1 AND ( user_id = 5 OR is_top = 1 )
 db('article')
 	->where('status', 1)
@@ -81,7 +81,7 @@ db('article')
 
 
 
-```
+```php
 db('article')->alias('a')
 	->leftJoin('user u', 'a.user_id = u.id')
 	->field('a.id, a.title, u.nickname')
@@ -98,7 +98,7 @@ db('article')->alias('a')->leftJoin('user u', 'a.user_id', '=', 'u.id')->select(
 
 
 
-```
+```php
 db('article')
 	->field('cate_id, count(*) as total, max(views) as max_views')
 	->group('cate_id')
@@ -114,7 +114,7 @@ db('article')
 
 
 
-```
+```php
 $one   = db('article')->where('id', 1)->find();      // 一行 | null
 $list  = db('article')->where('status', 1)->select();// 二维数组
 $ids   = db('article')->column('id');                // [1,2,3]
@@ -128,7 +128,7 @@ $sum   = db('article')->sum('views');
 
 
 
-```
+```php
 // 游标：一批一批取，内存平稳
 foreach(db('article')->cursor(1000) as $row){ /* ... */ }
 // 分块：返回 false 可提前结束
@@ -143,7 +143,7 @@ db('article')->each(function($row){ /* ... */ });
 
 
 
-```
+```php
 $id = db('article')->insert(array('title' => '标题', 'status' => 1)); // 返回自增 ID
 db('article')->insertAll($rows);                                     // 批量（自动 200 条一批）
 db('article')->where('id', 1)->update(array('title' => '新标题'));
@@ -160,7 +160,7 @@ db('article')->truncate();                                           // 危险�
 
 
 
-```
+```php
 // 闭包式：异常自动回滚，正常自动提交
 \FastPHP\tools\Database::transaction(function($conn){
 	db('account')->where('id', 1)->decrement('money', 100);
@@ -184,7 +184,7 @@ try{
 
 
 
-```
+```php
 echo db('article')->where('status', 1)->toSql();   // 带反引号的 SQL（值用 ? 占位）
 $q = db('article')->where('status', 1);
 $q->select();

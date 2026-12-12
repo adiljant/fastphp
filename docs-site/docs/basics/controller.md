@@ -7,7 +7,7 @@ sidebar_position: 20
 
 
 
-```
+```php
 <?php
 class Article extends Controller {
 	public function index(){}
@@ -21,7 +21,7 @@ class Article extends Controller {
 
 
 
-```
+```text
 入口 index.php
   → router() 解析 pathInfo
   → require app/controllers/xxx.php
@@ -35,7 +35,7 @@ class Article extends Controller {
 
 
 
-```
+```php
 public function __init(){
 	parent::__init();
 	if(empty($_SESSION['admin_id'])){$this->redirect(u('user', 'login'));}
@@ -46,7 +46,7 @@ public function __init(){
 
 
 
-```
+```php
 $this->assign('list', $list);              // 模板变量
 $html = $this->fetch();                    // 渲染成字符串（不输出）
 $this->display();                          // 直接输出
@@ -63,7 +63,7 @@ $this->error('标题不能为空');               // 接口出 JSON，页面出�
 
 
 
-```
+```php
 class Article extends Controller {
 	public $tableName = 'article';   // __init 后 $this->db 自动就绪
 	public $tableKey  = 'id';
@@ -82,7 +82,7 @@ class Article extends Controller {
 
 
 
-```
+```text
 __init display json dataList getDataById getDefaultVal skipToIndex
 getCacher cache clearCache removeCache initVal intVal
 assign fetch redirect success error request validate isPost isGet isAjax

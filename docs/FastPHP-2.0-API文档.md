@@ -63,7 +63,7 @@ class Index extends Controller {
 
 ## 2. 目录与入口
 
-```
+```text
 fastphp/
 ├── index.php              入口一（PC 站点，FP_VIEW_TYPE = 'dir'）
 ├── admin/index.php        入口二（后台）
@@ -1063,7 +1063,7 @@ list($data, $pager) = db('article')->page(15)->select();           // 每页 15 
 
 ### 14.2 生命周期
 
-```
+```text
 index.php → 路由解析 → new Article()
          → __init()            ← 统一在这里做登录校验、公共变量赋值
          → 目标方法()
@@ -1190,7 +1190,7 @@ class Article extends Controller {
 
 `FastPHP\tools\Access`，全局别名 `Access`。设计参考 Typecho 的 `Typecho_Access`，无第三方依赖。
 
-```
+```php
 $access = access();              // 助手函数
 $access = Access::instance();    // 等价
 $access = $this->access();       // 控制器内
@@ -1210,7 +1210,7 @@ $access = $this->access();       // 控制器内
 
 `$user` 的结构由配置决定，默认需要 `uid` 与 `group` 两个键：
 
-```
+```php
 $access->login(array('uid' => 2, 'name' => '张三', 'group' => 'editor'));
 ```
 
@@ -1255,7 +1255,7 @@ $access->login(array('uid' => 2, 'name' => '张三', 'group' => 'editor'));
 
 token 从三处取：请求参数 `_token`、请求头 `X-CSRF-Token`、请求头 `X-Token`。
 
-```
+```php
 // 表单
 echo $this->access()->tokenField('article_add');
 
@@ -1286,7 +1286,7 @@ $this->access()->checkToken('article_add');
 
 ### 15.6 控制器自动鉴权
 
-```
+```php
 class Article extends Controller {
 
 	protected $authRules = array(

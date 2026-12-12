@@ -7,7 +7,7 @@ sidebar_position: 3
 
 
 
-```
+```text
 站点根目录/
 ├── index.php                 入口一：前台
 ├── admin/
@@ -40,7 +40,7 @@ sidebar_position: 3
 
 
 
-```
+```php
 define('FP_PATH', dirname($_SERVER['SCRIPT_FILENAME']).DIRECTORY_SEPARATOR.'app');
 ```
 
@@ -60,7 +60,7 @@ define('FP_PATH', dirname($_SERVER['SCRIPT_FILENAME']).DIRECTORY_SEPARATOR.'app'
 
 
 
-```
+```php
 define('FP_PATH', __DIR__.'/app');   // 入口里先定义就优先生效
 ```
 
@@ -70,7 +70,7 @@ define('FP_PATH', __DIR__.'/app');   // 入口里先定义就优先生效
 
 
 
-```
+```php
 <?php
 define('FP_DEBUG',        false);
 define('FP_AUTO_DISPLAY', false);   // 不找模板，方法里直接输出 JSON

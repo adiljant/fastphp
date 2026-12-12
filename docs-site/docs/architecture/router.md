@@ -9,7 +9,7 @@ FastPHP 用 `pathInfo` 参数做路由，格式固定为：
 
 
 
-```
+```text
 控制器 / 方法 / 参数1 / 参数2 ...
 ```
 
@@ -30,7 +30,7 @@ URL 里的 `page_N` 不会进 `$gets`，而是被解析成分页页码常量：
 
 
 
-```
+```text
 /?pathInfo=article/list/page_3      →  FP_PAGE = 3
 ```
 
@@ -38,7 +38,7 @@ URL 里的 `page_N` 不会进 `$gets`，而是被解析成分页页码常量：
 
 
 
-```
+```php
 $page = defined('FP_PAGE') ? FP_PAGE : 1;
 ```
 
@@ -50,7 +50,7 @@ $page = defined('FP_PAGE') ? FP_PAGE : 1;
 
 
 
-```
+```php
 <?php
 return array(
 	// URL 段 => array(控制器, 方法, 额外参数数组)
@@ -69,7 +69,7 @@ return array(
 
 
 
-```
+```php
 // app/config.php
 return array(
 	'routeFallback' => false,   // 不存在就 404
@@ -82,7 +82,7 @@ return array(
 
 
 
-```
+```text
 u('article', 'detail', 5);            // /index.php?pathInfo=article/detail/5
 u('article', 'list', '', 3);          // 带分页段：.../page_3
 e(u('article', 'detail', 5));         // 输出到 HTML 前记得转义

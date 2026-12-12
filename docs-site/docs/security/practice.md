@@ -7,7 +7,7 @@ sidebar_position: 40
 
 
 
-```
+```php
 // 错：N+1
 foreach($list as $row){
 	$user = db('user')->where('id', $row['user_id'])->find();
@@ -49,7 +49,7 @@ $users = db('user')->whereIn('id', array_column($list, 'user_id'))->column('nick
 
 
 
-```
+```ini
 zend_extension=opcache
 opcache.enable=1
 opcache.memory_consumption=128
@@ -63,7 +63,7 @@ opcache.validate_timestamps=0   ; 上线后关掉，改代码要 reload
 
 
 
-```
+```sql
 ALTER TABLE fp_article ADD INDEX idx_status_id (status, id);
 ALTER TABLE fp_article ADD INDEX idx_cate_status (cate_id, status);
 ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);

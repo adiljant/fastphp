@@ -7,7 +7,7 @@ sidebar_position: 21
 
 
 
-```
+```php
 define('FP_VIEW_TYPE', 'file');  // views/article_detail.php
 define('FP_VIEW_TYPE', 'dir');   // views/article/detail.php   ← 推荐
 ```
@@ -18,7 +18,7 @@ define('FP_VIEW_TYPE', 'dir');   // views/article/detail.php   ← 推荐
 
 
 
-```
+```php
 $this->display('common/header.php');
 $this->display('article/detail');       // 相对 views/ 的路径
 ```
@@ -29,7 +29,7 @@ $this->display('article/detail');       // 相对 views/ 的路径
 
 
 
-```
+```php
 <title><?php echo e($this->pageInfo[0]); ?></title>
 <?php if(!empty($this->list)){ foreach($this->list as $row){ ?>
 	<div class="item"><?php echo e($row['title']); ?></div>
@@ -38,11 +38,11 @@ $this->display('article/detail');       // 相对 views/ 的路径
 
 ## 转义
 
-\*\* 所有用户输入输出到 HTML 前都要过 \*\*`e()`：
+** 所有用户输入输出到 HTML 前都要过 **`e()`：
 
 
 
-```
+```php
 <?php echo e($row['title']); ?>
 ```
 
@@ -50,7 +50,7 @@ $this->display('article/detail');       // 相对 views/ 的路径
 
 
 
-```
+```php
 define('FP_POST_FILTER', true);
 ```
 
@@ -68,7 +68,7 @@ class Article extends Controller {
 
 推荐的目录形态：
 
-```
+```text
 views/
 ├── layouts/
 │   ├── base.php       最外层：html / head / body 骨架

@@ -120,7 +120,7 @@
 ```php
 class Controller {}                            // 控制器基类
 class Model extends \FastPHP\tools\Model {}    // 模型基类
-```
+```text
 ```
 
 - 路由校验用 `instanceof Controller`
@@ -450,7 +450,7 @@ php tests/unit_test.php
 
 ## 8. 文件清单（2.0 新增 / 重写）
 
-```
+```text
 fastphp/tools/Connection.php      PDO 连接、事务、SQL 日志
 fastphp/tools/Query.php           查询构造器（约 1116 行，核心）
 fastphp/tools/Database.php        门面

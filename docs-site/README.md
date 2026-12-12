@@ -4,7 +4,7 @@
 
 ## 目录
 
-```
+```text
 docs-site/
 ├── docs/                    # 站点内容（每篇一个 md）
 │   ├── intro.md             # 简介（首页文档）

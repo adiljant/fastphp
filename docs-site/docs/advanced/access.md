@@ -11,7 +11,7 @@ sidebar_position: 30
 
 `app/config.php`（或全局 `fastphp/config.php`）：
 
-```
+```php
 'access' => array(
 	'session'   => 'user',      // 登录用户放在 session 的哪个键
 	'uid'       => 'uid',       // 用户数组里的主键字段
@@ -40,14 +40,14 @@ sidebar_position: 30
 
 ## 登录与退出
 
-```
+```php
 $access = access();          // 函数形式
 $access = $this->access();   // 控制器里的写法，同一个单例
 ```
 
 登录：
 
-```
+```php
 $access->login(array(
 	'uid'   => $user['id'],
 	'name'  => $user['nickname'],
@@ -57,7 +57,7 @@ $access->login(array(
 
 退出：
 
-```
+```php
 $access->logout();
 ```
 
@@ -65,7 +65,7 @@ $access->logout();
 
 读取状态：
 
-```
+```php
 $access->isLogin();   // bool
 $access->uid();       // 未登录返回 0
 $access->group();     // 未登录返回 guest
@@ -87,7 +87,7 @@ $access->isSuper();   // 是否超级组
 | `a&b` | 必须都有 |
 | `array('a', 'b')` | 任意一个，等价于 `a\|b` |
 
-```
+```php
 // 不通过就终止请求
 $this->checkAuth('post.add');
 $this->access()->check('post.add', '你没有发帖权限');
@@ -109,7 +109,7 @@ if($this->access()->can('post.add')){ ... }
 
 不想在每个方法里写 check，就在控制器顶部声明 `$authRules`：
 
-```
+```php
 class Article extends Controller {
 
 	protected $authRules = array(
@@ -132,7 +132,7 @@ class Article extends Controller {
 
 表单里：
 
-```
+```php
 <form method="post">
 	<?php echo $this->access()->tokenField('article_add'); ?>
 	...
@@ -141,13 +141,13 @@ class Article extends Controller {
 
 或者自己取：
 
-```
+```php
 $token = $this->access()->token('article_add');
 ```
 
 校验：
 
-```
+```php
 public function save(){
 	$this->access()->checkToken('article_add');   // 不通过直接 403 终止
 	...
@@ -156,7 +156,7 @@ public function save(){
 
 token 存在 session 里，**按 action 隔离**（不同表单互不干扰），默认一次性，有效期 `tokenTtl`。Ajax 不方便放表单字段时，改用请求头：
 
-```
+```text
 X-CSRF-Token: <token>
 X-Token:      <token>
 ```
@@ -165,7 +165,7 @@ X-Token:      <token>
 
 改别人的文章、删别人的评论，这类判断用 `checkOwner()`：
 
-```
+```php
 $row = model('article')->find($id);
 $this->access()->checkOwner($row['user_id'], '不能编辑他人的文章');
 ```
@@ -174,21 +174,21 @@ $this->access()->checkOwner($row['user_id'], '不能编辑他人的文章');
 
 想让某些用户能操作全部，给它加一个 `.all` 权限，第三个参数传权限前缀：
 
-```
+```php
 // 用户拥有 post.edit.all 时，checkOwner(..., 'post.edit') 直接放行
 $this->access()->checkOwner($row['user_id'], null, 'post.edit');
 ```
 
 ## IP 限制
 
-```
+```php
 'ipDeny'  => array('1.2.3.4', '9.9.*'),
 'ipAllow' => array(),        // 非空时，只有名单内的 IP 能进
 ```
 
 支持三种写法：精确 IP `1.2.3.4`、通配 `192.168.*`、CIDR `10.0.0.0/8`。
 
-```
+```php
 $this->access()->checkIp();   // 不通过直接 403
 ```
 
@@ -198,7 +198,7 @@ $this->access()->checkIp();   // 不通过直接 403
 
 权限多了以后写在配置里不好维护，可以建一张用户组表：
 
-```
+```sql
 CREATE TABLE fp_usergroup (
 	id       int unsigned primary key auto_increment,
 	name     varchar(32)  not null,          -- user / editor / admin
@@ -209,7 +209,7 @@ CREATE TABLE fp_usergroup (
 
 配置改成：
 
-```
+```php
 'db' => 'usergroup',
 ```
 
@@ -223,7 +223,7 @@ CREATE TABLE fp_usergroup (
 
 ## 一个完整的登录控制器
 
-```
+```php
 class Login extends Controller {
 
 	protected $authRules = array('*' => false);   // 登录页本身不需要鉴权

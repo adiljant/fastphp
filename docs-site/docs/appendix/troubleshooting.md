@@ -21,7 +21,7 @@ sidebar_position: 91
 
 
 
-```
+```ini
 extension_dir = "ext"
 extension=pdo_mysql
 extension=mbstring
@@ -31,7 +31,7 @@ extension=mbstring
 
 
 
-```
+```php
 php -r "print_r(PDO::getAvailableDrivers());"
 # 应输出 Array ( [0] => mysql )
 ```
@@ -42,7 +42,7 @@ php -r "print_r(PDO::getAvailableDrivers());"
 
 
 
-```
+```php
 sc('db');   // 打印最终生效的数据库配置
 ```
 
@@ -80,7 +80,7 @@ sc('db');   // 打印最终生效的数据库配置
 
 
 
-```
+```sql
 ALTER TABLE fp_article MODIFY delete_time INT UNSIGNED NULL DEFAULT NULL;
 ```
 
@@ -100,7 +100,7 @@ ALTER TABLE fp_article MODIFY delete_time INT UNSIGNED NULL DEFAULT NULL;
 
 
 
-```
+```php
 $rows = db('article')->page(2, 15)->select();
 foreach($rows as $row){ /* $row['id'] */ }
 ```

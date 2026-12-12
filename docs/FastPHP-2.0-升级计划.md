@@ -107,7 +107,7 @@
 
 ### 3.1 三层拆分
 
-```
+```php
 Db (facade)      DB::table('user')->where([...])->select();
  ├─ Connection   PDO 单例 / 事务 / 保存点 / SQL 日志 / 重连
  └─ Query        构造状态（每次 new）/ 编译 SQL / 绑定参数 / 取数
@@ -205,7 +205,7 @@ Article::whereHas('comments', function ($q) { $q->where(['audit' => 1]); })->cou
 
 废弃正则反推，改为：
 
-```
+```text
 总数 = 克隆 Query（去掉 order / limit / offset）
      → 若存在 group|having|distinct，包一层 select count(*) from (子查询) t
      → 否则直接 count(*)
@@ -367,7 +367,7 @@ protected function compileWhere()
 
 合计 **29 个工作日（约 6 周）**；MVP（P0+P1+P2）**16 天**。
 
-```
+```text
 P0 ██
 P1   ███████
 P2          ███████

@@ -7,7 +7,7 @@ sidebar_position: 27
 
 
 
-```
+```php
 // app/config.php
 'cache' => array(
 	'type'     => 'file',      // file | redis | memcache
@@ -23,7 +23,7 @@ sidebar_position: 27
 
 
 
-```
+```php
 public function index(){
 	$this->cache('article_list', null, 'queryList', 3600);
 	// 取数结果写入 $this->article_list，模板里直接用
@@ -51,7 +51,7 @@ private function queryList(){
 
 
 
-```
+```php
 $this->removeCache('article_list');   // 删一个
 $this->clearCache();                  // 清全部（慎用，会清掉整个前缀下的键）
 ```
@@ -62,7 +62,7 @@ $this->clearCache();                  // 清全部（慎用，会清掉整个前
 
 
 
-```
+```php
 class Article extends Model {
 	public function hotList($limit = 10){
 		return $this->cache('hot', $limit, 'queryHot', 600);
@@ -79,7 +79,7 @@ class Article extends Model {
 
 
 
-```
+```php
 define('FP_CLOSE_CACHE', true);
 ```
 

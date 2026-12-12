@@ -38,14 +38,14 @@ sidebar_position: 90
 
 
 
-```
+```php
 class Index extends Controller {}
 class Article extends Model {}
 ```
 
 
 
-```
+```php
 // 1.x 直接读超全局
 $id = $_GET['id'];
 // 2.0
@@ -54,7 +54,7 @@ $id = request()->param('id');
 
 
 
-```
+```php
 // 1.x 手写输出
 header('Content-Type: application/json; charset=utf-8');
 echo json_encode($data);
@@ -65,7 +65,7 @@ $this->json($data);
 
 
 
-```
+```php
 // 1.x 六参 join 字符串
 db('article')->where('a.id = 1')->join('left join fp_user u on u.id = a.user_id')->select();
 // 2.0

@@ -7,7 +7,7 @@ sidebar_position: 26
 
 
 
-```
+```php
 $request = request();      // 单例
 // 判断
 $request->method();        // GET / POST / PUT ...
@@ -36,7 +36,7 @@ $request->pathinfo();
 
 
 
-```
+```php
 $request->setFilter(function($value){
 	return is_string($value) ? trim($value) : $value;
 });
@@ -46,7 +46,7 @@ $request->setFilter(function($value){
 
 
 
-```
+```php
 Response::json(array('code' => 0, 'data' => $list));   // 中文不转义
 Response::html('<h1>hi</h1>');
 Response::text('plain');
@@ -65,13 +65,13 @@ $r->send(false);   // 输出但不 exit
 
 
 
-```
+```json
 {"code":0,"msg":"ok","data":{...}}
 ```
 
 
 
-```
+```php
 $this->success('ok', $data);          // {"code":0,"msg":"ok","data":...}
 $this->error('参数错误');              // {"code":1,"msg":"参数错误","data":null}
 ```

@@ -9,7 +9,7 @@ sidebar_position: 23
 
 
 
-```
+```php
 <?php
 class Article extends Model {
 	protected $table = 'article';   // 不写则按类名推断：Article -> article
@@ -21,7 +21,7 @@ class Article extends Model {
 
 
 
-```
+```php
 $m = model('article');               // 单例式取用
 $row = model('article')->find(1);    // 模型对象 | null
 $row = Article::find(1);             // 静态调用
@@ -31,7 +31,7 @@ $row = Article::find(1);             // 静态调用
 
 模型类名就是文件名（驼峰首字母大写）：
 
-```
+```php
 class Article extends Model {}      // app/models/article.php
 ```
 
@@ -43,7 +43,7 @@ class Article extends Model {}      // app/models/article.php
 
 
 
-```
+```php
 class Article extends Model {
 	// 命名：get + 驼峰字段名 + Attr
 	public function getStatusAttr($value, $data){
@@ -59,7 +59,7 @@ class Article extends Model {
 
 
 
-```
+```php
 $row = model('article')->find(1);
 echo $row->status;             // 已发布
 echo $row->url;                // /article/1.html
@@ -72,7 +72,7 @@ echo $row->toArray()['status'];// 也走获取器
 
 
 
-```
+```php
 public function setTitleAttr($value, $data){
 	return trim($value);
 }
@@ -83,7 +83,7 @@ public function setPasswordAttr($value, $data){
 
 
 
-```
+```php
 $m = model('article');
 $m->title = '  带空格的标题  ';   // 落库自动 trim
 $m->save();
@@ -95,7 +95,7 @@ $m->save();
 
 
 
-```
+```php
 protected $map = array(
 	'cate_id'     => 'category_id',
 	'create_time' => 'created_at',
@@ -104,7 +104,7 @@ protected $map = array(
 
 
 
-```
+```php
 $m->fill(array('category_id' => 3));  // 自动还原成 cate_id 落库
 echo $m->category_id;                 // 读时自动映射
 print_r($m->toArray());               // 输出用别名键
@@ -114,7 +114,7 @@ print_r($m->toArray());               // 输出用别名键
 
 
 
-```
+```php
 protected $casts = array(
 	'views'       => 'int',
 	'price'       => 'float',
@@ -128,7 +128,7 @@ protected $json = array('extra', 'images');
 
 
 
-```
+```php
 $m->extra = array('a' => 1, 'b' => array(2, 3));  // 自动 json_encode 落库
 $m->save();
 echo $m->extra['b'][0];   // 2，读出时自动 json_decode
@@ -138,7 +138,7 @@ echo $m->extra['b'][0];   // 2，读出时自动 json_decode
 
 
 
-```
+```php
 protected $autoWriteTimestamp = true;      // 开启
 protected $createTime = 'create_time';     // 新增时写
 protected $updateTime = 'update_time';     // 新增 + 更新都写
@@ -153,7 +153,7 @@ protected $timestampType = 'int';          // int（默认）| datetime
 
 
 
-```
+```php
 protected $readonly = array('create_time', 'user_id');
 ```
 
@@ -165,7 +165,7 @@ protected $readonly = array('create_time', 'user_id');
 
 
 
-```
+```php
 class Article extends Model {
 	public function searchTitleAttr($query, $value, $data){
 		if($value !== '' && !is_null($value)){
@@ -185,7 +185,7 @@ class Article extends Model {
 
 
 
-```
+```php
 // 控制器
 $query = Article::withSearch(array('title', 'status'), $this->request()->param());
 $list  = $query->order('id', 'desc')->paginate(15);
@@ -197,7 +197,7 @@ $list  = $query->order('id', 'desc')->paginate(15);
 
 
 
-```
+```php
 protected function scopePublished($query){
 	$query->where('status', 1);
 }
@@ -210,7 +210,7 @@ protected function scopeCate($query, $cateId){
 
 
 
-```
+```php
 Article::scope('published')->select();      // 显式
 Article::published()->select();             // 静态魔法
 model('article')->published()->cate(2)->select();// 实例链式
@@ -220,7 +220,7 @@ model('article')->published()->cate(2)->select();// 实例链式
 
 
 
-```
+```php
 class Article extends Model {
 	protected $event = array(
 		'before_insert' => 'fillSlug',
@@ -241,7 +241,7 @@ class Article extends Model {
 
 
 
-```
+```php
 protected $softDelete = true;
 protected $deleteTime = 'delete_time';
 ```
@@ -256,7 +256,7 @@ protected $deleteTime = 'delete_time';
 
 
 
-```
+```php
 $m = model('article')->find(1);
 $m->delete();          // UPDATE ... SET delete_time = now()
 $m->trashed();         // true
@@ -276,7 +276,7 @@ model('article')->onlyTrashed()->select();    // 只看已删
 
 
 
-```
+```php
 $m = model('article')->find(1);
 $m->views = $m->views + 1;
 $m->lazySave();     // 进队列
@@ -292,7 +292,7 @@ $m->lazySave();     // 进队列
 
 
 
-```
+```php
 class Stat extends Model {
 	protected $virtual = true;   // 没有数据表
 	public function dashboard(){
@@ -312,7 +312,7 @@ class Stat extends Model {
 
 
 
-```
+```php
 $stat = (new Stat())->dashboard();
 echo $stat->user_total;   // 1,024
 print_r($stat->toArray());
@@ -326,7 +326,7 @@ print_r($stat->toArray());
 
 
 
-```
+```php
 $m = new Article();
 $m->title = '新文章';
 $m->save();          // INSERT
@@ -339,7 +339,7 @@ $m->save();          // UPDATE
 
 
 
-```
+```php
 $m = model('article');
 $m->fill($this->request()->param());
 if(!$m->validate(array(

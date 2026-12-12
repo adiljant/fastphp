@@ -46,7 +46,7 @@ sidebar_position: 1
 
 
 
-```
+```text
 类 Index          →  controllers/index.php   （首字母小写）
 类 Article          →  models/article.php     （全小写）
 类 Db               →  tools/db.php           （全小写）
@@ -97,7 +97,7 @@ sidebar_position: 1
 
 
 
-```
+```php
 <?php
 // app/validators/user.php
 namespace app\validators;
@@ -117,7 +117,7 @@ class User extends \FastPHP\tools\Validate{
 
 
 
-```
+```php
 <?php
 // app/validators/goods.php
 class Goods extends Validate{
@@ -129,7 +129,7 @@ class Goods extends Validate{
 
 
 
-```
+```php
 <?php
 // app/validators/article.php
 $v = new \FastPHP\tools\Validate(array(
@@ -143,7 +143,7 @@ return $v;
 
 
 
-```
+```php
 $v = $this->validate('user');             // 全部规则
 $v = $this->validate('user', 'edit');      // edit 场景
 $v = validate('app\validators\User');    // 传全名也可以

@@ -103,7 +103,7 @@
 
 
 
-```
+```text
 类 Index          →  controllers/index.php   （首字母小写）
 类 Article          →  models/article.php     （全小写）
 类 Db               →  tools/db.php           （全小写）
@@ -154,7 +154,7 @@
 
 
 
-```
+```php
 <?php
 // app/validators/user.php
 namespace app\validators;
@@ -174,7 +174,7 @@ class User extends \FastPHP\tools\Validate{
 
 
 
-```
+```php
 <?php
 // app/validators/goods.php
 class Goods extends Validate{
@@ -186,7 +186,7 @@ class Goods extends Validate{
 
 
 
-```
+```php
 <?php
 // app/validators/article.php
 $v = new \FastPHP\tools\Validate(array(
@@ -200,7 +200,7 @@ return $v;
 
 
 
-```
+```php
 $v = $this->validate('user');             // 全部规则
 $v = $this->validate('user', 'edit');      // edit 场景
 $v = validate('app\validators\User');    // 传全名也可以
@@ -264,7 +264,7 @@ composer require fastphp/fastphp
 
 
 
-```
+```text
 你的站点/
 ├── index.php
 ├── .htaccess
@@ -276,7 +276,7 @@ composer require fastphp/fastphp
 
 
 
-```
+```php
 <?php
 define('FP_DEBUG',     true);   // 开发期开，上线关
 define('FP_SHOWERROR', true);   // 开发期开，上线关
@@ -290,7 +290,7 @@ include 'fastphp/FastPHP.php';
 
 
 
-```
+```php
 <?php
 return array(
 	'db' => array(
@@ -312,7 +312,7 @@ return array(
 
 
 
-```
+```php
 <?php
 class Index extends Controller {
 	public function index(){
@@ -328,7 +328,7 @@ class Index extends Controller {
 
 
 
-```
+```php
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><title><?php echo e($this->title); ?></title></head>
@@ -353,7 +353,7 @@ class Index extends Controller {
 
 
 
-```
+```bash
 cd /path/to/site
 php -S 127.0.0.1:8899
 # 访问 http://127.0.0.1:8899/index.php?pathInfo=index/index
@@ -371,7 +371,7 @@ php -S 127.0.0.1:8899
 
 
 
-```
+```text
 站点根目录/
 ├── index.php                 入口一：前台
 ├── admin/
@@ -404,7 +404,7 @@ php -S 127.0.0.1:8899
 
 
 
-```
+```php
 define('FP_PATH', dirname($_SERVER['SCRIPT_FILENAME']).DIRECTORY_SEPARATOR.'app');
 ```
 
@@ -424,7 +424,7 @@ define('FP_PATH', dirname($_SERVER['SCRIPT_FILENAME']).DIRECTORY_SEPARATOR.'app'
 
 
 
-```
+```php
 define('FP_PATH', __DIR__.'/app');   // 入口里先定义就优先生效
 ```
 
@@ -434,7 +434,7 @@ define('FP_PATH', __DIR__.'/app');   // 入口里先定义就优先生效
 
 
 
-```
+```php
 <?php
 define('FP_DEBUG',        false);
 define('FP_AUTO_DISPLAY', false);   // 不找模板，方法里直接输出 JSON
@@ -455,7 +455,7 @@ FastPHP 用 `pathInfo` 参数做路由，格式固定为：
 
 
 
-```
+```text
 控制器 / 方法 / 参数1 / 参数2 ...
 ```
 
@@ -476,7 +476,7 @@ URL 里的 `page_N` 不会进 `$gets`，而是被解析成分页页码常量：
 
 
 
-```
+```text
 /?pathInfo=article/list/page_3      →  FP_PAGE = 3
 ```
 
@@ -484,7 +484,7 @@ URL 里的 `page_N` 不会进 `$gets`，而是被解析成分页页码常量：
 
 
 
-```
+```php
 $page = defined('FP_PAGE') ? FP_PAGE : 1;
 ```
 
@@ -496,7 +496,7 @@ $page = defined('FP_PAGE') ? FP_PAGE : 1;
 
 
 
-```
+```php
 <?php
 return array(
 	// URL 段 => array(控制器, 方法, 额外参数数组)
@@ -515,7 +515,7 @@ return array(
 
 
 
-```
+```php
 // app/config.php
 return array(
 	'routeFallback' => false,   // 不存在就 404
@@ -528,7 +528,7 @@ return array(
 
 
 
-```
+```text
 u('article', 'detail', 5);            // /index.php?pathInfo=article/detail/5
 u('article', 'list', '', 3);          // 带分页段：.../page_3
 e(u('article', 'detail', 5));         // 输出到 HTML 前记得转义
@@ -544,7 +544,7 @@ e(u('article', 'detail', 5));         // 输出到 HTML 前记得转义
 
 
 
-```
+```php
 <?php
 class Article extends Controller {
 	public function index(){}
@@ -558,7 +558,7 @@ class Article extends Controller {
 
 
 
-```
+```text
 入口 index.php
   → router() 解析 pathInfo
   → require app/controllers/xxx.php
@@ -572,7 +572,7 @@ class Article extends Controller {
 
 
 
-```
+```php
 public function __init(){
 	parent::__init();
 	if(empty($_SESSION['admin_id'])){$this->redirect(u('user', 'login'));}
@@ -583,7 +583,7 @@ public function __init(){
 
 
 
-```
+```php
 $this->assign('list', $list);              // 模板变量
 $html = $this->fetch();                    // 渲染成字符串（不输出）
 $this->display();                          // 直接输出
@@ -600,7 +600,7 @@ $this->error('标题不能为空');               // 接口出 JSON，页面出�
 
 
 
-```
+```php
 class Article extends Controller {
 	public $tableName = 'article';   // __init 后 $this->db 自动就绪
 	public $tableKey  = 'id';
@@ -619,7 +619,7 @@ class Article extends Controller {
 
 
 
-```
+```text
 __init display json dataList getDataById getDefaultVal skipToIndex
 getCacher cache clearCache removeCache initVal intVal
 assign fetch redirect success error request validate isPost isGet isAjax
@@ -637,7 +637,7 @@ assign fetch redirect success error request validate isPost isGet isAjax
 
 
 
-```
+```php
 define('FP_VIEW_TYPE', 'file');  // views/article_detail.php
 define('FP_VIEW_TYPE', 'dir');   // views/article/detail.php   ← 推荐
 ```
@@ -648,7 +648,7 @@ define('FP_VIEW_TYPE', 'dir');   // views/article/detail.php   ← 推荐
 
 
 
-```
+```php
 $this->display('common/header.php');
 $this->display('article/detail');       // 相对 views/ 的路径
 ```
@@ -659,7 +659,7 @@ $this->display('article/detail');       // 相对 views/ 的路径
 
 
 
-```
+```php
 <title><?php echo e($this->pageInfo[0]); ?></title>
 <?php if(!empty($this->list)){ foreach($this->list as $row){ ?>
 	<div class="item"><?php echo e($row['title']); ?></div>
@@ -668,11 +668,11 @@ $this->display('article/detail');       // 相对 views/ 的路径
 
 ### 6.3 转义
 
-\*\* 所有用户输入输出到 HTML 前都要过 \*\*`e()`：
+** 所有用户输入输出到 HTML 前都要过 **`e()`：
 
 
 
-```
+```php
 <?php echo e($row['title']); ?>
 ```
 
@@ -680,7 +680,7 @@ $this->display('article/detail');       // 相对 views/ 的路径
 
 
 
-```
+```php
 define('FP_POST_FILTER', true);
 ```
 
@@ -698,7 +698,7 @@ class Article extends Controller {
 
 推荐的目录形态：
 
-```
+```text
 views/
 ├── layouts/
 │   ├── base.php       最外层：html / head / body 骨架
@@ -865,7 +865,7 @@ $this->json(array('html' => $html));
 
 
 
-```
+```php
 db('article');               // 什么都没执行，不会连库
 db('article')->count();      // 这时才 new PDO
 ```
@@ -876,7 +876,7 @@ db('article')->count();      // 这时才 new PDO
 
 
 
-```
+```php
 db('article');                // 默认连接 db
 db('article', 'db_log');      // 指定连接（配置里的键名）
 db('article')->alias('a');    // 表别名用 alias()
@@ -892,7 +892,7 @@ db('article')->alias('a');    // 表别名用 alias()
 
 
 
-```
+```php
 // ① 关联数组 + 运算符 DSL
 db('article')->where(array(
 	'status'      => 1,
@@ -916,7 +916,7 @@ db('article')->where('id = ? and status = ?', array(1, 1))->find();
 
 
 
-```
+```php
 // 括号分组：WHERE status = 1 AND ( user_id = 5 OR is_top = 1 )
 db('article')
 	->where('status', 1)
@@ -939,7 +939,7 @@ db('article')
 
 
 
-```
+```php
 db('article')->alias('a')
 	->leftJoin('user u', 'a.user_id = u.id')
 	->field('a.id, a.title, u.nickname')
@@ -956,7 +956,7 @@ db('article')->alias('a')->leftJoin('user u', 'a.user_id', '=', 'u.id')->select(
 
 
 
-```
+```php
 db('article')
 	->field('cate_id, count(*) as total, max(views) as max_views')
 	->group('cate_id')
@@ -972,7 +972,7 @@ db('article')
 
 
 
-```
+```php
 $one   = db('article')->where('id', 1)->find();      // 一行 | null
 $list  = db('article')->where('status', 1)->select();// 二维数组
 $ids   = db('article')->column('id');                // [1,2,3]
@@ -986,7 +986,7 @@ $sum   = db('article')->sum('views');
 
 
 
-```
+```php
 // 游标：一批一批取，内存平稳
 foreach(db('article')->cursor(1000) as $row){ /* ... */ }
 // 分块：返回 false 可提前结束
@@ -1001,7 +1001,7 @@ db('article')->each(function($row){ /* ... */ });
 
 
 
-```
+```php
 $id = db('article')->insert(array('title' => '标题', 'status' => 1)); // 返回自增 ID
 db('article')->insertAll($rows);                                     // 批量（自动 200 条一批）
 db('article')->where('id', 1)->update(array('title' => '新标题'));
@@ -1018,7 +1018,7 @@ db('article')->truncate();                                           // 危险�
 
 
 
-```
+```php
 // 闭包式：异常自动回滚，正常自动提交
 \FastPHP\tools\Database::transaction(function($conn){
 	db('account')->where('id', 1)->decrement('money', 100);
@@ -1042,7 +1042,7 @@ try{
 
 
 
-```
+```php
 echo db('article')->where('status', 1)->toSql();   // 带反引号的 SQL（值用 ? 占位）
 $q = db('article')->where('status', 1);
 $q->select();
@@ -1066,7 +1066,7 @@ print_r($GLOBALS['sql_log']);
 
 
 
-```
+```php
 <?php
 class Article extends Model {
 	protected $table = 'article';   // 不写则按类名推断：Article -> article
@@ -1078,7 +1078,7 @@ class Article extends Model {
 
 
 
-```
+```php
 $m = model('article');               // 单例式取用
 $row = model('article')->find(1);    // 模型对象 | null
 $row = Article::find(1);             // 静态调用
@@ -1088,7 +1088,7 @@ $row = Article::find(1);             // 静态调用
 
 模型类名就是文件名（驼峰首字母大写）：
 
-```
+```php
 class Article extends Model {}      // app/models/article.php
 ```
 
@@ -1100,7 +1100,7 @@ class Article extends Model {}      // app/models/article.php
 
 
 
-```
+```php
 class Article extends Model {
 	// 命名：get + 驼峰字段名 + Attr
 	public function getStatusAttr($value, $data){
@@ -1116,7 +1116,7 @@ class Article extends Model {
 
 
 
-```
+```php
 $row = model('article')->find(1);
 echo $row->status;             // 已发布
 echo $row->url;                // /article/1.html
@@ -1129,7 +1129,7 @@ echo $row->toArray()['status'];// 也走获取器
 
 
 
-```
+```php
 public function setTitleAttr($value, $data){
 	return trim($value);
 }
@@ -1140,7 +1140,7 @@ public function setPasswordAttr($value, $data){
 
 
 
-```
+```php
 $m = model('article');
 $m->title = '  带空格的标题  ';   // 落库自动 trim
 $m->save();
@@ -1152,7 +1152,7 @@ $m->save();
 
 
 
-```
+```php
 protected $map = array(
 	'cate_id'     => 'category_id',
 	'create_time' => 'created_at',
@@ -1161,7 +1161,7 @@ protected $map = array(
 
 
 
-```
+```php
 $m->fill(array('category_id' => 3));  // 自动还原成 cate_id 落库
 echo $m->category_id;                 // 读时自动映射
 print_r($m->toArray());               // 输出用别名键
@@ -1171,7 +1171,7 @@ print_r($m->toArray());               // 输出用别名键
 
 
 
-```
+```php
 protected $casts = array(
 	'views'       => 'int',
 	'price'       => 'float',
@@ -1185,7 +1185,7 @@ protected $json = array('extra', 'images');
 
 
 
-```
+```php
 $m->extra = array('a' => 1, 'b' => array(2, 3));  // 自动 json_encode 落库
 $m->save();
 echo $m->extra['b'][0];   // 2，读出时自动 json_decode
@@ -1195,7 +1195,7 @@ echo $m->extra['b'][0];   // 2，读出时自动 json_decode
 
 
 
-```
+```php
 protected $autoWriteTimestamp = true;      // 开启
 protected $createTime = 'create_time';     // 新增时写
 protected $updateTime = 'update_time';     // 新增 + 更新都写
@@ -1210,7 +1210,7 @@ protected $timestampType = 'int';          // int（默认）| datetime
 
 
 
-```
+```php
 protected $readonly = array('create_time', 'user_id');
 ```
 
@@ -1222,7 +1222,7 @@ protected $readonly = array('create_time', 'user_id');
 
 
 
-```
+```php
 class Article extends Model {
 	public function searchTitleAttr($query, $value, $data){
 		if($value !== '' && !is_null($value)){
@@ -1242,7 +1242,7 @@ class Article extends Model {
 
 
 
-```
+```php
 // 控制器
 $query = Article::withSearch(array('title', 'status'), $this->request()->param());
 $list  = $query->order('id', 'desc')->paginate(15);
@@ -1254,7 +1254,7 @@ $list  = $query->order('id', 'desc')->paginate(15);
 
 
 
-```
+```php
 protected function scopePublished($query){
 	$query->where('status', 1);
 }
@@ -1267,7 +1267,7 @@ protected function scopeCate($query, $cateId){
 
 
 
-```
+```php
 Article::scope('published')->select();      // 显式
 Article::published()->select();             // 静态魔法
 model('article')->published()->cate(2)->select();// 实例链式
@@ -1277,7 +1277,7 @@ model('article')->published()->cate(2)->select();// 实例链式
 
 
 
-```
+```php
 class Article extends Model {
 	protected $event = array(
 		'before_insert' => 'fillSlug',
@@ -1298,7 +1298,7 @@ class Article extends Model {
 
 
 
-```
+```php
 protected $softDelete = true;
 protected $deleteTime = 'delete_time';
 ```
@@ -1313,7 +1313,7 @@ protected $deleteTime = 'delete_time';
 
 
 
-```
+```php
 $m = model('article')->find(1);
 $m->delete();          // UPDATE ... SET delete_time = now()
 $m->trashed();         // true
@@ -1333,7 +1333,7 @@ model('article')->onlyTrashed()->select();    // 只看已删
 
 
 
-```
+```php
 $m = model('article')->find(1);
 $m->views = $m->views + 1;
 $m->lazySave();     // 进队列
@@ -1349,7 +1349,7 @@ $m->lazySave();     // 进队列
 
 
 
-```
+```php
 class Stat extends Model {
 	protected $virtual = true;   // 没有数据表
 	public function dashboard(){
@@ -1369,7 +1369,7 @@ class Stat extends Model {
 
 
 
-```
+```php
 $stat = (new Stat())->dashboard();
 echo $stat->user_total;   // 1,024
 print_r($stat->toArray());
@@ -1383,7 +1383,7 @@ print_r($stat->toArray());
 
 
 
-```
+```php
 $m = new Article();
 $m->title = '新文章';
 $m->save();          // INSERT
@@ -1396,7 +1396,7 @@ $m->save();          // UPDATE
 
 
 
-```
+```php
 $m = model('article');
 $m->fill($this->request()->param());
 if(!$m->validate(array(
@@ -1468,7 +1468,7 @@ return json($list->toArray());        // 或者 json_encode($list)，集合实�
 
 
 
-```
+```php
 class Article extends Model {
 	// 文章 -> 作者：本表 user_id 指向 user.id
 	public function user(){
@@ -1497,7 +1497,7 @@ class Article extends Model {
 
 
 
-```
+```php
 $row = model('article')->find(1);
 echo $row->user->nickname;      // 懒加载，第一次访问才发 SQL
 foreach($row->comments as $c){  // 返回 Collection
@@ -1509,7 +1509,7 @@ foreach($row->comments as $c){  // 返回 Collection
 
 
 
-```
+```php
 $list = model('article')->with(array('user', 'comments'))->select();
 foreach($list as $row){
 	echo $row->user->nickname;   // 已预载，零额外 SQL
@@ -1524,7 +1524,7 @@ foreach($list as $row){
 
 
 
-```
+```php
 $list = model('article')->withCount(array('comments'))->select();
 foreach($list as $row){
 	echo $row->comments_count;
@@ -1535,7 +1535,7 @@ foreach($list as $row){
 
 
 
-```
+```php
 $article = model('article')->find(1);
 $article->tags()->attach(3);                        // 加一个
 $article->tags()->attach(4, array('sort' => 10));   // 带中间表附加字段
@@ -1566,7 +1566,7 @@ $article->tags()->sync(array(5, 6, 7));             // 对齐成这三条
 ### 10.1 基础用法
 
 
-```
+```php
 $validate = validate(array(
 	'title'    => 'require|length:2,50',
 	'email'    => 'require|email',
@@ -1607,7 +1607,7 @@ print_r($validate->getErrors());           // 全部（需 batch）
 
 
 
-```
+```php
 $validate = validate(array(
 	'title'    => 'require|length:2,50',
 	'email'    => 'require|email',
@@ -1620,7 +1620,7 @@ $validate->check($data);
 
 
 
-```
+```php
 $validate = validate(
 	array(
 		'title' => 'require|length:2,50',
@@ -1640,7 +1640,7 @@ $validate = validate(
 
 
 
-```
+```php
 $validate->batch(true)->check($data);
 $errors = $validate->getErrors();   // 一次性拿到所有错误
 ```
@@ -1649,7 +1649,7 @@ $errors = $validate->getErrors();   // 一次性拿到所有错误
 
 
 
-```
+```php
 $validate = validate(array(
 	'code' => array(function($value, $data){
 		return $value === 'ABC' ? true : '邀请码不正确';
@@ -1663,7 +1663,7 @@ $validate = validate(array(
 
 
 
-```
+```php
 // 新增：用户名不能重复
 'title' => 'unique:article,title'
 // 编辑：排除自己
@@ -1676,7 +1676,7 @@ $validate = validate(array(
 
 
 
-```
+```php
 class Base extends Controller {
 	protected function check($rules, $messages = array()){
 		$validate = $this->validate($rules, $messages);
@@ -1690,7 +1690,7 @@ class Base extends Controller {
 
 
 
-```
+```php
 class Article extends Base {
 	public function save(){
 		$data = $this->check(array(
@@ -1720,7 +1720,7 @@ class Article extends Base {
 
 
 
-```
+```php
 $request = request();      // 单例
 // 判断
 $request->method();        // GET / POST / PUT ...
@@ -1749,7 +1749,7 @@ $request->pathinfo();
 
 
 
-```
+```php
 $request->setFilter(function($value){
 	return is_string($value) ? trim($value) : $value;
 });
@@ -1759,7 +1759,7 @@ $request->setFilter(function($value){
 
 
 
-```
+```php
 Response::json(array('code' => 0, 'data' => $list));   // 中文不转义
 Response::html('<h1>hi</h1>');
 Response::text('plain');
@@ -1778,13 +1778,13 @@ $r->send(false);   // 输出但不 exit
 
 
 
-```
+```json
 {"code":0,"msg":"ok","data":{...}}
 ```
 
 
 
-```
+```php
 $this->success('ok', $data);          // {"code":0,"msg":"ok","data":...}
 $this->error('参数错误');              // {"code":1,"msg":"参数错误","data":null}
 ```
@@ -1801,7 +1801,7 @@ $this->error('参数错误');              // {"code":1,"msg":"参数错误","da
 
 
 
-```
+```php
 // app/config.php
 'cache' => array(
 	'type'     => 'file',      // file | redis | memcache
@@ -1817,7 +1817,7 @@ $this->error('参数错误');              // {"code":1,"msg":"参数错误","da
 
 
 
-```
+```php
 public function index(){
 	$this->cache('article_list', null, 'queryList', 3600);
 	// 取数结果写入 $this->article_list，模板里直接用
@@ -1845,7 +1845,7 @@ private function queryList(){
 
 
 
-```
+```php
 $this->removeCache('article_list');   // 删一个
 $this->clearCache();                  // 清全部（慎用，会清掉整个前缀下的键）
 ```
@@ -1856,7 +1856,7 @@ $this->clearCache();                  // 清全部（慎用，会清掉整个前
 
 
 
-```
+```php
 class Article extends Model {
 	public function hotList($limit = 10){
 		return $this->cache('hot', $limit, 'queryHot', 600);
@@ -1873,7 +1873,7 @@ class Article extends Model {
 
 
 
-```
+```php
 define('FP_CLOSE_CACHE', true);
 ```
 
@@ -1891,7 +1891,7 @@ define('FP_CLOSE_CACHE', true);
 
 
 
-```
+```php
 $result = db('article')->where('status', 1)->order('id', 'desc')->paginate(15);
 $result['data'];    // 当前页数据
 $result['total'];   // 总条数
@@ -1907,7 +1907,7 @@ $result['pager'];   // 分页对象
 
 
 
-```
+```php
 list($data, $pager) = db('article')->page(15)->select();
 ```
 
@@ -1915,7 +1915,7 @@ list($data, $pager) = db('article')->page(15)->select();
 
 
 
-```
+```php
 db('article')->page(15)->select();        // 每页 15 条 → array(数据, 分页对象)
 db('article')->page(2, 15)->select();     // 第 2 页每页 15 条 → 直接返回行数组
 ```
@@ -1926,7 +1926,7 @@ db('article')->page(2, 15)->select();     // 第 2 页每页 15 条 → 直接�
 
 
 
-```
+```php
 echo $pager->pager();
 ```
 
@@ -1938,7 +1938,7 @@ echo $pager->pager();
 
 
 
-```
+```php
 $r = db('article')->field('cate_id, count(*) as c')->group('cate_id')->paginate(10);
 $r['total'];   // 分类数，正确
 ```
@@ -1957,7 +1957,7 @@ $r['total'];   // 分类数，正确
 
 `app/config.php`（或全局 `fastphp/config.php`）：
 
-```
+```php
 'access' => array(
 	'session'   => 'user',      // 登录用户放在 session 的哪个键
 	'uid'       => 'uid',       // 用户数组里的主键字段
@@ -1986,14 +1986,14 @@ $r['total'];   // 分类数，正确
 
 ### 14.2 登录与退出
 
-```
+```php
 $access = access();          // 函数形式
 $access = $this->access();   // 控制器里的写法，同一个单例
 ```
 
 登录：
 
-```
+```php
 $access->login(array(
 	'uid'   => $user['id'],
 	'name'  => $user['nickname'],
@@ -2003,7 +2003,7 @@ $access->login(array(
 
 退出：
 
-```
+```php
 $access->logout();
 ```
 
@@ -2011,7 +2011,7 @@ $access->logout();
 
 读取状态：
 
-```
+```php
 $access->isLogin();   // bool
 $access->uid();       // 未登录返回 0
 $access->group();     // 未登录返回 guest
@@ -2033,7 +2033,7 @@ $access->isSuper();   // 是否超级组
 | `a&b` | 必须都有 |
 | `array('a', 'b')` | 任意一个，等价于 `a\|b` |
 
-```
+```php
 // 不通过就终止请求
 $this->checkAuth('post.add');
 $this->access()->check('post.add', '你没有发帖权限');
@@ -2055,7 +2055,7 @@ if($this->access()->can('post.add')){ ... }
 
 不想在每个方法里写 check，就在控制器顶部声明 `$authRules`：
 
-```
+```php
 class Article extends Controller {
 
 	protected $authRules = array(
@@ -2078,7 +2078,7 @@ class Article extends Controller {
 
 表单里：
 
-```
+```php
 <form method="post">
 	<?php echo $this->access()->tokenField('article_add'); ?>
 	...
@@ -2087,13 +2087,13 @@ class Article extends Controller {
 
 或者自己取：
 
-```
+```php
 $token = $this->access()->token('article_add');
 ```
 
 校验：
 
-```
+```php
 public function save(){
 	$this->access()->checkToken('article_add');   // 不通过直接 403 终止
 	...
@@ -2102,7 +2102,7 @@ public function save(){
 
 token 存在 session 里，**按 action 隔离**（不同表单互不干扰），默认一次性，有效期 `tokenTtl`。Ajax 不方便放表单字段时，改用请求头：
 
-```
+```text
 X-CSRF-Token: <token>
 X-Token:      <token>
 ```
@@ -2111,7 +2111,7 @@ X-Token:      <token>
 
 改别人的文章、删别人的评论，这类判断用 `checkOwner()`：
 
-```
+```php
 $row = model('article')->find($id);
 $this->access()->checkOwner($row['user_id'], '不能编辑他人的文章');
 ```
@@ -2120,21 +2120,21 @@ $this->access()->checkOwner($row['user_id'], '不能编辑他人的文章');
 
 想让某些用户能操作全部，给它加一个 `.all` 权限，第三个参数传权限前缀：
 
-```
+```php
 // 用户拥有 post.edit.all 时，checkOwner(..., 'post.edit') 直接放行
 $this->access()->checkOwner($row['user_id'], null, 'post.edit');
 ```
 
 ### 14.7 IP 限制
 
-```
+```php
 'ipDeny'  => array('1.2.3.4', '9.9.*'),
 'ipAllow' => array(),        // 非空时，只有名单内的 IP 能进
 ```
 
 支持三种写法：精确 IP `1.2.3.4`、通配 `192.168.*`、CIDR `10.0.0.0/8`。
 
-```
+```php
 $this->access()->checkIp();   // 不通过直接 403
 ```
 
@@ -2144,7 +2144,7 @@ $this->access()->checkIp();   // 不通过直接 403
 
 权限多了以后写在配置里不好维护，可以建一张用户组表：
 
-```
+```sql
 CREATE TABLE fp_usergroup (
 	id       int unsigned primary key auto_increment,
 	name     varchar(32)  not null,          -- user / editor / admin
@@ -2155,7 +2155,7 @@ CREATE TABLE fp_usergroup (
 
 配置改成：
 
-```
+```php
 'db' => 'usergroup',
 ```
 
@@ -2169,7 +2169,7 @@ CREATE TABLE fp_usergroup (
 
 ### 14.10 一个完整的登录控制器
 
-```
+```php
 class Login extends Controller {
 
 	protected $authRules = array('*' => false);   // 登录页本身不需要鉴权
@@ -2220,7 +2220,7 @@ class Login extends Controller {
 
 
 
-```
+```php
 db('article')->whereRaw("id = ".$_GET['id']);      // 错
 ```
 
@@ -2228,7 +2228,7 @@ db('article')->whereRaw("id = ".$_GET['id']);      // 错
 
 
 
-```
+```php
 db('article')->where('id', (int)$_GET['id']);
 db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 ```
@@ -2239,7 +2239,7 @@ db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 
 
 
-```
+```php
 <?php echo e($row['title']); ?>
 ```
 
@@ -2251,7 +2251,7 @@ db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 
 
 
-```
+```php
 // 表单里
 <input type="hidden" name="_token" value="<?php echo setToken(); ?>">
 // 控制器里校验
@@ -2264,7 +2264,7 @@ if(!hash_equals(getToken(), (string)$this->request()->post('_token'))){
 
 
 
-```
+```php
 $file = $this->request()->file('avatar');
 if($file && $file['error'] === UPLOAD_ERR_OK){
 	$ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
@@ -2283,7 +2283,7 @@ Nginx 里给上传目录加：
 
 
 
-```
+```nginx
 location ^~ /uploads/ {
     location ~ .php$ { deny all; }
 }
@@ -2295,7 +2295,7 @@ location ^~ /uploads/ {
 
 
 
-```
+```php
 protected $readonly = array('user_id', 'is_admin', 'create_time');
 ```
 
@@ -2303,7 +2303,7 @@ protected $readonly = array('user_id', 'is_admin', 'create_time');
 
 
 
-```
+```php
 $article = model('article')->find($id);
 if($article->user_id != $_SESSION['uid']){$this->error('无权操作');}
 ```
@@ -2318,7 +2318,7 @@ if($article->user_id != $_SESSION['uid']){$this->error('无权操作');}
 
 
 
-```
+```php
 // 错：N+1
 foreach($list as $row){
 	$user = db('user')->where('id', $row['user_id'])->find();
@@ -2360,7 +2360,7 @@ $users = db('user')->whereIn('id', array_column($list, 'user_id'))->column('nick
 
 
 
-```
+```ini
 zend_extension=opcache
 opcache.enable=1
 opcache.memory_consumption=128
@@ -2374,7 +2374,7 @@ opcache.validate_timestamps=0   ; 上线后关掉，改代码要 reload
 
 
 
-```
+```sql
 ALTER TABLE fp_article ADD INDEX idx_status_id (status, id);
 ALTER TABLE fp_article ADD INDEX idx_cate_status (cate_id, status);
 ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
@@ -2412,7 +2412,7 @@ ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 
 
 
-```
+```nginx
 server {
     listen       80;
     server_name  example.com;
@@ -2449,7 +2449,7 @@ server {
 
 
 
-```
+```text
 <IfModule mod_rewrite.c>
 RewriteEngine on
 RewriteCond %{REQUEST_FILENAME} !-d
@@ -2472,7 +2472,7 @@ RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
 
 
 
-```
+```nginx
 if (!-e $request_filename){
     rewrite ^(.*)$ /index.php?pathInfo=$1 last;
 }
@@ -2490,7 +2490,7 @@ if (!-e $request_filename){
 
 
 
-```
+```bash
 php -l fastphp/FastPHP.php          # 语法检查
 php tests/sql_compile_test.php        # SQL 编译测试
 php tests/unit_test.php               # 单元测试
@@ -2504,7 +2504,7 @@ php tests/unit_test.php               # 单元测试
 
 
 
-```
+```nginx
 server {
     listen 80;
     server_name admin.example.com;
@@ -2517,7 +2517,7 @@ server {
 
 
 
-```
+```nginx
 server {
     listen 443 ssl http2;
     server_name example.com;
@@ -2570,14 +2570,14 @@ server {
 
 
 
-```
+```php
 class Index extends Controller {}
 class Article extends Model {}
 ```
 
 
 
-```
+```php
 // 1.x 直接读超全局
 $id = $_GET['id'];
 // 2.0
@@ -2586,7 +2586,7 @@ $id = request()->param('id');
 
 
 
-```
+```php
 // 1.x 手写输出
 header('Content-Type: application/json; charset=utf-8');
 echo json_encode($data);
@@ -2597,7 +2597,7 @@ $this->json($data);
 
 
 
-```
+```php
 // 1.x 六参 join 字符串
 db('article')->where('a.id = 1')->join('left join fp_user u on u.id = a.user_id')->select();
 // 2.0
@@ -2638,7 +2638,7 @@ db('article')->alias('a')->leftJoin('user u', 'a.user_id = u.id')->where('a.id',
 
 
 
-```
+```ini
 extension_dir = "ext"
 extension=pdo_mysql
 extension=mbstring
@@ -2648,7 +2648,7 @@ extension=mbstring
 
 
 
-```
+```php
 php -r "print_r(PDO::getAvailableDrivers());"
 # 应输出 Array ( [0] => mysql )
 ```
@@ -2659,7 +2659,7 @@ php -r "print_r(PDO::getAvailableDrivers());"
 
 
 
-```
+```php
 sc('db');   // 打印最终生效的数据库配置
 ```
 
@@ -2697,7 +2697,7 @@ sc('db');   // 打印最终生效的数据库配置
 
 
 
-```
+```sql
 ALTER TABLE fp_article MODIFY delete_time INT UNSIGNED NULL DEFAULT NULL;
 ```
 
@@ -2717,7 +2717,7 @@ ALTER TABLE fp_article MODIFY delete_time INT UNSIGNED NULL DEFAULT NULL;
 
 
 
-```
+```php
 $rows = db('article')->page(2, 15)->select();
 foreach($rows as $row){ /* $row['id'] */ }
 ```

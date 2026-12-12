@@ -29,7 +29,7 @@ sidebar_position: 41
 
 
 
-```
+```nginx
 server {
     listen       80;
     server_name  example.com;
@@ -66,7 +66,7 @@ server {
 
 
 
-```
+```text
 <IfModule mod_rewrite.c>
 RewriteEngine on
 RewriteCond %{REQUEST_FILENAME} !-d
@@ -89,7 +89,7 @@ RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
 
 
 
-```
+```nginx
 if (!-e $request_filename){
     rewrite ^(.*)$ /index.php?pathInfo=$1 last;
 }
@@ -107,7 +107,7 @@ if (!-e $request_filename){
 
 
 
-```
+```bash
 php -l fastphp/FastPHP.php          # 语法检查
 php tests/sql_compile_test.php        # SQL 编译测试
 php tests/unit_test.php               # 单元测试
@@ -121,7 +121,7 @@ php tests/unit_test.php               # 单元测试
 
 
 
-```
+```nginx
 server {
     listen 80;
     server_name admin.example.com;
@@ -134,7 +134,7 @@ server {
 
 
 
-```
+```nginx
 server {
     listen 443 ssl http2;
     server_name example.com;

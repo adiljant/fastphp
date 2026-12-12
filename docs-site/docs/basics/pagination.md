@@ -9,7 +9,7 @@ sidebar_position: 28
 
 
 
-```
+```php
 $result = db('article')->where('status', 1)->order('id', 'desc')->paginate(15);
 $result['data'];    // 当前页数据
 $result['total'];   // 总条数
@@ -25,7 +25,7 @@ $result['pager'];   // 分页对象
 
 
 
-```
+```php
 list($data, $pager) = db('article')->page(15)->select();
 ```
 
@@ -33,7 +33,7 @@ list($data, $pager) = db('article')->page(15)->select();
 
 
 
-```
+```php
 db('article')->page(15)->select();        // 每页 15 条 → array(数据, 分页对象)
 db('article')->page(2, 15)->select();     // 第 2 页每页 15 条 → 直接返回行数组
 ```
@@ -44,7 +44,7 @@ db('article')->page(2, 15)->select();     // 第 2 页每页 15 条 → 直接�
 
 
 
-```
+```php
 echo $pager->pager();
 ```
 
@@ -56,7 +56,7 @@ echo $pager->pager();
 
 
 
-```
+```php
 $r = db('article')->field('cate_id, count(*) as c')->group('cate_id')->paginate(10);
 $r['total'];   // 分类数，正确
 ```
