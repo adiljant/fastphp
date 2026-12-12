@@ -25,6 +25,16 @@ class Article extends Model {
 	protected $event  = array('before_insert' => 'onBeforeInsert');
 
 	public static $events = array();
+	public static $initialized = false;
+
+	// 字段自动完成：仅新增时写入
+	protected $insert = array('is_top' => 1);
+
+	/* ---------------- 初始化 ---------------- */
+
+	protected function initialize(){
+		self::$initialized = true;
+	}
 
 	/* ---------------- 事件 ---------------- */
 

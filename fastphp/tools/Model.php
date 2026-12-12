@@ -33,6 +33,12 @@ abstract class Model implements \ArrayAccess {
 
 	// 字段描述： array('title' => '标题')，用于验证错误信息里的 :field
 	protected $field       = array();
+	// 字段自动完成：新增与更新都处理
+	protected $auto        = array();
+	// 字段自动完成：仅新增
+	protected $insert      = array();
+	// 字段自动完成：仅更新
+	protected $update      = array();
 	// 输出追加字段： array('status_text')，需要有 getStatusTextAttr()
 	protected $append      = array();
 	// 写入白名单（字段严格模式，空表示不限制）
@@ -67,6 +73,20 @@ abstract class Model implements \ArrayAccess {
 	protected static $lazyQueue      = array();
 	protected static $lazyRegistered = false;
 	protected static $tableCache     = array();
+
+	/* ======================= 初始化 ======================= */
+
+	public function __construct(){
+		$this->initialize();
+	}
+
+	/**
+	 * 模型初始化：实例化时自动调用，子类覆盖它做一次性准备
+	 * protected function initialize(){
+	 *     $this->connection = 'db2';
+	 * }
+	 */
+	protected function initialize(){}
 
 	/* ======================= 基础信息 ======================= */
 
@@ -477,6 +497,44 @@ abstract class Model implements \ArrayAccess {
 		return new Collection($models);
 	}
 
+	/**
+	 * 静态更新
+	 * Article::update(array('title' => 'x'), 1);
+	 * Article::update(array('title' => 'x'), array('id' => 1));
+	 * Article::update(array('title' => 'x'));   // 数据里带主键
+	 */
+	public static function update(array $data = array(), $where = null){
+		$model = new static();
+		if(is_null($where)){
+			$pk = $model->getPk();
+			if(!isset($data[$pk])){
+				throw new \FastException('静态 update 需要条件，或在数据里带上主键 '.$pk);
+			}
+			$where = array($pk => $data[$pk]);
+			unset($data[$pk]);
+		}
+		$query = $model->applyWhere($model->newQuery(), $where);
+		return $query->update($data);
+	}
+
+	/**
+	 * 分批处理
+	 * Article::chunk(100, function($rows){ ... });
+	 */
+	public static function chunk($size, \Closure $callback){
+		$model = new static();
+		return $model->newQuery()->chunk($size, $callback);
+	}
+
+	/**
+	 * 模型事务
+	 * Article::transaction(function(){ ... });
+	 */
+	public static function transaction(\Closure $callback){
+		$model = new static();
+		return Database::transaction($callback, $model->getConnectionName());
+	}
+
 	/** 应用查询条件：主键 / 数组 / 闭包 / 空 */
 	protected function applyWhere($query, $where){
 		if(is_null($where) || $where === '' || $where === array()){return $query;}
@@ -573,6 +631,7 @@ abstract class Model implements \ArrayAccess {
 		}
 		$this->fire('before_insert');
 		$this->applyTimestamp('insert');
+		$this->applyAuto('insert');
 		$data = $this->writableData(false);
 		$id   = $this->newQuery()->insert($data);
 		$pk   = $this->getPk();
@@ -591,6 +650,7 @@ abstract class Model implements \ArrayAccess {
 		if($this->virtual){return true;}
 		$this->fire('before_update');
 		$this->applyTimestamp('update');
+		$this->applyAuto('update');
 		$data = $this->writableData(true);
 		unset($data[$pk]);
 		if(empty($data)){return true;}
@@ -615,6 +675,20 @@ abstract class Model implements \ArrayAccess {
 			}
 		}
 		return $data;
+	}
+
+	/**
+	 * 字段自动完成
+	 * protected $auto   = array('status' => 1, 'code' => array('strtoupper', 'abc'));
+	 * protected $insert = array('create_ip' => array('get_client_ip'));
+	 * protected $update = array('update_ip' => array('get_client_ip'));
+	 */
+	protected function applyAuto($type){
+		$rules = array_merge($this->auto, $type === 'insert' ? $this->insert : $this->update);
+		foreach($rules as $field => $rule){
+			$value = is_array($rule) ? call_user_func_array($rule[0], isset($rule[1]) ? (array)$rule[1] : array()) : $rule;
+			$this->data[$field] = $value;
+		}
 	}
 
 	protected function applyTimestamp($type){

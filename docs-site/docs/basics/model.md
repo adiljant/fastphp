@@ -50,6 +50,9 @@ class Article extends Model {}      // app/models/article.php
 | `$pk` | 主键字段 | `id` |
 | `$connection` | 使用的数据库配置名 | `db` |
 | `$field` | 字段中文名，供验证时 `:field` 用 | 空 |
+| `$auto` | 字段自动完成，新增与更新都处理 | 空 |
+| `$insert` | 字段自动完成，仅新增 | 空 |
+| `$update` | 字段自动完成，仅更新 | 空 |
 | `$type` | 类型转换（ThinkPHP 写法） | 空 |
 | `$casts` | 类型转换（框架原生写法） | 空 |
 | `$json` | JSON 字段，读写自动编解码 | 空 |
@@ -74,6 +77,23 @@ class UserLog extends Model {
     protected $name = 'UserLog';   // 表名 user_log
 }
 ```
+
+## 模型初始化
+
+模型实例化时自动调用 `initialize()`，适合放「不依赖请求数据的一次性准备」：
+
+```php
+class Article extends Model
+{
+    protected function initialize()
+    {
+        $this->connection = 'db2';       // 换库
+        $this->readonly   = array('user_id');
+    }
+}
+```
+
+`new Article()`、`Article::get(1)`、`model('article')` 都会触发它。不要在 `initialize()` 里查数据库——那时还没有具体业务条件，容易变成隐式查询。
 
 ## 使用
 
@@ -320,6 +340,46 @@ protected $readonly = array('create_time', 'user_id');
 
 更新时这些字段会被剔除，防住「表单偷偷带 `user_id` 改文章归属」这类越权。
 
+## 字段自动完成
+
+在写库前按规则填字段，省掉控制器里的重复赋值：
+
+```php
+class Article extends Model
+{
+    // 新增与更新都处理
+    protected $auto = array(
+        'status' => 1,
+    );
+
+    // 仅新增
+    protected $insert = array(
+        'create_ip' => array('get_client_ip'),
+        'is_top'    => 0,
+    );
+
+    // 仅更新
+    protected $update = array(
+        'update_ip' => array('get_client_ip'),
+    );
+}
+```
+
+两种写法：
+
+- `'字段' => 值`：直接赋值。
+- `'字段' => array('函数名', 参数数组)`：调用函数，返回值写进去。
+
+```php
+protected $insert = array(
+    'code' => array('strtoupper', array('abc')),   // ABC
+);
+```
+
+执行顺序：`before_insert` 事件 → 自动时间戳 → 字段自动完成 → 写库。所以自动完成能覆盖时间戳，反过来不行。
+
+> 只做「写前加工」的字段推荐用修改器 `setXxxAttr()`；`$auto` / `$insert` / `$update` 留给固定值注入和函数处理。
+
 ## 搜索器
 
 把「关键词 / 状态 / 时间区间」这类筛选条件写进模型，控制器只负责传参：
@@ -494,6 +554,31 @@ $m->save();          // INSERT
 $m = Article::find(1);
 $m->title = '改标题';
 $m->save();          // UPDATE
+```
+
+## 模型事务
+
+```php
+Article::transaction(function () {
+    Article::create(array('title' => 'A'));
+    Article::create(array('title' => 'B'));
+});
+```
+
+闭包里抛异常即整体回滚，不抛即提交。模型事务用的是模型自己的连接（`$connection`），跨库模型不会互相干扰。
+
+需要手动控制时用查询层：
+
+```php
+$conn = db('article')->getConnection();
+$conn->startTrans();
+try {
+    // ...
+    $conn->commit();
+} catch (\Exception $e) {
+    $conn->rollback();
+    throw $e;
+}
 ```
 
 ## 在模型里校验

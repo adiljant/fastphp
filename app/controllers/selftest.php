@@ -381,6 +381,54 @@ class Selftest extends Controller {
 			$row->forceDelete();
 			return $cate === 0 ? true : '白名单外字段被写入：'.$cate;
 		});
+
+		$this->attempt('initialize() 初始化钩子在实例化时执行', function(){
+			return article::$initialized === true ? true : 'initialize 未被调用';
+		});
+
+		$this->attempt('字段自动完成 $insert / $auto', function(){
+			$m = article::create(array('title' => '自动完成', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
+			$row = article::withTrashed()->where('id', $m->id)->find();
+			$ok  = $row && (int)$row->is_top === 1;
+			$row->forceDelete();
+			return $ok ? true : 'insert 自动完成未生效';
+		});
+
+		$this->attempt('静态 update', function(){
+			$m   = article::create(array('title' => '静态更新前', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
+			$n   = article::update(array('title' => '静态更新后'), $m->id);
+			$row = article::withTrashed()->where('id', $m->id)->find();
+			$ok  = $n >= 0 && $row && $row->title === '静态更新后';
+			$row->forceDelete();
+			return $ok ? true : '影响行数='.$n;
+		});
+
+		$this->attempt('模型事务 commit / rollback', function(){
+			$id = article::transaction(function(){
+				$m = article::create(array('title' => '事务内', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
+				return $m->id;
+			});
+			$ok1 = article::withTrashed()->where('id', $id)->count() === 1;
+			try{
+				article::transaction(function(){
+					article::create(array('title' => '事务回滚', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
+					throw new \FastException('rollback');
+				});
+			}catch(\FastException $e){}
+			$ok2 = article::withTrashed()->where('title', '事务回滚')->count() === 0;
+			$row = article::withTrashed()->where('id', $id)->find();
+			if($row){$row->forceDelete();}
+			return ($ok1 && $ok2) ? true : 'commit='.var_export($ok1, true).' rollback='.var_export($ok2, true);
+		});
+
+		$this->attempt('静态 chunk 分批', function(){
+			$n = 0;
+			article::chunk(2, function($rows) use (&$n){
+				$n += count($rows);
+				return $n < 6;   // 取够就停
+			});
+			return $n > 0 ? true : 'chunk 没拿到数据';
+		});
 	}
 
 	/* ---------- 关联 ---------- */

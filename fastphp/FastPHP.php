@@ -525,9 +525,10 @@ class Model extends \FastPHP\tools\Model {
 	// 缓存对象
 	protected $cacher    = null;
 	
-	// 构造函数用于初始化获取数据表操作对象
+	// 构造函数：先建数据表操作对象，再触发 initialize()
 	public function __construct(){
 		if($this->tableName != null){$this->m = db($this->tableName);}
+		parent::__construct();
 	}
 	
 	// 利用 id 查询一条数据

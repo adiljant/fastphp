@@ -1113,6 +1113,9 @@ class Article extends Model {}      // app/models/article.php
 | `$pk` | 主键字段 | `id` |
 | `$connection` | 使用的数据库配置名 | `db` |
 | `$field` | 字段中文名，供验证时 `:field` 用 | 空 |
+| `$auto` | 字段自动完成，新增与更新都处理 | 空 |
+| `$insert` | 字段自动完成，仅新增 | 空 |
+| `$update` | 字段自动完成，仅更新 | 空 |
 | `$type` | 类型转换（ThinkPHP 写法） | 空 |
 | `$casts` | 类型转换（框架原生写法） | 空 |
 | `$json` | JSON 字段，读写自动编解码 | 空 |
@@ -1138,7 +1141,22 @@ class UserLog extends Model {
 }
 ```
 
-### 9.2 获取器：读的时候加工
+### 9.2 模型初始化
+
+模型实例化时自动调用 `initialize()`，放「不依赖请求数据的一次性准备」：
+
+```php
+class Article extends Model {
+	protected function initialize(){
+		$this->connection = 'db2';       // 换库
+		$this->readonly   = array('user_id');
+	}
+}
+```
+
+`new Article()`、`Article::get(1)`、`model('article')` 都会触发。不要在 `initialize()` 里查数据库——那时还没有具体业务条件，容易变成隐式查询。
+
+### 9.3 获取器：读的时候加工
 
 
 
@@ -1167,7 +1185,7 @@ echo $row->toArray()['status'];// 也走获取器
 
 > 虚拟属性（库里没这一列）在 2.0 可用，1.x 不行。这是 2.0 修的一个坑。
 
-### 9.3 修改器：写的时候加工
+### 9.4 修改器：写的时候加工
 
 
 
@@ -1188,7 +1206,7 @@ $m->title = '  带空格的标题  ';   // 落库自动 trim
 $m->save();
 ```
 
-### 9.4 字段映射
+### 9.5 字段映射
 
 应对「数据库叫 `cate_id`，前端想叫 `category_id`」：
 
@@ -1209,7 +1227,7 @@ echo $m->category_id;                 // 读时自动映射
 print_r($m->toArray());               // 输出用别名键
 ```
 
-### 9.5 类型转换与 JSON 字段
+### 9.6 类型转换与 JSON 字段
 
 
 
@@ -1233,7 +1251,7 @@ $m->save();
 echo $m->extra['b'][0];   // 2，读出时自动 json_decode
 ```
 
-### 9.6 自动时间戳
+### 9.7 自动时间戳
 
 
 
@@ -1248,7 +1266,7 @@ protected $timestampType = 'int';          // int（默认）| datetime
 
 新增时不会覆盖已有的 `create_time`，只补空的。
 
-### 9.7 只读字段
+### 9.8 只读字段
 
 
 
@@ -1258,7 +1276,40 @@ protected $readonly = array('create_time', 'user_id');
 
 更新时这些字段会被剔除，防住「表单偷偷带 `user_id` 改文章归属」这类越权。
 
-### 9.8 搜索器
+### 9.9 字段自动完成
+
+写库前按规则填字段，省掉控制器里的重复赋值：
+
+```php
+class Article extends Model {
+	// 新增与更新都处理
+	protected $auto = array(
+		'status' => 1,
+	);
+
+	// 仅新增
+	protected $insert = array(
+		'create_ip' => array('get_client_ip'),
+		'is_top'    => 0,
+	);
+
+	// 仅更新
+	protected $update = array(
+		'update_ip' => array('get_client_ip'),
+	);
+}
+```
+
+两种写法：
+
+- `'字段' => 值`：直接赋值。
+- `'字段' => array('函数名', 参数数组)`：调用函数，返回值写进去。
+
+执行顺序：`before_insert` 事件 → 自动时间戳 → 字段自动完成 → 写库。所以自动完成能覆盖时间戳，反过来不行。
+
+> 只做「写前加工」的字段推荐用修改器 `setXxxAttr()`；`$auto` / `$insert` / `$update` 留给固定值注入和函数处理。
+
+### 9.10 搜索器
 
 把「关键词 / 状态 / 时间区间」这类筛选条件写进模型，控制器只负责传参：
 
@@ -1292,7 +1343,7 @@ $list  = $query->order('id', 'desc')->paginate(15);
 
 空值不会生效，所以「用户没填就不筛选」是自动的。
 
-### 9.9 查询范围
+### 9.11 查询范围
 
 
 
@@ -1315,7 +1366,7 @@ Article::published()->select();             // 静态魔法
 model('article')->published()->cate(2)->select();// 实例链式
 ```
 
-### 9.10 模型事件
+### 9.12 模型事件
 
 
 
@@ -1336,7 +1387,7 @@ class Article extends Model {
 
 可用事件：`before_write`、`after_write`、`before_insert`、`after_insert`、`before_update`、`after_update`、`before_delete`、`after_delete`。
 
-### 9.11 软删除
+### 9.13 软删除
 
 
 
@@ -1369,7 +1420,7 @@ model('article')->onlyTrashed()->select();    // 只看已删
 
 软删除条件拼在 `Query::buildWhere()` 里，`count()`、`paginate()`、关联查询都会自动带上，不用每处手写。
 
-### 9.12 延迟写入
+### 9.14 延迟写入
 
 一次请求里要改很多行（浏览量、最后活跃时间），不想每次都发 SQL：
 
@@ -1385,7 +1436,7 @@ $m->lazySave();     // 进队列
 
 同一主键多次入队只保留最后一次，最终只写一条 SQL。失败会 `error_log`，不影响主流程。
 
-### 9.13 虚拟模型
+### 9.15 虚拟模型
 
 把「计算结果 / 外部接口 / 多表聚合」包装成模型的样子，享受获取器和 `toArray()`：
 
@@ -1419,7 +1470,7 @@ print_r($stat->toArray());
 
 虚拟模型调用 `newQuery()` 会抛异常，从设计上就不允许它误操作数据库。
 
-### 9.14 实体模型与 save 的判定
+### 9.16 实体模型与 save 的判定
 
 `find()` 出来的对象 `exists() === true`，`new` 出来的是 `false`。同一个 `save()` 靠这个状态决定 INSERT 还是 UPDATE：
 
@@ -1434,7 +1485,7 @@ $m->title = '改标题';
 $m->save();          // UPDATE
 ```
 
-### 9.15 使用：增删改查
+### 9.17 使用：增删改查
 
 **新增**
 
@@ -1532,7 +1583,7 @@ class Article extends Model {
 | `$m->save()/delete()/fill()/toArray()` | 模型实例方法 |
 | `$m->where(...)->select()` | 转发到查询对象 |
 
-### 9.16 在模型里校验
+### 9.18 在模型里校验
 
 模型里定义 `$rule`，保存时自动校验：
 
@@ -1594,7 +1645,32 @@ if(!$m->validate(array('title' => 'require|length:2,50'))){   // 临时规则
 
 ***
 
-### 9.17 数据集 Collection
+### 9.19 模型事务
+
+```php
+Article::transaction(function(){
+	Article::create(array('title' => 'A'));
+	Article::create(array('title' => 'B'));
+});
+```
+
+闭包里抛异常即整体回滚，不抛即提交。用的是模型自己的连接（`$connection`），跨库模型互不干扰。
+
+需要手动控制时用查询层：
+
+```php
+$conn = db('article')->getConnection();
+$conn->startTrans();
+try{
+	// ...
+	$conn->commit();
+}catch(\Exception $e){
+	$conn->rollback();
+	throw $e;
+}
+```
+
+### 9.20 数据集 Collection
 
 模型查询返回的不是裸数组，而是 `Collection`（数据集）：既能当数组用，也能链式加工。
 
