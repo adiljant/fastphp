@@ -9,7 +9,7 @@ sidebar_position: 51
 
 * [ ] `FP_DEBUG`、`FP_SHOWERROR` 设为 `false`
 
-* [ ] `app/config.php` 里的数据库账号改成最小权限账号（不要用 root）
+* [ ] `config/db.php`（或应用 `app/config/db.php`）里的数据库账号改成最小权限账号（不要用 root）
 
 * [ ] 表前缀、字符集（`utf8mb4`）与库一致
 

@@ -69,8 +69,10 @@ define('FP_MODEL'       , FP_IN.'models');
 define('FP_TOOLS'       , 'tools');
 // 语言包文件所在目录
 define('FP_LANG_PACKAGE', 'lang');
-// 全局配置文件名称
+// 配置文件名称（兼容 2.0 的单文件写法）
 define('FP_CONF'        , 'config.php');
+// 配置目录名称（全局 config/、应用 app/config/ 都用它）
+define('FP_CONF_DIR'    , 'config');
 
 // 加载框架函数库
 require(FP_IN.'functions.php');

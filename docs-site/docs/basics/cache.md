@@ -8,7 +8,7 @@ sidebar_position: 29
 
 
 ```php
-// app/config.php
+// config/cache.php
 'cache' => array(
 	'type'     => 'file',      // file | redis | memcache
 	'host'     => '127.0.0.1',

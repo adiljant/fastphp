@@ -29,8 +29,10 @@ function create_app(){
 	mkdir(FP_PATH.'/'.FP_LANG_PACKAGE, 0777, true);
 	create_app_index_html(FP_PATH.'/'.FP_LANG_PACKAGE);
 	create_app_lang();
-	//创建分组配置
-	file_put_contents(FP_PATH.'/'.FP_CONF, '<?php return array();?>');
+	//创建应用配置目录（app/config/，同名键覆盖全局 config/）
+	mkdir(FP_PATH.'/'.FP_CONF_DIR, 0777, true);
+	create_app_index_html(FP_PATH.'/'.FP_CONF_DIR);
+	create_app_config();
 	//路由文件
 	file_put_contents(FP_PATH.'/router.php', '<?php return array();?>');
 	//伪静态文件（写到站点根目录；已存在则保留用户的版本）
@@ -103,4 +105,21 @@ return array(
 	'APP_NAME'     => 'FastPHP',
 );";
 	file_put_contents(FP_PATH.'/'.FP_LANG_PACKAGE.'/zh.php', $str);
+}
+
+function create_app_config(){
+	$str = '<?php
+/**
+ * 应用配置：同名键覆盖全局 config/ 下的值
+ *
+ * 例：
+ *   return array(
+ *       \'view\' => array(\'layout\' => \'main\'),
+ *       \'db\'   => array(\'port\' => 3307),
+ *   );
+ */
+return array();';
+	if(!is_file(FP_PATH.'/'.FP_CONF_DIR.'/app.php')){
+		file_put_contents(FP_PATH.'/'.FP_CONF_DIR.'/app.php', $str);
+	}
 }

@@ -26,11 +26,11 @@ class UploadDemo extends Controller{
 
 ## 配置项
 
-默认值在 `fastphp/config.php` 的 `upload` 段，`app/config.php` 写同名键即可整站覆盖：
+默认值在 `config/upload.php`（出厂版本在 `fastphp/config.php`）。整站改就改 `config/upload.php`，只改本站就写 `app/config/upload.php`：
 
 ```php
 <?php
-// app/config.php —— 全站上传都放到 uploads/
+// config/upload.php —— 全站上传都放到 uploads/
 return array('upload' => array('savePath' => 'uploads', 'urlPath' => '/uploads'));
 ```
 
@@ -45,7 +45,7 @@ return array('upload' => array('savePath' => 'uploads', 'urlPath' => '/uploads')
 | `replace` | `true` | 同名文件是否覆盖 |
 | `checkMime` | `true` | 用 finfo 校验真实 MIME |
 
-优先级（高 → 低）：**构造时传入 > 本入口 `app/config.php` > `fastphp/config.php` > 类内兜底**。
+优先级（高 → 低）：**构造时传入 > 应用 `config/` > 全局 `config/` > 出厂默认 > 类内兜底**。
 
 ```php
 <?php

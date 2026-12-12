@@ -58,7 +58,7 @@ define('FP_POST_FILTER', true);
 
 布局文件放在 `views/layouts/` 下。开启有四种层级，优先级从低到高：**全局配置 → 分组配置 → 控制器属性 → 模板声明**。
 
-**① 全局配置**：`fastphp/config.php`
+**① 全局配置**：`config/view.php`（所有应用共用）
 
 ```php
 'view' => array(
@@ -68,12 +68,12 @@ define('FP_POST_FILTER', true);
 
 设好之后所有入口、所有控制器默认都套 `main`，控制器里一行都不用写。
 
-**② 分组配置**：各入口自己的 `app/config.php`
+**② 分组配置**：各入口自己的 `app/config/view.php`
 
 app / admin / api 是多入口，每个入口有独立的 `app` 目录，它的 `config.php` 会覆盖全局配置：
 
 ```php
-// admin/app/config.php
+// admin/app/config/view.php
 return array(
 	'view' => array(
 		'layout' => 'admin',     // 后台换一套骨架
@@ -253,8 +253,8 @@ $this->json(array('html' => $html));
 
 | 写法 | 写在哪 | 作用 |
 | --- | --- | --- |
-| `'view' => array('layout' => 'main')` | `fastphp/config.php` | 全局默认布局 |
-| `'view' => array('layout' => 'admin')` | 各入口 `app/config.php` | 分组覆盖全局 |
+| `'view' => array('layout' => 'main')` | `config/view.php` | 全局默认布局 |
+| `'view' => array('layout' => 'admin')` | 各入口 `app/config/view.php` | 分组覆盖全局 |
 | `public $layout = 'main';` | 控制器 | 声明默认布局 |
 | `public $layout = false;` | 控制器 | 显式关闭布局（即使配置开了） |
 | `$this->layout('main');` | 控制器 / 模板 | 切换布局 |

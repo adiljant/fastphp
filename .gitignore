@@ -14,6 +14,7 @@ build/
 
 # ---- 本地环境配置 ----
 app/config.php
+app/config/
 
 # ---- 上传落盘目录（运行时产物，不入库）----
 public/upload/

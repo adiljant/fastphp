@@ -290,7 +290,7 @@ include 'fastphp/FastPHP.php';
 
 **第三步**，浏览器访问站点根目录。框架检测到没有 `app/` 会自动生成骨架，然后看到 FastPHP 欢迎页。
 
-接着建 `app/config.php` 填数据库：
+接着填数据库。全局默认在 `config/db.php`，只改本站就写 `app/config/db.php`：
 
 
 
@@ -378,24 +378,38 @@ php -S 127.0.0.1:8899
 ```text
 站点根目录/
 ├── index.php                 入口一：前台
+├── config/                   全局配置：所有应用共用（一个文件管一段）
+│   ├── app.php               routeFallback、allowCacheType
+│   ├── db.php                数据库
+│   ├── cache.php             缓存
+│   ├── view.php              布局
+│   ├── captcha.php           验证码
+│   ├── upload.php            上传
+│   ├── image.php             图片处理
+│   └── access.php            权限
 ├── admin/
 │   ├── index.php             入口二：后台
 │   └── app/                  入口二自己的应用目录
+│       └── config/           后台配置（覆盖 config/）
 ├── api/
 │   ├── index.php             入口三：接口
 │   └── app/
+│       └── config/
 ├── app/                      入口一的应用目录
-│   ├── config.php            本入口的配置（会覆盖框架默认配置）
+│   ├── config/               本入口配置（覆盖全局 config/）
+│   │   ├── app.php
+│   │   └── db.php
 │   ├── router.php            自定义路由（FP_ROUTE = true 时生效）
 │   ├── controllers/          控制器
 │   ├── models/               模型（2.0 起优先从这里加载）
 │   ├── views/                模板
 │   └── lang/                 语言包
-├── fastphp/                 框架核心（升级时整体替换即可）
-│   ├── FastPHP.php          基类 + 常量 + 启动
-│   ├── functions.php    自动加载 + 助手函数
-│   ├── create.php       应用骨架生成器
-│   ├── config.php            框架默认配置
+├── fastphp/                  框架核心（升级时整体替换即可）
+│   ├── FastPHP.php           基类 + 常量 + 启动
+│   ├── functions.php         自动加载 + 助手函数
+│   ├── create.php            应用骨架生成器
+│   ├── config.php            框架出厂默认（别改）
+│   ├── templates/            骨架模板（含 config/ 模板）
 │   ├── models/               框架自带模型目录
 │   └── tools/                2.0 工具层
 ├── statics/                  静态资源
@@ -418,11 +432,11 @@ define('FP_PATH', dirname($_SERVER['SCRIPT_FILENAME']).DIRECTORY_SEPARATOR.'app'
 
 | 访问的入口              | 使用的应用目录      | 使用的配置                   |
 | ------------------ | ------------ | ----------------------- |
-| `/index.php`       | `/app`       | `/app/config.php`       |
-| `/admin/index.php` | `/admin/app` | `/admin/app/config.php` |
-| `/api/index.php`   | `/api/app`   | `/api/app/config.php`   |
+| `/index.php`       | `/app`       | `/app/config/`       |
+| `/admin/index.php` | `/admin/app` | `/admin/app/config/` |
+| `/api/index.php`   | `/api/app`   | `/api/app/config/`   |
 
-`app/config.php` 会以 `array_replace_recursive` 的方式**覆盖**框架的 `fastphp/config.php`，所以三个入口可以分别连主库、日志库、只读库，互不干扰。
+应用配置以 `array_replace_recursive` 的方式**覆盖**全局 `config/`，所以三个入口可以分别连主库、日志库、只读库，互不干扰。
 
 需要特殊路径时照样能手动指定：
 
@@ -453,64 +467,112 @@ include '../fastphp/FastPHP.php';
 
 ## 4. 配置
 
-FastPHP 只有两层配置：框架默认 `fastphp/config.php`，应用配置 `app/config.php`。启动时把两者深合并（`array_replace_recursive`），其余代码统一从合并结果里读。
+配置按 ThinkPHP 的目录约定组织：一个文件管一段，改哪段开哪个文件。
 
-### 4.1 两个文件的分工
+```text
+config/                    全局配置：对所有应用有效
+├── app.php                routeFallback、allowCacheType（散键，平铺到顶层）
+├── db.php                 数据库
+├── cache.php              缓存
+├── view.php               视图布局
+├── captcha.php            验证码
+├── upload.php             文件上传
+├── image.php              图片处理
+└── access.php             权限
 
-| 文件 | 作用 | 升级时 |
-| --- | --- | --- |
-| `fastphp/config.php` | 出厂默认值 | 会被覆盖，**不要改** |
-| `app/config.php` | 你的项目配置 | 保留，只写需要覆盖的键 |
+app/config/                应用配置：只写要覆盖的键（admin、api 各自一份）
+├── app.php
+├── db.php
+└── ...
+```
 
-`app/config.php` 不需要抄完整配置，缺的键自动继承框架默认：
+### 4.1 三层与合并顺序
+
+| 层 | 位置 | 作用 | 升级时 |
+| --- | --- | --- | --- |
+| 出厂默认 | `fastphp/config.php` | 框架自带兜底 | 整目录覆盖，**不要改** |
+| 全局配置 | `config/` | 所有应用共用 | 保留你的值 |
+| 应用配置 | `<应用目录>/config/` | 只对本应用生效 | 保留你的值 |
+
+```text
+fastphp/config.php     出厂默认
+        │  array_replace_recursive
+        ▼
+config/                全局
+        │
+        ▼
+app/config/            应用（同名键覆盖）
+        │
+        ▼
+sc('db', 'host')       最终值
+```
+
+后一层只覆盖它写了的键，其余自动继承。所以应用配置不用抄整份：
 
 ```php
 <?php
-// app/config.php
+// app/config/db.php —— 只写本站要改的
 return array(
-	'db'   => array(
-		'host'   => '127.0.0.1',
-		'port'   => '3307',
-		'dbname' => 'mysite',
-		'pre'    => 'fp_',
-	),
-	'view' => array('layout' => 'main'),   // 整站套 views/layouts/main.php
+	'port'   => 3307,
+	'dbname' => 'mysite',
+	'pwd'    => '',
 );
 ```
 
-### 4.2 多入口各用一套
+### 4.2 文件与配置项
 
-`app/config.php` 跟着**入口文件**走，谁在跑就用谁的 `app` 目录：
+文件名就是配置项名，文件内容 `return` 该段数组：
 
-| 入口 | 应用目录 | 配置文件 |
+| 文件 | 配置项 | 内容 |
 | --- | --- | --- |
-| `index.php` | `app/` | `app/config.php` |
-| `admin/index.php` | `admin/app/` | `admin/app/config.php` |
-| `api/index.php` | `api/app/` | `api/app/config.php` |
+| `app.php` | （平铺顶层） | `routeFallback`、`allowCacheType` |
+| `db.php` | `db` | 数据库 |
+| `cache.php` | `cache` | 缓存 |
+| `view.php` | `view` | 布局 |
+| `captcha.php` | `captcha` | 验证码默认值 |
+| `upload.php` | `upload` | 上传默认值 |
+| `image.php` | `image` | 图片处理默认值 |
+| `access.php` | `access` | 权限 |
 
-所以后台换库、接口关布局、主站开布局互不影响。分不清当前生效的是哪一份，打印 `p(FP_PATH)`。
+`app.php` 是例外：键直接落到顶层，不套 `app` 一层，所以 `sc('routeFallback')` 的老写法不用改。
 
-### 4.3 读取配置
+### 4.3 多入口各用一套
+
+应用配置跟着**入口**走，谁在跑就读谁的 `config/`：
+
+| 入口 | 应用目录 | 应用配置 |
+| --- | --- | --- |
+| `index.php` | `app/` | `app/config/` |
+| `admin/index.php` | `admin/app/` | `admin/app/config/` |
+| `api/index.php` | `api/app/` | `api/app/config/` |
+
+全局 `config/` 三个入口共用。分不清当前读哪份，打印 `p(FP_PATH)`。
+
+### 4.4 读取配置
 
 ```php
 <?php
 sc();                  // 整个配置数组
 sc('db');              // db 整段
 sc('db', 'host');      // 单项
-c('db', 'host');       // 与 sc() 等价
+c('db', 'port');       // 与 sc() 等价
+
+config();              // 同 sc()，ThinkPHP 风格入口
+config('db.host');     // 点语法，等价 sc('db', 'host')
+config('routeFallback'); // 顶层散键也能取
 ```
 
-配置读取有静态缓存，同一请求只加载一次；改完配置文件刷新页面即生效，不用重启 PHP。
+有静态缓存，同一请求只加载一次；改完文件刷新即生效，不用重启 PHP。
 
-> 1.x 的 `c()` 只读 `app/config.php`，读不到框架默认值，缺项一律 `null`。2.0 起 `c()` 与 `sc()` 统一，旧代码不用改。
+> 1.x 的 `c()` 只读 `app/config.php`，读不到框架默认值。2.0 起 `c()`、`sc()`、`config()` 读同一份合并结果，旧代码不用改。
 
-### 4.4 常用配置项
+### 4.5 常用配置项
 
-**数据库 db**
+**数据库 `config/db.php`**
 
 ```php
 <?php
-'db' => array(
+return array(
 	'databaseType' => 'mysql',
 	'host'         => '127.0.0.1',
 	'port'         => '3306',
@@ -519,113 +581,92 @@ c('db', 'host');       // 与 sc() 等价
 	'dbname'       => 'test',
 	'charset'      => 'utf8',
 	'pre'          => '',        // 表前缀，fp_ 则 db('article') 查 fp_article
-),
+);
 ```
 
-**缓存 cache**
+**缓存 `config/cache.php`**
 
 ```php
 <?php
-'cache' => array(
+return array(
 	'type'     => 'file',        // file / memcache / redis
 	'host'     => '127.0.0.1',
 	'password' => '',
 	'port'     => '6379',
-	'pre'      => 'fastphp_',    // 键名前缀，多站点共用一个 redis 时必须区分
-),
+	'pre'      => 'fastphp_',    // 多站点共用一个 redis 时必须区分
+);
 ```
 
-**视图 view**
+可选类型由 `config/app.php` 的 `allowCacheType` 约束。
+
+**视图 `config/view.php`**
 
 ```php
 <?php
-'view' => array(
-	'layout' => null,            // null/''/false 不套布局；'main' 套 layouts/main.php
-),
-```
-
-优先级（高 → 低）：模板 `$this->layout()` → 控制器 `$layout` → 入口 `app/config.php` → `fastphp/config.php`。详见第 11 章。
-
-**验证码 captcha**
-
-```php
-<?php
-'captcha' => array(
-	'length'   => 4,
-	'width'    => 110,
-	'height'   => 36,
-	'charset'  => 'abcdefghkmnprstuvwxyzABCDEFGHKMNPRSTUVWXYZ23456789',
-	'fontsize' => 16,
-	'font'     => null,          // null 用 fastphp/tools/fonts/auxin.otf
-	'line'     => 6,             // 干扰线条数
-	'dot'      => 80,            // 干扰点数
-	'angle'    => 30,            // 单字最大倾斜角
-	'session'  => 'fp_captcha',  // 校验时读取的 session 键
-	'ttl'      => 300,           // 有效期（秒）
-),
-```
-
-**上传 upload**
-
-```php
-<?php
-'upload' => array(
-	'maxSize'   => 2097152,        // 2M，0 表示不限
-	'exts'      => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
-	'savePath'  => 'public/upload',// 相对站点根，也可写绝对路径
-	'urlPath'   => '/public/upload',
-	'autoSub'   => true,           // 按 年/月/日 分子目录
-	'autoName'  => true,           // 随机生成文件名
-	'replace'   => true,           // 同名文件覆盖
-	'checkMime' => true,           // 校验真实 MIME，防改名木马
-),
-```
-
-**图片 image**
-
-```php
-<?php
-'image' => array(
-	'quality' => 90,      // jpg/webp 0-100；png 换算为压缩级别
-	'font'    => null,    // 水印字体，null 用框架自带
-),
-```
-
-这三个段的取值有三个来源，优先级（高 → 低）：
-
-```text
-调用时传入的数组  >  本入口 app/config.php  >  fastphp/config.php  >  类内兜底
-```
-
-```php
-<?php
-// app/config.php —— 全站生效，不用每次写参数
 return array(
-	'upload' => array('savePath' => 'uploads', 'urlPath' => '/uploads', 'maxSize' => 5210000),
+	'layout' => null,            // null/''/false 不套布局；'main' 套 layouts/main.php
+);
+```
+
+优先级（高 → 低）：模板 `$this->layout()` → 控制器 `$layout` → 应用 `config/view.php` → 全局 `config/view.php` → 出厂默认。详见第 11 章。
+
+**权限 `config/access.php`**
+
+```php
+<?php
+return array(
+	'session'   => 'user',
+	'uid'       => 'uid',
+	'group'     => 'group',
+	'guest'     => 'guest',
+	'super'     => 'admin',
+	'groups'    => array(
+		'guest'  => array(),
+		'user'   => array('post.add', 'post.edit.own'),
+		'editor' => array('post.*'),
+		'admin'  => array('*'),
+	),
+	'db'        => null,
+	'loginUrl'  => null,
+	'denyUrl'   => null,
+	'token'     => false,
+	'tokenKey'  => '_token',
+	'tokenTtl'  => 7200,
+	'tokenOnce' => true,
+	'ipAllow'   => array(),
+	'ipDeny'    => array(),
+);
+```
+
+详见第 16 章。
+
+**验证码 / 上传 / 图片 `config/captcha.php` / `upload.php` / `image.php`**
+
+```php
+<?php
+// captcha
+return array(
+	'length' => 4, 'width' => 110, 'height' => 36,
+	'fontsize' => 16, 'font' => null, 'line' => 6, 'dot' => 80, 'angle' => 30,
+	'session' => 'fp_captcha', 'ttl' => 300,
 );
 
-// 某一次单独放宽
-upload(array('maxSize' => 10485760))->one('file');
+// upload
+return array(
+	'maxSize' => 2097152, 'exts' => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
+	'savePath' => 'public/upload', 'urlPath' => '/public/upload',
+	'autoSub' => true, 'autoName' => true, 'replace' => true, 'checkMime' => true,
+);
 
-// 读取当前生效值
-captcha()->option('width');   // 110
-upload()->config('savePath');  // public/upload
-image('a.jpg')->option('quality'); // 90
+// image
+return array('quality' => 90, 'font' => null);
 ```
 
-详见第 15 章。
+构造时传数组只覆盖本次，详见 15.5。
 
-**其他**
+### 4.6 常量与配置的分工
 
-| 配置项 | 默认 | 作用 |
-| --- | --- | --- |
-| `routeFallback` | `true` | 控制器/方法不存在时是否回退到 `index`，生产建议 `false` |
-| `allowCacheType` | `file, memcache, redis` | 允许的缓存驱动白名单 |
-| `access` | 见第 16 章 | 权限控制：session 键、分组、CSRF、IP 名单 |
-
-### 4.5 常量与配置的分工
-
-必须在框架加载**之前**确定的行为，用常量，写在入口文件里：
+必须早于框架加载就确定的开关用常量，写在入口 `index.php`：
 
 ```php
 <?php
@@ -643,36 +684,35 @@ require './fastphp/FastPHP.php';
 
 | 想改什么 | 改哪里 |
 | --- | --- |
-| 数据库、缓存、权限、布局 | `app/config.php` |
+| 数据库、缓存、权限、布局、上传 | `config/`（全局）或 `<应用目录>/config/`（单应用） |
 | 调试、错误显示、视图形态、路由开关 | 入口 `index.php` 的 `define` |
-| 框架出厂默认 | `fastphp/config.php`（尽量别动） |
+| 框架出厂默认 | `fastphp/config.php`（不要动） |
 
-### 4.6 自定义配置
+### 4.7 自定义配置
 
-配置数组没有键名限制，加自己的段：
+加个文件就有新的一段：
 
 ```php
 <?php
-// app/config.php
+// config/site.php
 return array(
-	'site' => array(
-		'name'    => '我的站点',
-		'perPage' => 15,
-	),
+	'name'    => '我的站点',
+	'perPage' => 15,
 );
 ```
 
 ```php
 <?php
-$name = sc('site', 'name');      // 我的站点
-$size = sc('site', 'perPage');   // 15
+sc('site', 'name');       // 我的站点
+config('site.perPage');   // 15
 ```
 
-### 4.7 三个常见坑
+### 4.8 三个常见坑
 
-1. **改了没反应**：先确认改的是当前入口的 `app/config.php`，`admin` 跑的是 `admin/app/config.php`。
-2. **首次运行自动生成**：`fastphp/config.php` 缺失时，框架会用 `fastphp/templates/config.php` 写一份出来。
-3. **不要把密码放进 `fastphp/config.php`**：升级会整目录覆盖。项目值一律写 `app/config.php`，并在版本库里单独管理。
+1. **改了没反应**：先确认改的是当前入口读的那份。`admin` 跑的是 `admin/app/config/`，改根目录 `app/config/` 的没用。
+2. **`app.php` 别套段名**：`config/app.php` 里直接 `return array('routeFallback' => false)`；套一层 `'app' => array(...)` 会读不到。
+3. **不要把密码放进 `fastphp/config.php`**：升级整目录覆盖。项目值写 `config/db.php` 或应用 `app/config/db.php`，后者进 `.gitignore`。
+
 ## 5. 路由规则
 
 ### 5.1 基本形态
@@ -742,7 +782,7 @@ return array(
 
 
 ```php
-// app/config.php
+// app/config/ 下的文件，如 app/config/app.php
 return array(
 	'routeFallback' => false,   // 不存在就 404
 );
@@ -1946,7 +1986,7 @@ define('FP_POST_FILTER', true);
 
 布局文件放在 `views/layouts/` 下。开启有四种层级，优先级从低到高：**全局配置 → 分组配置 → 控制器属性 → 模板声明**。
 
-**① 全局配置**：`fastphp/config.php`
+**① 全局配置**：`config/view.php`（所有应用共用）
 
 ```php
 'view' => array(
@@ -1956,12 +1996,12 @@ define('FP_POST_FILTER', true);
 
 设好之后所有入口、所有控制器默认都套 `main`，控制器里一行都不用写。
 
-**② 分组配置**：各入口自己的 `app/config.php`
+**② 分组配置**：各入口自己的 `app/config/view.php`
 
 app / admin / api 是多入口，每个入口有独立的 `app` 目录，它的 `config.php` 会覆盖全局配置：
 
 ```php
-// admin/app/config.php
+// admin/app/config/view.php
 return array(
 	'view' => array(
 		'layout' => 'admin',     // 后台换一套骨架
@@ -2141,8 +2181,8 @@ $this->json(array('html' => $html));
 
 | 写法 | 写在哪 | 作用 |
 | --- | --- | --- |
-| `'view' => array('layout' => 'main')` | `fastphp/config.php` | 全局默认布局 |
-| `'view' => array('layout' => 'admin')` | 各入口 `app/config.php` | 分组覆盖全局 |
+| `'view' => array('layout' => 'main')` | `config/view.php` | 全局默认布局 |
+| `'view' => array('layout' => 'admin')` | 各入口 `app/config/view.php` | 分组覆盖全局 |
 | `public $layout = 'main';` | 控制器 | 声明默认布局 |
 | `public $layout = false;` | 控制器 | 显式关闭布局（即使配置开了） |
 | `$this->layout('main');` | 控制器 / 模板 | 切换布局 |
@@ -2667,15 +2707,18 @@ class Article extends \FastPHP\tools\Validate
 
 
 ```php
-// app/config.php
-'cache' => array(
+<?php
+// config/cache.php
+return array(
 	'type'     => 'file',      // file | redis | memcache
 	'host'     => '127.0.0.1',
 	'port'     => '6379',
 	'password' => '',
 	'pre'      => 'fastphp_',    // 键前缀
-),
-'allowCacheType' => array('file', 'memcache', 'redis'),
+);
+
+// config/app.php —— 允许使用的驱动
+return array('allowCacheType' => array('file', 'memcache', 'redis'));
 ```
 
 ### 13.2 控制器里用
@@ -2881,7 +2924,7 @@ captcha(array('session' => 'login_captcha'))->check($code, false);
 | `session` | `fp_captcha` | session 键名，一个页面有多个验证码时用它区分 |
 | `ttl` | `300` | 有效期（秒），超时视为失效 |
 
-上表是 `fastphp/config.php` 的出厂值，`app/config.php` 写同名键可整站覆盖，构造时传数组只覆盖本次（详见 15.5）。
+上表是 `config/captcha.php` 的值（出厂版本在 `fastphp/config.php`）。整站改就改 `config/captcha.php`，只改本站写 `app/config/captcha.php`；构造时传数组只覆盖本次（详见 15.5）。
 
 也兼容旧写法：`new Captcha(4, 100, 36)`，三个参数依次是长度、宽、高，其余键照旧读配置。
 
@@ -2949,7 +2992,7 @@ $up = upload(array(
 | `replace` | `true` |
 | `checkMime` | `true` |
 
-默认值来自 `fastphp/config.php` 的 `upload` 段，`app/config.php` 写同名键可整站覆盖（详见 15.5）；
+默认值来自 `config/upload.php`（出厂版本在 `fastphp/config.php`）。整站改就改 `config/upload.php`，只改本站写 `app/config/upload.php`（详见 15.5）；
 `upload()->config('savePath')` 可读当前生效值。
 
 #### 返回结构
@@ -3069,7 +3112,7 @@ image('public/upload/a.jpg')->picmark('public/upload/logo.png', 5, 40)->save('pu
 | `toString($quality = null)` | 返回图片二进制字符串 |
 | `destroy()` | 释放资源，析构时自动调用 |
 
-`$quality` 留空即用 `fastphp/config.php` 里 `image.quality` 的值（默认 90），传 0-100 则本次生效；图片字体 `font` 留空即用框架自带 `auxin.otf`。
+`$quality` 留空即用 `config/image.php` 里 `quality` 的值（默认 90），传 0-100 则本次生效；图片字体 `font` 留空即用框架自带 `auxin.otf`。
 
 #### 九宫格位置
 
@@ -3104,20 +3147,20 @@ var_dump(function_exists('imagettftext'));
 | `upload($config = array())` | `new \FastPHP\tools\Upload($config)` |
 | `image($src, $font = null)` | `new \FastPHP\tools\Image($src, $font)` |
 
-不带任何参数时全部走 `fastphp/config.php` 里的默认配置，所以「生成一张默认验证码」就是 `captcha()->img()`。
+不带任何参数时全部走 `config/captcha.php` 等配置文件里的默认值，所以「生成一张默认验证码」就是 `captcha()->img()`。
 
 ### 15.5 配置从哪来
 
-三个类的默认值都放在 `fastphp/config.php` 的 `captcha` / `upload` / `image` 段（见 4.4），
-`app/config.php` 写同名键即可覆盖整站，构造时传入的数组只覆盖本次。
+三个类的默认值都在 `config/captcha.php` / `config/upload.php` / `config/image.php`（见 4.5），
+应用 `app/config/` 写同名键即可覆盖，构造时传入的数组只覆盖本次。
 
 ```text
-调用时传入  >  本入口 app/config.php  >  fastphp/config.php  >  类内兜底
+调用时传入  >  应用 config/  >  全局 config/  >  出厂默认  >  类内兜底
 ```
 
 ```php
 <?php
-// app/config.php —— 一次配好，页面上就不用再传
+// config/captcha.php —— 一次配好，页面上就不用再传
 return array(
 	'captcha' => array('length' => 4, 'width' => 110, 'height' => 36),
 	'upload'  => array('savePath' => 'uploads', 'urlPath' => '/uploads', 'maxSize' => 5242880),
@@ -3216,7 +3259,7 @@ class User extends Controller{
 
 ### 16.1 配置
 
-`app/config.php`（或全局 `fastphp/config.php`）：
+`config/access.php`（全局，所有应用共用）；只改某个应用就写 `<应用目录>/config/access.php`：
 
 ```php
 'access' => array(
@@ -3243,7 +3286,7 @@ class User extends Controller{
 ),
 ```
 
-完整默认值在 `fastphp/config.php` 的 `access` 段里，`app/config.php` 只写要改的部分即可（会递归合并）。
+完整默认值在 `config/access.php` 里（出厂版本在 `fastphp/config.php` 的 `access` 段）。应用 `app/config/access.php` 只写要改的部分即可（会递归合并）。
 
 ### 16.2 登录与退出
 
@@ -3653,7 +3696,7 @@ ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 
 * [ ] `FP_DEBUG`、`FP_SHOWERROR` 设为 `false`
 
-* [ ] `app/config.php` 里的数据库账号改成最小权限账号（不要用 root）
+* [ ] `config/db.php`（或应用 `app/config/db.php`）里的数据库账号改成最小权限账号（不要用 root）
 
 * [ ] 表前缀、字符集（`utf8mb4`）与库一致
 
@@ -3804,7 +3847,7 @@ server {
 
 2. 用 2.0 的 `fastphp/` 整体替换旧的 `fastphp/`
 
-3. 把旧的 `app/config.php` 与新的配置项合并（新增 `routeFallback`、`allowCacheType` 保持原样）
+3. 把旧的 `app/config.php` 拆进 `app/config/*.php`（框架也兼容单文件，不拆也能跑），并补上新增的 `routeFallback`、`allowCacheType`
 
 4. 访问首页，看有没有报错
 
@@ -3916,7 +3959,7 @@ php -r "print_r(PDO::getAvailableDrivers());"
 
 ### 21.3 `SQLSTATE[HY000] [1045] Access denied`
 
-账号密码错，或该账号没有这个库的权限。注意 2.0 的配置来自 `app/config.php`，不是 `fastphp/config.php`：
+账号密码错，或该账号没有这个库的权限。注意配置来自 `config/db.php`（全局）或 `app/config/db.php`（本应用），不是 `fastphp/config.php`：
 
 
 
@@ -4069,8 +4112,9 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `collect($items)`                                      | 包装成 Collection                                           |
 | `e($str)`                                              | HTML 转义                                                  |
 | `u($c, $m, $params, $page)`                            | 生成 URL                                                   |
-| `c($key1, $key2)`                                      | 读应用配置（`app/config.php`）                                  |
-| `sc($key1, $key2)`                                     | 读全局配置（框架配置 + 应用覆盖）                                       |
+| `config($key)`                                         | 读配置，支持点语法：`config('db.host')`                            |
+| `c($key1, $key2)`                                      | 读配置，与 `sc()` 等价                                        |
+| `sc($key1, $key2)`                                     | 读配置（出厂 + 全局 `config/` + 应用 `config/` 合并结果）                |
 | `p($var)`                                              | 打印调试                                                     |
 | `lang($key)`                                           | 语言包                                                      |
 | `set_token()` / `get_token()`                            | CSRF token                                               |

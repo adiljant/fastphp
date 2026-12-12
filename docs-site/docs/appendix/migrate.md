@@ -11,7 +11,7 @@ sidebar_position: 72
 
 2. 用 2.0 的 `fastphp/` 整体替换旧的 `fastphp/`
 
-3. 把旧的 `app/config.php` 与新的配置项合并（新增 `routeFallback`、`allowCacheType` 保持原样）
+3. 把旧的 `app/config.php` 拆进 `app/config/*.php`（框架也兼容单文件，不拆也能跑），并补上新增的 `routeFallback`、`allowCacheType`
 
 4. 访问首页，看有没有报错
 

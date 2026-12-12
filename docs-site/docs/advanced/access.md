@@ -9,7 +9,7 @@ sidebar_position: 40
 
 ## 配置
 
-`app/config.php`（或全局 `fastphp/config.php`）：
+`config/access.php`（全局，所有应用共用）；只改某个应用就写 `<应用目录>/config/access.php`：
 
 ```php
 'access' => array(
@@ -36,7 +36,7 @@ sidebar_position: 40
 ),
 ```
 
-完整默认值在 `fastphp/config.php` 的 `access` 段里，`app/config.php` 只写要改的部分即可（会递归合并）。
+完整默认值在 `config/access.php` 里（出厂版本在 `fastphp/config.php` 的 `access` 段）。应用自己的 `app/config/access.php` 只写要改的部分即可（会递归合并）。
 
 ## 登录与退出
 

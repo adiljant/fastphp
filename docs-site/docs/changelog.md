@@ -27,6 +27,14 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 - 四种关联：`HasOne`、`HasMany`、`BelongsTo`、`BelongsToMany`，支持 `with` 预载入与 `withCount`。
 - `FastPHP\tools\Collection`：数据集对象，链式 `map` / `filter` / `pluck` / `toArray`。
 
+**配置系统**
+
+- 改为 ThinkPHP 的目录约定：`config/`（站点根）每个文件管一段 —— `app` / `db` / `cache` / `view` / `access` / `captcha` / `upload` / `image`，对所有应用有效；应用 `<应用目录>/config/` 同名键覆盖全局。
+- 合并顺序：`fastphp/config.php`（出厂兜底）→ `config/`（全局）→ `app/config/`（应用），逐层 `array_replace_recursive`。
+- 新增 `config($key)` 助手，支持点语法：`config('db.host')`、`config('routeFallback')`；`sc()` / `c()` 保持原写法，三者读同一份结果。
+- `init_config()` 在全局 `config/` 缺失时从 `fastphp/templates/config/` 生成；`create_app()` 改为生成 `app/config/` 目录。
+- 兼容早期单文件 `app/config.php`：先读单文件，再读目录，目录同名键优先。
+
 **媒体处理**
 
 - `FastPHP\tools\Captcha`：PNG 图形验证码，答案写 session，`check()` 默认校验即销毁，支持 `ttl` 过期、自定义字符集与字体；CLI 环境自动降级为进程内缓存。
@@ -35,8 +43,8 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 - `FastPHP\tools\Image`：缩放、裁剪、旋转、圆角/正圆、文字水印、图片水印，全部返回 `$this` 支持链式调用。
 - 随框架字体 `fastphp/tools/fonts/auxin.otf`，验证码与水印共用，可自定义。
 - 助手函数 `captcha()` / `upload()` / `image()`。
-- 三个类的默认配置写进 `fastphp/config.php` 的 `captcha` / `upload` / `image` 段，`app/config.php` 可整站覆盖；
-  构造时传入的数组只覆盖本次，优先级 `传参 > app/config.php > fastphp/config.php > 类内兜底`。
+- 三个类的默认配置写进 `config/captcha.php` / `config/upload.php` / `config/image.php`，应用 `app/config/` 可覆盖；
+  构造时传入的数组只覆盖本次，优先级 `传参 > 应用 config/ > 全局 config/ > 出厂默认`。
 - `Captcha::option()` / `Upload::config()` / `Image::option()` 读取当前生效值。
 - 示例控制器 `app/controllers/media.php`：`media/captcha` 出图、`media/upload` 接收上传、`media/thumb` 图片处理。
 
@@ -62,7 +70,7 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 **视图层**
 
 - `FastPHP\tools\View`：纯原生 PHP 的布局与模板继承，`layout` / `section` / `start` / `stop` / `part`，逐层套布局（最多 10 层，防循环），`Closure::bind` 保持模板里 `$this` 仍是控制器。
-- 布局可在 **全局配置与分组配置** 里开启（`view.layout`），四级优先级：模板 `$this->layout()` → 控制器 `$layout` → 入口 `app/config.php` → `fastphp/config.php`。
+- 布局可在 **全局配置与分组配置** 里开启（`view.layout`），四级优先级：模板 `$this->layout()` → 控制器 `$layout` → 应用 `config/view.php` → 全局 `config/view.php`。
 - `fetch($tpl, $withLayout)`：第二参 `false` 可只渲染模板、不套布局，便于 AJAX 片段。
 
 **基础设施**

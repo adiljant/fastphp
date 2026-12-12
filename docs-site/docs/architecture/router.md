@@ -70,7 +70,7 @@ return array(
 
 
 ```php
-// app/config.php
+// app/config/app.php
 return array(
 	'routeFallback' => false,   // 不存在就 404
 );

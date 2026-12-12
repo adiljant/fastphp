@@ -49,11 +49,11 @@ captcha(array('session' => 'login_captcha'))->check($code, false);
 
 ## 配置项
 
-默认值在 `fastphp/config.php` 的 `captcha` 段，`app/config.php` 写同名键即可整站覆盖：
+默认值在 `config/captcha.php`（出厂版本在 `fastphp/config.php`）。整站改就改 `config/captcha.php`，只改本站就写 `app/config/captcha.php`：
 
 ```php
 <?php
-// app/config.php
+// config/captcha.php
 return array('captcha' => array('length' => 4, 'width' => 110, 'height' => 36));
 ```
 
@@ -70,7 +70,7 @@ return array('captcha' => array('length' => 4, 'width' => 110, 'height' => 36));
 | `session` | `fp_captcha` | session 键名，一页多个验证码时用它区分 |
 | `ttl` | `300` | 有效期（秒），超时视为失效 |
 
-取值的优先级（高 → 低）：**构造时传入 > 本入口 `app/config.php` > `fastphp/config.php` > 类内兜底**。
+取值的优先级（高 → 低）：**构造时传入 > 应用 `config/` > 全局 `config/` > 出厂默认 > 类内兜底**。
 
 ```php
 <?php

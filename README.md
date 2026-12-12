@@ -52,30 +52,26 @@ db('article')
 
 1. 把包内文件放到站点根目录（`index.php` 与 `fastphp/` 同级）。
 2. 配好 Web 服务器：Nginx 用 `try_files $uri $uri/ /index.php?pathInfo=$uri&$args;`，Apache 用包内 `.htaccess`。
-3. 浏览器访问站点根目录。首次访问会自动生成 `app/` 骨架并显示欢迎页。
-4. 需要数据库时，改 `app/config.php` 里的 `db` 段即可。
+3. 浏览器访问站点根目录。首次访问会自动生成 `app/` 骨架、`config/` 全局配置并显示欢迎页。
+4. 需要数据库时，改 `config/db.php`（全局）；只想改本站就写 `app/config/db.php`。
 
-> 从 Git 仓库 clone 时 `app/config.php` 不在版本库里（本地环境差异不入库），先复制一份再改：
+配置按 ThinkPHP 目录约定：`config/` 一个文件管一段，对所有应用有效；`app/config/` 同名键覆盖它。
+
+> 从 Git 仓库 clone 时 `app/config/` 不在版本库里（本地库信息不入库），复制样例再改：
 >
 > ```bash
-> cp app/config.sample.php app/config.php    # Windows: copy app\config.sample.php app\config.php
+> cp -r app/config.sample app/config          # Windows: xcopy /E /I app\config.sample app\config
 > ```
 >
-> 发行 zip 里已经带好 `config.php`，不需要这一步。
+> 发行 zip 里已经带好 `config/` 与 `app/config.sample/`。
 
 ```php
-// app/config.php
+// app/config/db.php —— 只写要覆盖全局的项
 return array(
-    'db' => array(
-        'databaseType' => 'mysql',
-        'host'         => '127.0.0.1',
-        'port'         => 3306,
-        'user'         => 'root',
-        'pwd'          => '',
-        'dbname'       => 'demo',
-        'charset'      => 'utf8mb4',
-        'pre'          => 'pg_',
-    ),
+    'port'   => 3307,
+    'dbname' => 'demo',
+    'pwd'    => '',
+    'pre'    => 'fp_',
 );
 ```
 
@@ -91,12 +87,18 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 ├── fastphp/                  框架核心
 │   ├── FastPHP.php           引导、路由、Controller 基类
 │   ├── functions.php     助手函数与自动加载
-│   ├── config.php             框架默认配置
+│   ├── config.php             框架出厂默认（别改）
+│   ├── templates/config/      config/ 目录模板
 │   ├── create.php        app 骨架脚手架
 │   ├── templates/             错误页、trace 面板
 │   └── tools/                 Connection / Query / Model / Relation / Request / Response / Validate / Access / 缓存驱动
+├── config/                    全局配置（一个文件管一段，所有应用共用）
+│   ├── app.php                routeFallback、allowCacheType
+│   ├── db.php                 数据库
+│   ├── cache.php / view.php / access.php
+│   └── captcha.php / upload.php / image.php
 ├── app/                       应用目录（首次访问自动生成）
-│   ├── config.php             应用配置（覆盖框架默认值）
+│   ├── config/                应用配置（覆盖全局 config/）
 │   ├── router.php             自定义路由
 │   ├── controllers/           控制器
 │   ├── models/                模型
@@ -109,7 +111,7 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 └── tests/                     自检脚本
 ```
 
-`app/` 之外的 `admin/`、`api/` 是同一套框架的其它入口，各自有独立的 `app` 目录与配置，互不影响。
+`app/` 之外的 `admin/`、`api/` 是同一套框架的其它入口，各自有独立的 `app` 目录与 `app/config/`，互不影响；全局 `config/` 三者共用。
 
 ---
 
@@ -143,7 +145,7 @@ class Article extends \FastPHP\tools\Validate { }
 
 | 文档 | 说明 |
 |---|---|
-| [开发手册](docs/FastPHP-2.0-开发手册.md) | 22 章，顺序对齐 ThinkPHP：配置 → 路由 → 控制器 → 请求响应 → 数据库 → 模型 → 关联 → 视图 → 验证 → 缓存 → 分页 |
+| [开发手册](docs/FastPHP-2.0-开发手册.md) | 23 章，顺序对齐 ThinkPHP：配置 → 路由 → 控制器 → 请求响应 → 数据库 → 模型 → 关联 → 视图 → 验证 → 缓存 → 分页 |
 | [API 文档](docs/FastPHP-2.0-API文档.md) | 查询构造器、模型、验证器、助手函数逐条 API |
 | [更新日志](docs/CHANGELOG.md) | 逐版本变更，Keep a Changelog 格式，线上页 `/changelog` |
 | [变更记录](docs/FastPHP-2.0-变更记录.md) | 2.0 相对 1.2.2 的全部改动与迁移映射（含本机验证记录） |
@@ -161,7 +163,7 @@ php tests/access_test.php        # 64 项，权限控制
 php tests/access_http_test.php   # 24 项，需站点已运行
 ```
 
-需要数据库的端到端自检：配好 `app/config.php` 后访问 `?pathInfo=selftest`，73 项断言。
+需要数据库的端到端自检：配好 `config/db.php`（或 `app/config/db.php`）后访问 `?pathInfo=selftest`，107 项断言。
 
 ---
 

@@ -41,23 +41,22 @@ include 'fastphp/FastPHP.php';
 
 **第三步**，浏览器访问站点根目录。框架检测到没有 `app/` 会自动生成骨架，然后看到 FastPHP 欢迎页。
 
-接着建 `app/config.php` 填数据库：
+接着填数据库。全局默认在 `config/db.php`，只改本站就写 `app/config/db.php`：
 
 
 
 ```php
 <?php
+// app/config/db.php —— 只写要覆盖全局的项，没写的自动继承 config/db.php
 return array(
-	'db' => array(
-		'host'         => '127.0.0.1',
-		'port'         => 3306,
-		'dbname'       => 'myapp',
-		'user'         => 'root',
-		'pwd'          => '你的密码',
-		'charset'      => 'utf8mb4',
-		'pre'          => 'pg_',        // 表前缀，没有就留空
-		'databaseType' => 'mysql',
-	),
+	'host'         => '127.0.0.1',
+	'port'         => 3306,
+	'dbname'       => 'myapp',
+	'user'         => 'root',
+	'pwd'          => '你的密码',
+	'charset'      => 'utf8mb4',
+	'pre'          => 'fp_',        // 表前缀，没有就留空
+	'databaseType' => 'mysql',
 );
 ```
 

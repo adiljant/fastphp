@@ -17,8 +17,9 @@ sidebar_position: 70
 | `collect($items)`                                      | 包装成 Collection                                           |
 | `e($str)`                                              | HTML 转义                                                  |
 | `u($c, $m, $params, $page)`                            | 生成 URL                                                   |
-| `c($key1, $key2)`                                      | 读应用配置（`app/config.php`）                                  |
-| `sc($key1, $key2)`                                     | 读全局配置（框架配置 + 应用覆盖）                                       |
+| `config($key)`                                         | 读配置，支持点语法：`config('db.host')`                            |
+| `c($key1, $key2)`                                      | 读配置，与 `sc()` 等价                                        |
+| `sc($key1, $key2)`                                     | 读配置（出厂 + 全局 `config/` + 应用 `config/` 合并结果）                |
 | `p($var)`                                              | 打印调试                                                     |
 | `lang($key)`                                           | 语言包                                                      |
 | `set_token()` / `get_token()`                            | CSRF token                                               |

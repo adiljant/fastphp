@@ -38,7 +38,7 @@ php -r "print_r(PDO::getAvailableDrivers());"
 
 ## `SQLSTATE[HY000] [1045] Access denied`
 
-账号密码错，或该账号没有这个库的权限。注意 2.0 的配置来自 `app/config.php`，不是 `fastphp/config.php`：
+账号密码错，或该账号没有这个库的权限。注意配置来自 `config/db.php`（全局）或 `app/config/db.php`（本应用），不是 `fastphp/config.php`：
 
 
 

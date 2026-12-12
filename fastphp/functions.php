@@ -47,11 +47,26 @@ class FastException extends Exception{
 	}
 }
 
-/* 全局配置文件检查 */
+/* 配置文件检查：出厂默认缺失时恢复，全局 config 目录缺失时从模板生成 */
 function init_config(){
 	$configFile = FP_IN.'config.php';
-	if(is_file($configFile)){return TRUE;}
-	file_put_contents($configFile, file_get_contents(FP_IN.'templates'.FP_DS.'config.php'));
+	if(!is_file($configFile)){
+		$tpl = FP_IN.'templates'.FP_DS.'config.php';
+		if(is_file($tpl)){file_put_contents($configFile, file_get_contents($tpl));}
+	}
+	/* 全局配置目录（站点根 config/）：新项目首次运行时生成，
+	   已有则不碰，避免覆盖用户改过的值 */
+	$root = defined('FP_ROOT') ? FP_ROOT : dirname(FP_IN);
+	$confDir = $root.FP_DS.'config';
+	$tplDir  = FP_IN.'templates'.FP_DS.'config';
+	if(!is_dir($confDir) && is_dir($tplDir)){
+		mkdir($confDir, 0777, true);
+		foreach(glob($tplDir.FP_DS.'*.php') as $file){
+			$target = $confDir.FP_DS.basename($file);
+			if(!is_file($target)){copy($file, $target);}
+		}
+	}
+	return TRUE;
 }
 
 /* 框架类文件自动加载 */
@@ -549,28 +564,81 @@ function c($key1 = null, $key2 = null){
 }
 
 /**
- * 全局配置 [可按照格式进行自定义配置]
- * @param $key 配置名称1
- * @param $key 配置名称2
+ * 全局配置：出厂默认 + 项目 config 目录 + 应用 config 目录，逐层深合并
+ * @param $key1 配置名称1（如 'db'），为空时返回全部配置
+ * @param $key2 配置名称2（如 'host'）
+ * @return 对应配置值
  */
 function sc($key1 = null, $key2 = null){
 	static $config = null;
 	if($config == null){
-		$config = require FP_IN.'config.php';
-		/* 2.0：入口应用目录下的 config.php 覆盖框架级配置，
-		   这样 app / admin / api 三个入口可以各用一套 db、cache */
-		$sep = defined('FP_DS') ? FP_DS : DIRECTORY_SEPARATOR;
-		if(defined('FP_PATH') && is_file(FP_PATH.$sep.'config.php')){
-			$appConf = require FP_PATH.$sep.'config.php';
-			if(is_array($appConf) && !empty($appConf)){
-				$config = array_replace_recursive($config, $appConf);
+		$sep  = defined('FP_DS') ? FP_DS : DIRECTORY_SEPARATOR;
+		$root = defined('FP_ROOT') ? FP_ROOT : dirname(FP_IN);
+
+		// 1. 出厂默认：fastphp/config.php（升级时整目录覆盖，不改）
+		$config = is_file(FP_IN.'config.php') ? (array)require FP_IN.'config.php' : array();
+
+		// 2. 全局配置：项目根目录 config/，对所有应用有效
+		$config = array_replace_recursive($config, config_load($root.$sep.'config'));
+
+		// 3. 应用配置：入口应用目录下的 config/（以及 2.0 单文件 config.php，兼容老项目）
+		if(defined('FP_PATH')){
+			if(is_file(FP_PATH.$sep.'config.php')){
+				$appConf = require FP_PATH.$sep.'config.php';
+				if(is_array($appConf)){
+					$config = array_replace_recursive($config, $appConf);
+				}
 			}
+			$config = array_replace_recursive($config, config_load(FP_PATH.$sep.'config'));
 		}
 	}
 	if(is_null($key1)){return $config;}
 	if(is_null($key2)){if(isset($config[$key1])){return $config[$key1];} return null;}
 	if(isset($config[$key1][$key2])){return $config[$key1][$key2];}
 	return null;
+}
+
+/**
+ * 读取一个配置目录：文件名即配置项名，文件内容 return 数组
+ * app.php 里的键平铺到顶层（routeFallback、allowCacheType 这类散键）
+ * @param $dir 绝对目录
+ * @return array
+ */
+function config_load($dir){
+	$conf = array();
+	if(!is_dir($dir)){return $conf;}
+	$files = glob(rtrim($dir, '/\\').'/*.php');
+	if(empty($files)){return $conf;}
+	sort($files);
+	foreach($files as $file){
+		$key = basename($file, '.php');
+		$val = include $file;
+		if(!is_array($val)){continue;}
+		if($key === 'app'){
+			$conf = array_merge($conf, $val);
+			continue;
+		}
+		$conf[$key] = (isset($conf[$key]) && is_array($conf[$key]))
+			? array_replace_recursive($conf[$key], $val)
+			: $val;
+	}
+	return $conf;
+}
+
+/**
+ * 读取配置（ThinkPHP 风格入口，支持点语法）
+ * @param $key 配置名，如 'db'、'db.host'；为空返回全部
+ * @return mixed
+ */
+function config($key = null){
+	if(is_null($key)){return sc();}
+	if(strpos($key, '.') === false){return sc($key);}
+	$value = sc();
+	foreach(explode('.', $key) as $k){
+		if(!is_array($value) || !isset($value[$k])){return null;}
+		$value = $value[$k];
+	}
+	return $value;
 }
 
 /**

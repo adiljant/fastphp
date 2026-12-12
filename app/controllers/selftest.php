@@ -126,6 +126,7 @@ class Selftest extends Controller {
 		$this->testVirtualAndCollection();
 		$this->testSecurity();
 		$this->testMedia();
+		$this->testConfigDir();
 	}
 
 	/* ---------- 查询构造器 ---------- */
@@ -867,6 +868,30 @@ class Selftest extends Controller {
 
 
 	/* ---------- 验证码 / 上传 / 图片 ---------- */
+
+	/* 配置目录：全局 config/ + 应用 config/ 逐层覆盖 */
+	private function testConfigDir(){
+		$this->attempt('全局 config/ 生效（验证码宽 110）', function(){
+			return config('captcha.width') === 110;
+		});
+
+		$this->attempt('应用 config/ 覆盖全局（db 端口 3307）', function(){
+			return config('db.port') === 3307 && config('db.dbname') === 'fastphp_test';
+		});
+
+		$this->attempt('应用 app.php 散键平铺覆盖', function(){
+			return config('routeFallback') === false;
+		});
+
+		$this->attempt('未被应用覆盖的键仍取全局', function(){
+			return config('cache.host') === '127.0.0.1' && config('upload.maxSize') === 2097152;
+		});
+
+		$this->attempt('config() 点语法与 sc() 一致', function(){
+			return config('image.quality') === sc('image', 'quality');
+		});
+
+	}
 
 	private function testMedia(){
 		$this->section('图形验证码 / 文件上传 / 图片处理');
