@@ -110,6 +110,10 @@ class Controller{
 	protected $access     = null;
 	// 自动鉴权规则：null 关闭；'*' 只需登录；array('方法名' => 权限) 按方法匹配
 	protected $authRules  = null;
+	// 默认布局：app/views/layouts/<name>.php；null 表示不使用布局
+	public    $layout     = null;
+	// 视图对象（布局、区块、片段）
+	protected $view       = null;
 	
 	// 构造函数
 	public function __construct(){}
@@ -183,14 +187,58 @@ class Controller{
 	// 默认 index
 	public function index(){}
 	
-	// 视图展示
-	public function display($tplName = null){
-		if(FP_VIEW_TYPE == 'file'){
-			$tplUrl = is_null($tplName) ? $this->templateDir.FP_C.'_'.FP_M.'.php' : $this->templateDir.$tplName;
-		}else{
-			$tplUrl = is_null($tplName) ? $this->templateDir.FP_C.'/'.FP_M.'.php' : $this->templateDir.$tplName;
+	/**
+	 * 视图对象（纯原生 PHP：布局、区块、片段）
+	 * 内部使用，业务侧请直接用 $this->layout() / $this->section() 等魔术方法
+	 */
+	protected function getView(){
+		if(is_null($this->view)){
+			if(is_null($this->templateDir)){$this->templateDir = FP_PATH.'/'.FP_VIEW.'/';}
+			$type = defined('FP_VIEW_TYPE') ? FP_VIEW_TYPE : 'dir';
+			$this->view = new \FastPHP\tools\View($this->templateDir, $type, $this);
 		}
-		if(is_file($tplUrl)){include($tplUrl);}
+		return $this->view;
+	}
+
+	/**
+	 * 模板方法转发：
+	 *   $this->layout('main')        声明布局
+	 *   $this->start('title')        开始捕获区块
+	 *   $this->stop()                结束捕获
+	 *   $this->section('title','x')  输出区块（可给默认值）
+	 *   $this->hasSection('title')   区块是否已定义
+	 *   $this->part('partials/nav')  引入片段
+	 * 用 __call 转发而不是写死成方法，业务控制器里同名方法不会被覆盖。
+	 */
+	public function __call($method, $args){
+		static $map = array(
+			'layout'     => 'setLayout',
+			'start'      => 'start',
+			'stop'       => 'stop',
+			'section'    => 'section',
+			'block'      => 'section',
+			'hasSection' => 'hasSection',
+			'part'       => 'part',
+		);
+		if(isset($map[$method])){
+			$view = $this->getView();
+			return call_user_func_array(array($view, $map[$method]), $args);
+		}
+		throw new \BadMethodCallException('未定义的方法：'.get_class($this).'::'.$method.'()');
+	}
+
+	// 视图展示（布局与区块在此生效）
+	public function display($tplName = null){
+		if(is_null($tplName)){
+			$tplName = (defined('FP_VIEW_TYPE') && FP_VIEW_TYPE == 'file')
+				? FP_C.'_'.FP_M
+				: FP_C.'/'.FP_M;
+		}
+		$view = $this->getView();
+		if(!is_null($this->layout)){$view->setLayout($this->layout);}
+		$html = $view->render($tplName);
+		if($html !== false){echo $html;}
+		return $this;
 	}
 	
 	// 语言包设置
@@ -309,9 +357,24 @@ class Controller{
 	/**
 	 * 渲染模板并返回字符串（不直接输出）
 	 */
-	public function fetch($tplName = null){
+	public function fetch($tplName = null, $withLayout = true){
+		if(is_null($tplName)){
+			$tplName = (defined('FP_VIEW_TYPE') && FP_VIEW_TYPE == 'file')
+				? FP_C.'_'.FP_M
+				: FP_C.'/'.FP_M;
+		}
+		$view = $this->getView();
 		ob_start();
-		$this->display($tplName);
+		if($withLayout){
+			if(!is_null($this->layout)){$view->setLayout($this->layout);}
+			$html = $view->render($tplName);
+		}else{
+			$saved = $view->getLayout();
+			$view->setLayout(null);
+			$html = $view->render($tplName);
+			$view->setLayout($saved);
+		}
+		if($html !== false){echo $html;}
 		return ob_get_clean();
 	}
 	

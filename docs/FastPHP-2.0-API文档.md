@@ -1087,7 +1087,7 @@ class Admin extends Controller {
 | 方法 | 说明 |
 |---|---|
 | `assign($name, $value)` / `assign(array)` | 模板变量赋值，模板里用 `$this->name` |
-| `fetch($tpl = null)` | 渲染并**返回**字符串（不输出） |
+| `fetch($tpl = null, $withLayout = true)` | 渲染并**返回**字符串（不输出）；第二参 `false` 时不套布局 |
 | `display($tpl = null)` | 渲染并直接输出 |
 | `redirect($url, $code = 302)` | 跳转并 exit |
 | `success($msg, $data, $url)` | 成功返回（接口出 JSON，页面出提示页） |
@@ -1102,6 +1102,13 @@ class Admin extends Controller {
 | `skipToIndex()` | 跳回应用首页 |
 | `cache()` / `removeCache()` / `clearCache()` | 缓存三件套 |
 | `initVal($key, $val)` / `intVal($key)` | 初始化 `$gets` 里的段 |
+| `layout($name)` | 切换布局；不传参返回当前布局名 |
+| `start($name)` / `stop()` | 捕获区块（模板里用） |
+| `section($name, $default = '')` | 输出区块 |
+| `hasSection($name)` | 区块是否已定义 |
+| `part($name, $data = array())` | 引入片段 |
+
+> `layout / start / stop / section / part / hasSection` 通过 `__call` 转发到视图对象，控制器里若自己定义了同名方法，PHP 会优先用你自己的，框架不会覆盖也不会报错。
 
 > 上面这些是**基类方法**。同名方法不允许被当成 URL 动作调用：`?pathInfo=admin/json` 会被路由层拦回 `index`，避免把内部方法暴露成接口。
 

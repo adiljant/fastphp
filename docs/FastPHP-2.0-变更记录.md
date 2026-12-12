@@ -240,6 +240,44 @@ class Article extends Controller {
 
 验证：访问控制专项 **CLI 64 项 + HTTP 24 项**全绿（游客 401、无权限 403、权限通配、token 一次性与伪造、资源归属、`$authRules` 自动鉴权、基类方法不可路由、退出后 401），端到端 73/73、CLI 52 项不变。
 
+### 3.11 视图：布局与模板继承（纯原生 PHP）
+
+1.x 的视图只有 `include`，没有布局概念，每个页面都要重复写 `<html><head>` 骨架，改一次头部要动几十个文件。2.0 补上布局与区块，仍然**不引入任何模板引擎**，只靠 `include` 与输出缓冲。
+
+- 新增 `fastphp/tools/View.php`（`FastPHP\tools\View`）：`render()` 捕获模板 → 按 `while` 逐层套布局，最多 10 层防死循环；`start()/stop()` 用 `ob_start` 捕获命名区块，同名区块自动追加；`part()` 引入片段；`locate()` 找不到视图时自动回落 `partials/` 目录。
+- 布局取上一层内容统一用 `<?php echo $content; ?>`，多层嵌套天然正确；`section('content')` 作为别名，在没有显式 `content` 区块时输出上一层内容。
+- 控制器接入：`public $layout = 'main';` 一次声明全局生效；`$this->layout('blank')` 可在方法里临时切换；`display()` 改走 `View::render()` 并输出；`fetch()` 增加第二参数 `$withLayout`，`false` 时不套布局，适合接口返回 HTML 片段。
+- 变量作用域：用 `Closure::bind` 让模板里的 `$this` 仍是控制器本身（`$this->title` 照旧可用），同时对控制器属性做 `extract`，裸变量 `$title` 也能直接取。
+- **兼容性**：`layout/start/stop/section/block/hasSection/part` 全部通过 `__call` 转发，业务控制器里已有的同名方法不会被覆盖、不会报「Access level must be public」。这一条是实测踩出来的：`selftest` 控制器自己有一个 `private function section()`，写死成父类方法直接 500。
+
+```php
+class Article extends Controller {
+
+	public $layout = 'main';
+
+	public function detail(){
+		$this->assign('title', '文章详情');
+	}
+}
+```
+
+```php
+<?php /* views/layouts/base.php */ ?>
+<!DOCTYPE html>
+<html>
+<head><title><?php $this->section('title', 'FastPHP'); ?></title></head>
+<body>
+	<?php $this->part('nav'); ?>
+	<div class="container"><?php echo $content; ?></div>
+	<?php $this->section('scripts'); ?>
+</body>
+</html>
+```
+
+验证：`tests/view_test.php` 24 项全过（两层继承、标题跨层、`$content` 注入、片段访问控制器变量、连续渲染不串内容、视图不存在返回 false）；HTTP 实测 `?pathInfo=viewo/index` 返回 200 且骨架/区块/片段全部就位；`selftest` 73 项无回归。
+
+---
+
 ## 4. 不兼容变更（升级必读）
 
 只有 3 条，且都可以用一行配置回到旧行为。

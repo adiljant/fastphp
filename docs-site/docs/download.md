@@ -11,12 +11,12 @@ sidebar_position: 1
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
-| [FastPHP-2.0.0-framework.zip](/download/FastPHP-2.0.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 85.4 KB / 50 个文件 |
+| [FastPHP-2.0.0-framework.zip](/download/FastPHP-2.0.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 81.0 KB / 49 个文件 |
 
 校验值（SHA256）：
 
 ```text
-b4a3958d620e99c43007efef0e9bbe9356253d848e99114f3203a3a041d1202b
+070712c6c66c2cb8f7eea8399ce0a796f178a577b5f046b22b598b9727072b4f
 ```
 
 下载后核对：
@@ -36,8 +36,8 @@ shasum -a 256 FastPHP-2.0.0-framework.zip
 ├── index.php        入口
 ├── .htaccess        Apache 重写规则
 ├── composer.json
-├── fastphp/         框架核心（38 个文件）
-├── app/             应用目录：config.php、controllers、views、lang
+├── fastphp/         框架核心（35 个文件）
+├── app/             应用目录：config.php、controllers、views（含 layouts / partials）、lang
 └── statics/         静态资源
 ```
 
@@ -75,7 +75,7 @@ composer require fastphp/fastphp
 
 ## 包里有什么
 
-- `fastphp/`：引导与常量、路由、`Controller` 基类、`Query` / `Model` / `Relation` / `Collection` / `Request` / `Response` / `Validate` / `Access`、三种缓存驱动、分页、模板渲染
+- `fastphp/`：引导与常量、路由、`Controller` 基类、`Query` / `Model` / `Relation` / `Collection` / `Request` / `Response` / `Validate` / `Access`、三种缓存驱动、分页、视图引擎（`View`：布局 / 区块 / 片段）
 - `app/`：最小骨架，只有一个 `Index` 控制器和欢迎页
 - `MANIFEST.txt`：逐文件记录 SHA256 前 16 位与字节数，可逐项核对
 

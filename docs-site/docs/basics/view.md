@@ -54,39 +54,176 @@ $this->display('article/detail');       // 相对 views/ 的路径
 define('FP_POST_FILTER', true);
 ```
 
-## 公共片段
+## 布局：一个骨架管住整个站
 
+布局文件放在 `views/layouts/` 下，控制器声明一次，这个控制器的所有方法自动套用：
 
+```php
+class Article extends Controller {
 
-```
-<?php include FP_PATH.'/views/common/header.php'; ?>
-... 正文 ...
-<?php include FP_PATH.'/views/common/footer.php'; ?>
-```
-
-或者用 `fetch()` 拼装：
-
-
-
-```
-$header = $this->fetch('common/header');
-$body   = $this->fetch('article/list');
-echo $header.$body;
+	// 不写这一行，就不套布局，display() 只渲染模板本身
+	public $layout = 'main';
+}
 ```
 
-## 布局与局部变量
-
-FastPHP 没有模板引擎，就是原生 PHP，所以任何 PHP 语法都能用：
-
-
+推荐的目录形态：
 
 ```
-<?php $active = $this->gets[0] === 'about' ? 'active' : ''; ?>
-<li class="<?php echo $active; ?>"><a href="/about">关于</a></li>
+views/
+├── layouts/
+│   ├── base.php       最外层：html / head / body 骨架
+│   └── main.php       中间层：导航 + 内容容器
+├── partials/
+│   └── nav.php        片段
+└── article/
+    └── detail.php     页面正文
 ```
 
-好处是没有学习成本、没有编译开销；代价是模板里别写业务逻辑 —— 查询、计算都放控制器。
+`views/layouts/base.php`
 
+```php
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<title><?php $this->section('title', 'FastPHP'); ?></title>
+</head>
+<body>
+	<?php $this->part('partials/nav'); ?>
+	<div class="container">
+		<?php echo $content; ?>
+	</div>
+	<?php $this->section('scripts'); ?>
+</body>
+</html>
+```
 
+**布局里取下一层的内容，一律用 `<?php echo $content; ?>`。** 这是整套机制唯一的约定，其余全是原生 PHP。
 
-***
+`views/layouts/main.php`（在 base 之上再套一层）
+
+```php
+<?php $this->layout('base'); ?>
+<?php $this->start('title'); ?><?php echo $this->title; ?> - FastPHP<?php $this->stop(); ?>
+<div class="wrap">
+	<?php echo $content; ?>
+</div>
+```
+
+`views/article/detail.php`（正文只管自己那一段）
+
+```php
+<?php $this->start('scripts'); ?><script src="/js/detail.js"></script><?php $this->stop(); ?>
+
+<h1><?php echo e($this->title); ?></h1>
+<p><?php echo e($this->intro); ?></p>
+```
+
+渲染链是 `detail → main → base`，一次 `display()` 全部完成，不需要在控制器里手动拼。
+
+多层继承最多 10 层，够用且能防住布局互相引用造成的死循环。
+
+## 区块：往布局的任意位置塞东西
+
+`start()` 与 `stop()` 之间的一切内容都会被捕获成区块，布局里用 `section()` 输出。
+
+```php
+<?php $this->start('title'); ?>文章列表 - <?php echo $this->siteName; ?><?php $this->stop(); ?>
+```
+
+```php
+<title><?php $this->section('title', 'FastPHP'); ?></title>
+```
+
+- 第二个参数是默认值，区块没定义时输出它。
+- 同名区块可以 `start/stop` 多次，内容按顺序追加，适合收集零散脚本。
+- `section('content')` 是特殊别名：没有显式定义 `content` 区块时输出上一层内容，等价于 `echo $content`。
+
+判断区块有没有：
+
+```php
+<?php if($this->hasSection('sidebar')){ ?>
+	<aside><?php $this->section('sidebar'); ?></aside>
+<?php } ?>
+```
+
+## 片段：可复用的模板块
+
+```php
+<?php $this->part('partials/nav'); ?>
+<?php $this->part('widget/user', array('uid' => $this->uid)); ?>
+```
+
+片段里同样能访问控制器变量（`$this->xxx`），也能用 `start/section`。
+名字可以不写 `partials/` 前缀，框架找不到时会自动去 `views/partials/` 下再找一次：
+
+```php
+<?php $this->part('nav'); ?>
+```
+
+## 换布局：整站一套，个别页面另一套
+
+```php
+class Article extends Controller {
+
+	public $layout = 'main';
+
+	// 这个方法改用 blank 骨架（打印页、弹窗页、纯内容页）
+	public function preview(){
+		$this->layout('blank');
+		$this->assign('title', '打印预览');
+	}
+}
+```
+
+`$this->layout()` 不传参数时返回当前布局名。
+
+模板里也能声明，写在文件第一行即可覆盖控制器的设置：
+
+```php
+<?php $this->layout('main'); ?>
+```
+
+## 不套布局：取一段 HTML 字符串
+
+接口里要返回一小段 HTML，不希望带整站骨架：
+
+```php
+$html = $this->fetch('article/item', false);   // 第二个参数 false = 不套布局
+$this->json(array('html' => $html));
+```
+
+`fetch()` 第二个参数默认 `true`，行为与 `display()` 一致，区别只是返回字符串不直接输出。
+
+## 布局里能用哪些变量
+
+- 控制器 `assign()` 过的变量，都能用 `$this->变量名` 取；
+- 同时会被展开成裸变量，`$title`、`$intro` 也能直接用；
+- `$content` 是保留名，指向下一层的渲染结果，不要拿它存业务数据。
+
+## 为什么不引入模板引擎
+
+- 零解析开销：`include` + 输出缓冲，编译结果还能被 opcache 缓存；
+- 零学习成本：`<?php ?>`、`foreach`、`if` 都是原生 PHP；
+- 零依赖：不需要 Composer、不需要独立的编译目录、不需要清缓存。
+
+代价只有一个：模板里别写业务逻辑，查询和计算留在控制器。
+
+## 和业务方法重名会不会冲突
+
+不会。`layout / start / stop / section / part / hasSection` 都是通过 `__call` 转发的，控制器里如果自己定义了同名方法，PHP 会优先用你自己的那个，框架既不覆盖也不报错。
+
+## 视图相关写法速查
+
+| 写法 | 写在哪 | 作用 |
+| --- | --- | --- |
+| `public $layout = 'main';` | 控制器 | 声明默认布局 |
+| `$this->layout('main');` | 控制器 / 模板 | 切换布局 |
+| `$this->start('name');` | 模板 | 开始捕获区块 |
+| `$this->stop();` | 模板 | 结束捕获 |
+| `$this->section('name', '默认值');` | 布局 | 输出区块 |
+| `$this->hasSection('name');` | 布局 | 判断区块是否已定义 |
+| `$this->part('nav', $data);` | 任意模板 | 引入片段 |
+| `$content` | 布局 | 上一层渲染结果 |
+| `$this->fetch('name', false);` | 控制器 | 取渲染字符串，不套布局 |
+
