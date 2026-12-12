@@ -25,6 +25,12 @@ return array(
 	// 路由兜底：控制器/方法不存在时是否静默回退到 index（1.x 行为）
 	// 生产环境建议 false，返回 404 而不是把错误 url 当首页内容输出
 	'routeFallback'      => true,
+	// 视图（布局在这里统一开启；控制器 $layout 属性、模板 $this->layout() 可逐级覆盖）
+	// layout : 默认布局名，对应 views/layouts/{name}.php；null / '' / false 都表示不套布局
+	// 分组隔离：app / admin / api 三个入口各有自己的 app/config.php，改各自的这一项互不影响
+	'view'              => array(
+		'layout'        => null,
+	),
 	// 缓存设置
 	'cache'             => array(
 		'type'          => 'file',

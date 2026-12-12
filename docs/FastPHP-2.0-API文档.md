@@ -1058,6 +1058,7 @@ list($data, $pager) = db('article')->page(15)->select();           // 每页 15 
 | `$postFilter` | 是否对 POST 做 1.x 的删引号过滤（还要 `FP_POST_FILTER` 为 true 才生效） |
 | `$pageInfo` | `array(标题, 关键字, 描述)` |
 | `$templateDir` | 模板目录，默认 `FP_PATH/views/` |
+| `$layout` | 布局名（`views/layouts/{name}.php`）；`null` 跟随配置，`false` / `''` 显式关闭 |
 | `$pager` | `dataList()` 生成的分页对象 |
 | `$trace` | 是否输出底部 SQL 面板，默认 true |
 
@@ -1107,6 +1108,8 @@ class Admin extends Controller {
 | `section($name, $default = '')` | 输出区块 |
 | `hasSection($name)` | 区块是否已定义 |
 | `part($name, $data = array())` | 引入片段 |
+
+> 布局解析顺序：`$layout` 属性 → 各入口 `app/config.php` 的 `view.layout` → `fastphp/config.php` 的 `view.layout`。属性为 `null` 时跟随配置，为 `false` 时强制不套布局。
 
 > `layout / start / stop / section / part / hasSection` 通过 `__call` 转发到视图对象，控制器里若自己定义了同名方法，PHP 会优先用你自己的，框架不会覆盖也不会报错。
 

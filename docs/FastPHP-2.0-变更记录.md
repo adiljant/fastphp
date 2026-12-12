@@ -274,6 +274,8 @@ class Article extends Controller {
 </html>
 ```
 
+- **布局不用逐个控制器写**：`fastphp/config.php` 新增 `view.layout`，全局开启；各入口（app / admin / api）的 `app/config.php` 可分组覆盖；控制器 `$layout`、模板 `$this->layout()` 逐级优先；`$layout = false` 可显式关闭。实测主站与 admin 分组各用一套骨架，互不影响。
+
 验证：`tests/view_test.php` 24 项全过（两层继承、标题跨层、`$content` 注入、片段访问控制器变量、连续渲染不串内容、视图不存在返回 false）；HTTP 实测 `?pathInfo=viewo/index` 返回 200 且骨架/区块/片段全部就位；`selftest` 73 项无回归。
 
 ---

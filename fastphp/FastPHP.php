@@ -201,6 +201,19 @@ class Controller{
 	}
 
 	/**
+	 * 布局从哪来：控制器 $layout > 入口（分组）app/config.php > 框架 fastphp/config.php
+	 *   $layout = null        跟随配置
+	 *   $layout = false / ''  显式关闭，即使配置里开了布局
+	 *   $layout = 'main'      指定布局
+	 */
+	protected function resolveLayout(){
+		$layout = $this->layout;
+		if(is_null($layout)){$layout = sc('view', 'layout');}
+		if($layout === false || $layout === '' || is_null($layout)){return null;}
+		return $layout;
+	}
+
+	/**
 	 * 模板方法转发：
 	 *   $this->layout('main')        声明布局
 	 *   $this->start('title')        开始捕获区块
@@ -222,6 +235,8 @@ class Controller{
 		);
 		if(isset($map[$method])){
 			$view = $this->getView();
+			// 控制器或模板里显式声明过布局，就记到属性上，优先级高于配置文件
+			if($method === 'layout' && !empty($args)){$this->layout = $args[0];}
 			return call_user_func_array(array($view, $map[$method]), $args);
 		}
 		throw new \BadMethodCallException('未定义的方法：'.get_class($this).'::'.$method.'()');
@@ -235,7 +250,7 @@ class Controller{
 				: FP_C.'/'.FP_M;
 		}
 		$view = $this->getView();
-		if(!is_null($this->layout)){$view->setLayout($this->layout);}
+		$view->setLayout($this->resolveLayout());
 		$html = $view->render($tplName);
 		if($html !== false){echo $html;}
 		return $this;
@@ -366,7 +381,7 @@ class Controller{
 		$view = $this->getView();
 		ob_start();
 		if($withLayout){
-			if(!is_null($this->layout)){$view->setLayout($this->layout);}
+			$view->setLayout($this->resolveLayout());
 			$html = $view->render($tplName);
 		}else{
 			$saved = $view->getLayout();

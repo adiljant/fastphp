@@ -54,17 +54,53 @@ $this->display('article/detail');       // 相对 views/ 的路径
 define('FP_POST_FILTER', true);
 ```
 
-## 布局：一个骨架管住整个站
+## 布局：一处配置，整站生效
 
-布局文件放在 `views/layouts/` 下，控制器声明一次，这个控制器的所有方法自动套用：
+布局文件放在 `views/layouts/` 下。开启有四种层级，优先级从低到高：**全局配置 → 分组配置 → 控制器属性 → 模板声明**。
+
+**① 全局配置**：`fastphp/config.php`
+
+```php
+'view' => array(
+	'layout' => 'main',          // 对应 views/layouts/main.php
+),
+```
+
+设好之后所有入口、所有控制器默认都套 `main`，控制器里一行都不用写。
+
+**② 分组配置**：各入口自己的 `app/config.php`
+
+app / admin / api 是多入口，每个入口有独立的 `app` 目录，它的 `config.php` 会覆盖全局配置：
+
+```php
+// admin/app/config.php
+return array(
+	'view' => array(
+		'layout' => 'admin',     // 后台换一套骨架
+	),
+);
+```
+
+结果就是：主站套 `main`，后台套 `admin`，互不干扰。
+
+**③ 控制器属性**
 
 ```php
 class Article extends Controller {
 
-	// 不写这一行，就不套布局，display() 只渲染模板本身
-	public $layout = 'main';
+	public $layout = 'article';   // 只覆盖这一个控制器
 }
 ```
+
+**④ 模板里最后覆盖**
+
+```php
+<?php $this->layout('blank'); ?>
+```
+
+**怎么关掉**：`public $layout = false;`（或 `''`）显式关闭，即使配置里开了布局也不套。属性保持 `null` 表示"跟随配置"，这是默认状态。
+
+四种写法正好对应"整站一套 → 某个入口一套 → 某个控制器一套 → 某一页一套"。
 
 推荐的目录形态：
 
@@ -217,7 +253,10 @@ $this->json(array('html' => $html));
 
 | 写法 | 写在哪 | 作用 |
 | --- | --- | --- |
+| `'view' => array('layout' => 'main')` | `fastphp/config.php` | 全局默认布局 |
+| `'view' => array('layout' => 'admin')` | 各入口 `app/config.php` | 分组覆盖全局 |
 | `public $layout = 'main';` | 控制器 | 声明默认布局 |
+| `public $layout = false;` | 控制器 | 显式关闭布局（即使配置开了） |
 | `$this->layout('main');` | 控制器 / 模板 | 切换布局 |
 | `$this->start('name');` | 模板 | 开始捕获区块 |
 | `$this->stop();` | 模板 | 结束捕获 |
