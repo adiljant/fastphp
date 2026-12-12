@@ -39,6 +39,167 @@ class Article extends Model {}      // app/models/article.php
 
 关联同理：`belongsTo('user')` 直接命中 `app/models/user.php` 里的 `class User`。
 
+### 定义项一览
+
+模型的行为全靠这些属性，按需覆盖，不用全写：
+
+| 属性 | 作用 | 默认 |
+| --- | --- | --- |
+| `$name` | 模型名，表名按它推导 | 类名转下划线 |
+| `$table` | 直接指定表名（不含前缀） | 由 `$name` / 类名推导 |
+| `$pk` | 主键字段 | `id` |
+| `$connection` | 使用的数据库配置名 | `db` |
+| `$field` | 字段中文名，供验证时 `:field` 用 | 空 |
+| `$type` | 类型转换（ThinkPHP 写法） | 空 |
+| `$casts` | 类型转换（框架原生写法） | 空 |
+| `$json` | JSON 字段，读写自动编解码 | 空 |
+| `$append` | 输出追加的访问器字段 | 空 |
+| `$hidden` / `$visible` | 输出隐藏 / 只输出 | 空 |
+| `$map` | 字段映射 `db_field => alias` | 空 |
+| `$readonly` | 更新时忽略的字段 | 空 |
+| `$allowWrite` | 写入白名单，空表示不限制 | 空 |
+| `$autoWriteTimestamp` | 自动写入时间戳 | `false` |
+| `$createTime` / `$updateTime` | 时间戳字段名 | `create_time` / `update_time` |
+| `$timestampType` | 时间戳类型 `int` / `datetime` | `int` |
+| `$softDelete` / `$deleteTime` | 软删除开关与字段 | `false` / `delete_time` |
+| `$event` | 模型事件绑定 | 空 |
+| `$virtual` | 虚拟模型（无表） | `false` |
+| `$rule` / `$message` / `$scene` | 模型内验证规则、提示、场景 | 空 |
+| `$autoValidate` | 保存时是否自动验证 | `true` |
+
+表名推导顺序：`$table` → `$name` → 类名去 `Model` 后缀转下划线。
+
+```php
+class UserLog extends Model {
+    protected $name = 'UserLog';   // 表名 user_log
+}
+```
+
+## 使用
+
+### 新增
+
+```php
+// 最常用：创建并返回模型对象
+$article = Article::create(array(
+    'title'   => '标题',
+    'content' => '正文',
+    'cate_id' => 1,
+));
+echo $article->id;
+```
+
+`create()` 的第二个参数控制是否走模型内验证：
+
+```php
+Article::create($data);        // 定义了 $rule 就验证
+Article::create($data, false); // 跳过验证
+```
+
+手动组装也行：
+
+```php
+$m = new Article();
+$m->title = '标题';
+$m->save();     // INSERT，返回自增 ID
+```
+
+### 查询
+
+```php
+$row  = Article::get(1);                       // 主键取一条，无记录返回 null
+$row  = Article::get(array('title' => '标题')); // 条件取一条
+$list = Article::all();                        // 全部
+$list = Article::all(array('status' => 1));     // 带条件
+$row  = Article::find(1);                      // 同 get(1)
+```
+
+返回的都是模型对象 / `Collection`，不是裸数组。要数组用 `toArray()`。
+
+条件复杂时用静态链式，写法和查询构造器一致：
+
+```php
+$list = Article::where('status', 1)
+    ->where('cate_id', 2)
+    ->order('id desc')
+    ->limit(10)
+    ->select();
+```
+
+### 更新
+
+```php
+$m = Article::get(1);
+$m->title = '新标题';
+$m->save();          // UPDATE，返回影响行数
+```
+
+只更新部分字段时用写入白名单，防止表单里多传的字段被写进库：
+
+```php
+$m = Article::get(1);
+$m->allowField('title,content');   // 只允许这两个字段
+$m->save($this->request()->post());
+```
+
+### 删除
+
+```php
+$m = Article::get(1);
+$m->delete();                 // 软删除模型走软删除，否则真删
+$m->forceDelete();            // 真删
+
+Article::destroy(1);          // 按主键删
+Article::destroy(array(1, 2)); // 批量
+Article::destroy('1,2,3');    // 逗号串
+```
+
+`destroy()` 内部走 `Query::delete()`，软删除模型自动变成更新 `delete_time`。
+
+### 批量保存
+
+```php
+$list = Article::saveAll(array(
+    array('title' => '第一篇'),
+    array('title' => '第二篇'),
+));
+echo $list->count();
+```
+
+### 输出
+
+```php
+$m->toArray();        // 应用 $hidden / $visible / $map / $append
+$m->toJson();         // JSON 字符串
+json($m);             // 响应里自动转数组
+```
+
+`$append` 用来把访问器字段带到输出里：
+
+```php
+class Article extends Model {
+    protected $append = array('url');
+
+    public function getUrlAttr($value, $data){
+        return '/article/'.$data['id'].'.html';
+    }
+}
+```
+
+```php
+Article::get(1)->toArray();   // 含 url 键
+```
+
+### 静态调用与实例调用的分工
+
+| 写法 | 走哪里 |
+| --- | --- |
+| `Article::create/get/all/destroy/saveAll/find` | 模型静态方法 |
+| `Article::where(...)` | 转发到查询对象 |
+| `Article::published()`（有 `scopePublished`） | 查询范围 |
+| `$m->save()/delete()/fill()/toArray()` | 模型实例方法 |
+| `$m->where(...)->select()` | 转发到查询对象 |
+
 ## 获取器：读的时候加工
 
 
@@ -337,19 +498,62 @@ $m->save();          // UPDATE
 
 ## 在模型里校验
 
+模型自己定义 `$rule`，保存时自动校验，不用控制器每次手写：
 
+```php
+class Article extends Model {
+    protected $rule = array(
+        'title'   => 'require|length:2,80',
+        'content' => 'require|min:10',
+        'status'  => 'in:0,1,2',
+    );
+
+    protected $message = array(
+        'title.require' => '标题不能为空',
+        'title.length'  => '标题长度必须是 2 ~ 80 个字符',
+    );
+
+    protected $field = array(
+        'title'   => '标题',
+        'content' => '正文',
+    );
+
+    // 可选：按 insert / update 自动选场景
+    protected $scene = array(
+        'add'  => array('title', 'content'),
+        'edit' => array('title', 'content', 'status'),
+    );
+}
+```
+
+```php
+try {
+    Article::create(array('title' => '', 'content' => '正文'));
+} catch (\FastPHP\tools\ValidateException $e) {
+    $e->getErrors();   // array('title' => '标题不能为空')
+}
+```
+
+`save()` 会先验证再写库。要临时关掉：
+
+```php
+$m = new Article();
+$m->autoValidate = false;   // 或在 create 第二参传 false
+$m->save($data);
+```
+
+也可以手动验证，并复用验证器文件：
 
 ```php
 $m = model('article');
-$m->fill($this->request()->param());
-if(!$m->validate(array(
-	'title'  => 'require|length:2,50',
-	'status' => 'require|in:0,1,2',
-))){
-	echo $m->error;   // 第一条错误信息
-	exit;
+if (!$m->validate('Article.add')) {   // 走 app/validators/article.php
+    echo $m->error;
 }
-$m->save();
+
+$m = model('article');
+if (!$m->validate(array('title' => 'require|length:2,50'))) {   // 临时规则
+    echo $m->error;
+}
 ```
 
 
@@ -395,7 +599,10 @@ $list->isEmpty();                 // 是否为空
 | 调用 | 返回 |
 | --- | --- |
 | `Article::select()` / `Article::where(...)->select()` | `Collection` |
-| `Article::find(1)` | 模型对象，找不到为 `null` |
+| `Article::find(1)` / `Article::get(1)` | 模型对象，找不到为 `null` |
+| `Article::all()` | `Collection` |
+| `Article::create($data)` | 模型对象（含主键） |
+| `Article::destroy($ids)` | 影响行数 |
 | `db('article')->select()` | 数组（查询构造器层不做包装） |
 | `db('article')->find()` | 数组 |
 

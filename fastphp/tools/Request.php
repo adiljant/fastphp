@@ -178,6 +178,13 @@ class Request {
 		return isset($this->files[$name]) ? $this->files[$name] : null;
 	}
 
+	/**
+	 * 表单令牌（对齐 ThinkPHP 的 Request::token）
+	 */
+	public function token($name = '__token__'){
+		return function_exists('token') ? token($name) : '';
+	}
+
 	public function header($name = null){
 		if(is_null($name)){return $this->server;}
 		$key = 'HTTP_'.strtoupper(str_replace('-', '_', $name));

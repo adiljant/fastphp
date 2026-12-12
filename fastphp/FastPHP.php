@@ -456,22 +456,28 @@ class Controller{
 	}
 	
 	/**
-	 * 快速创建验证器
-	 * validate(array(...))            —— 直接给规则
-	 * validate('article')             —— 加载 app/validators/article.php 里的 class Article
-	 * validate('Article', 'edit')     —— 加载并直接进入 edit 场景
+	 * 验证（对齐 ThinkPHP）
+	 * $this->validate($data, 'User.add')   验证器 + 场景，失败抛 ValidateException
+	 * $this->validate($data, 'User')       验证器全部规则
+	 * $this->validate(array('name' => 'require|max:25'))  快速规则，返回验证器实例
 	 */
-	public function validate($rules = array(), $messages = array()){
-		if(is_string($rules) || !is_array($rules)){
-			$name = (string)$rules;
-			$validator = resolve_validator($name);
-			if(is_null($validator)){
-				throw new FastException('验证器不存在：'.$name.'（请创建 '.FP_PATH.'/'.FP_VALIDATOR.'/'.strtolower($name).'.php）');
-			}
-			if(is_string($messages) && $messages !== ''){$validator->scene($messages);}
-			return $validator;
+	public function validate($data = array(), $validator = '', array $message = array(), $batch = false){
+		// 旧式：只给规则数组，返回验证器，由调用方自己 check()
+		if($validator === '' || is_array($validator)){
+			$messages = is_array($validator) ? $validator : $message;
+			return new \FastPHP\tools\Validate($data, $messages);
 		}
-		return new \FastPHP\tools\Validate($rules, $messages);
+		$spec = (string)$validator;
+		$v    = resolve_validator_full($spec);
+		if(is_null($v)){
+			throw new FastException('验证器不存在：'.$spec.'（请创建 '.FP_PATH.'/'.FP_VALIDATOR.'/'.strtolower($spec).'.php）');
+		}
+		if(!empty($message)){$v->message(array_merge($v->getMessages(), $message));}
+		$v->batch($batch);
+		if(!$v->check($data)){
+			throw new \FastPHP\tools\ValidateException($v->getError(), $v->getErrors(), $data);
+		}
+		return $v;
 	}
 	
 	public function isPost(){return $this->request()->isPost();}

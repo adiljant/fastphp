@@ -3,7 +3,8 @@
  * 验证器（命名空间类写法）
  * 文件：app/validators/comment.php
  * 类名：app\validators\Comment
- * 用法：$v = $this->validate('comment');
+ * 用法：$this->validate($data, 'Comment');        // 全部规则
+ *       $this->validate($data, 'Comment.edit');  // edit 场景
  *
  * 与模型 app/models/comment.php 的 class comment 同名，靠命名空间隔离。
  */

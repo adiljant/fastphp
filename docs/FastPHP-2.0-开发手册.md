@@ -1104,6 +1104,40 @@ class Article extends Model {}      // app/models/article.php
 
 关联同理：`belongsTo('user')` 直接命中 `app/models/user.php` 里的 `class User`。
 
+定义项一览（按需覆盖，不用全写）：
+
+| 属性 | 作用 | 默认 |
+| --- | --- | --- |
+| `$name` | 模型名，表名按它推导 | 类名转下划线 |
+| `$table` | 直接指定表名（不含前缀） | 由 `$name` / 类名推导 |
+| `$pk` | 主键字段 | `id` |
+| `$connection` | 使用的数据库配置名 | `db` |
+| `$field` | 字段中文名，供验证时 `:field` 用 | 空 |
+| `$type` | 类型转换（ThinkPHP 写法） | 空 |
+| `$casts` | 类型转换（框架原生写法） | 空 |
+| `$json` | JSON 字段，读写自动编解码 | 空 |
+| `$append` | 输出追加的访问器字段 | 空 |
+| `$hidden` / `$visible` | 输出隐藏 / 只输出 | 空 |
+| `$map` | 字段映射 `db_field => alias` | 空 |
+| `$readonly` | 更新时忽略的字段 | 空 |
+| `$allowWrite` | 写入白名单，空表示不限制 | 空 |
+| `$autoWriteTimestamp` | 自动写入时间戳 | `false` |
+| `$createTime` / `$updateTime` | 时间戳字段名 | `create_time` / `update_time` |
+| `$timestampType` | 时间戳类型 `int` / `datetime` | `int` |
+| `$softDelete` / `$deleteTime` | 软删除开关与字段 | `false` / `delete_time` |
+| `$event` | 模型事件绑定 | 空 |
+| `$virtual` | 虚拟模型（无表） | `false` |
+| `$rule` / `$message` / `$scene` | 模型内验证规则、提示、场景 | 空 |
+| `$autoValidate` | 保存时是否自动验证 | `true` |
+
+表名推导顺序：`$table` → `$name` → 类名去 `Model` 后缀转下划线。
+
+```php
+class UserLog extends Model {
+	protected $name = 'UserLog';   // 表名 user_log
+}
+```
+
 ### 9.2 获取器：读的时候加工
 
 
@@ -1400,28 +1434,167 @@ $m->title = '改标题';
 $m->save();          // UPDATE
 ```
 
-### 9.15 在模型里校验
+### 9.15 使用：增删改查
 
+**新增**
 
+```php
+// 创建并返回模型对象
+$article = Article::create(array(
+	'title'   => '标题',
+	'content' => '正文',
+	'cate_id' => 1,
+));
+echo $article->id;
+
+Article::create($data, false);   // 第二参传 false 跳过模型内验证
+```
+
+**查询**
+
+```php
+$row  = Article::get(1);                        // 主键取一条，无记录 null
+$row  = Article::get(array('title' => '标题'));  // 条件取一条
+$list = Article::all();                         // 全部
+$list = Article::all(array('status' => 1));      // 带条件
+$row  = Article::find(1);                       // 同 get(1)
+```
+
+条件复杂时用静态链式，写法和查询构造器一致：
+
+```php
+$list = Article::where('status', 1)
+	->order('id desc')
+	->limit(10)
+	->select();
+```
+
+**更新**
+
+```php
+$m = Article::get(1);
+$m->title = '新标题';
+$m->save();                       // UPDATE，返回影响行数
+
+// 只允许部分字段写入
+$m->allowField('title,content');
+$m->save($this->request()->post());
+```
+
+**删除**
+
+```php
+Article::destroy(1);
+Article::destroy(array(1, 2));
+Article::destroy('1,2,3');
+
+$m = Article::get(1);
+$m->delete();        // 软删除模型走软删除
+$m->forceDelete();   // 真删
+```
+
+**批量保存**
+
+```php
+$list = Article::saveAll(array(
+	array('title' => '第一篇'),
+	array('title' => '第二篇'),
+));
+```
+
+**输出**
+
+```php
+$m->toArray();   // 应用 $hidden / $visible / $map / $append
+$m->toJson();
+json($m);
+```
+
+`$append` 把访问器字段带到输出里：
+
+```php
+class Article extends Model {
+	protected $append = array('url');
+
+	public function getUrlAttr($value, $data){
+		return '/article/'.$data['id'].'.html';
+	}
+}
+```
+
+**静态调用与实例调用**
+
+| 写法 | 走哪里 |
+| --- | --- |
+| `Article::create/get/all/destroy/saveAll/find` | 模型静态方法 |
+| `Article::where(...)` | 转发到查询对象 |
+| `Article::published()`（有 `scopePublished`） | 查询范围 |
+| `$m->save()/delete()/fill()/toArray()` | 模型实例方法 |
+| `$m->where(...)->select()` | 转发到查询对象 |
+
+### 9.16 在模型里校验
+
+模型里定义 `$rule`，保存时自动校验：
+
+```php
+class Article extends Model {
+	protected $rule = array(
+		'title'   => 'require|length:2,80',
+		'content' => 'require|min:10',
+		'status'  => 'in:0,1,2',
+	);
+
+	protected $message = array(
+		'title.require' => '标题不能为空',
+	);
+
+	protected $field = array(
+		'title'   => '标题',
+		'content' => '正文',
+	);
+
+	// 可选：按 insert / update 自动选场景
+	protected $scene = array(
+		'add'  => array('title', 'content'),
+		'edit' => array('title', 'content', 'status'),
+	);
+}
+```
+
+```php
+try{
+	Article::create(array('title' => '', 'content' => '正文'));
+}catch(\FastPHP\tools\ValidateException $e){
+	$e->getErrors();   // array('title' => '标题不能为空')
+}
+```
+
+要临时关掉自动验证：
+
+```php
+$m = new Article();
+$m->autoValidate = false;
+$m->save($data);
+```
+
+也可以手动验证：
 
 ```php
 $m = model('article');
-$m->fill($this->request()->param());
-if(!$m->validate(array(
-	'title'  => 'require|length:2,50',
-	'status' => 'require|in:0,1,2',
-))){
-	echo $m->error;   // 第一条错误信息
-	exit;
+if(!$m->validate('Article.add')){   // 复用 app/validators/article.php
+	echo $m->error;
 }
-$m->save();
+
+if(!$m->validate(array('title' => 'require|length:2,50'))){   // 临时规则
+	echo $m->error;
+}
 ```
 
 
 
 ***
 
-### 9.16 数据集 Collection
+### 9.17 数据集 Collection
 
 模型查询返回的不是裸数组，而是 `Collection`（数据集）：既能当数组用，也能链式加工。
 
@@ -1838,154 +2011,505 @@ $this->json(array('html' => $html));
 
 ## 12. 验证器 Validate
 
-### 12.1 基础用法
+验证器负责在数据进入业务逻辑前做一次检查：字段是否必填、格式对不对、两次密码是否一致、表单令牌是否有效。FastPHP 2.0 的验证器按 ThinkPHP 的组织方式实现，写法、命名、报错口径都能直接对上。
 
+### 12.1 验证器
+
+验证器有两种用法：写在验证器类里，或者在控制器里临时给一组规则。
+
+### 定义验证器
+
+一个文件一个类，文件名与类名一致（小写文件名、首字母大写类名），放在 `app/validators/`：
 
 ```php
-$validate = validate(array(
-	'title'    => 'require|length:2,50',
-	'email'    => 'require|email',
-	'mobile'   => 'mobile',
-	'status'   => 'require|in:0,1,2',
-	'price'    => 'float|between:0,99999',
-));
-if(!$validate->check($data)){
-	$this->error($validate->getError());   // 第一条
+<?php
+// 文件：app/validators/user.php
+namespace app\validators;
+
+class User extends \FastPHP\tools\Validate
+{
+    // 验证规则
+    protected $rule = array(
+        'nickname'  => 'require|length:2,20',
+        'email'     => 'email',
+        'mobile'    => 'mobile',
+        '__token__' => 'token',
+    );
+
+    // 错误信息
+    protected $message = array(
+        'nickname.require' => '昵称不能为空',
+        'nickname.length'  => '昵称长度必须是 2 ~ 20 个字符',
+        'email.email'      => '邮箱格式不正确',
+    );
+
+    // 字段描述，供 :field 占位使用
+    protected $field = array(
+        'nickname' => '昵称',
+        'email'    => '邮箱',
+    );
+
+    // 验证场景
+    protected $scene = array(
+        'add'  => array('nickname', 'email', 'mobile'),
+        'edit' => array('nickname'),
+        'api'  => array('nickname' => 'require|max:4'),
+    );
 }
-print_r($validate->getErrors());           // 全部（需 batch）
 ```
 
-### 12.2 规则表
+四个属性各管一件事：`$rule` 是规则，`$message` 是提示语，`$field` 是字段中文名，`$scene` 是"哪一组场景只验哪些字段"。
 
+### 在控制器里使用
 
+```php
+class User extends Controller
+{
+    public function add()
+    {
+        // 验证器 + 场景，失败直接抛 ValidateException
+        $data = $this->validate($this->request()->post(), 'User.add');
+        model('user')->create($data);
+        $this->success('添加成功');
+    }
 
-| 规则                                                 | 说明                     |
-| -------------------------------------------------- | ---------------------- |
-| `require`                                          | 必填（`''`、`null` 视为空）    |
-| `number` / `integer` / `float`                     | 数字 / 整数 / 浮点           |
-| `boolean`                                          | `0/1/true/false`       |
-| `email` / `mobile` / `phone` / `url` / `ip`        | 格式类                    |
-| `date`                                             | 可被 `strtotime` 解析      |
-| `alpha` / `alphaNum` / `alphaDash`                 | 纯字母 / 字母数字 / 字母数字下划线横线 |
-| `array` / `json`                                   | 数组 / 合法 JSON           |
-| `accepted`                                         | 同意条款（`1/true/on/yes`）  |
-| `in:a,b,c` / `notIn:a,b`                           | 枚举                     |
-| `between:a,b` / `notBetween:a,b`                   | 数值区间（含端点）              |
-| `length:a,b`                                       | 字符长度（中文按字符算）           |
-| `max:n` / `min:n`                                  | 长度上下限                  |
-| `confirm:field` / `same:field` / `different:field` | 两次一致 / 相同 / 不同         |
-| `eq/gt/egt/lt/elt:n`                               | 与固定值比较                 |
-| `regex:/^\d+$/`                                    | 自定义正则                  |
-| `unique:table,field,except_id`                     | 数据库唯一性                 |
+    public function edit()
+    {
+        $data = $this->validate($this->request()->post(), 'User.edit');
+        model('user')->save($data);
+        $this->success('保存成功');
+    }
+}
+```
 
-### 12.3 场景验证
+`'User.add'` 的点号前半段是验证器名，后半段是场景名。不写场景时用全部规则：
 
+```php
+$this->validate($data, 'User');
+```
 
+不写验证器、只给规则数组时，返回的是验证器实例，由调用方自己决定怎么处理失败：
+
+```php
+$validate = $this->validate(array(
+    'title'   => 'require|length:2,80',
+    'content' => 'require|min:10',
+));
+if (!$validate->check($data)) {
+    $this->error($validate->getError());
+}
+```
+
+全局函数 `validate()` 用法一致：
+
+```php
+$validate = validate($data, 'User.edit');       // 直接验证，失败抛异常
+$validate = validate(array('title' => 'require')); // 返回实例
+```
+
+### 捕获验证异常
+
+```php
+use FastPHP\tools\ValidateException;
+
+try {
+    $data = $this->validate($post, 'User.add');
+} catch (ValidateException $e) {
+    $e->getMessage();   // 第一条错误
+    $e->getError();     // 同上
+    $e->getErrors();    // array('字段' => '提示')
+    $e->getData();      // 被验证的数据
+}
+```
+
+需要一次性返回全部错误时，第四个参数传 `true`（批量模式）：
+
+```php
+$this->validate($post, 'User.add', array(), true);
+```
+
+### 12.2 验证规则
+
+### 三种写法
+
+```php
+// 字符串：用 | 分隔，用 : 传参
+'title' => 'require|length:2,80'
+
+// 数组：列表式
+'title' => array('require', 'length:2,80')
+
+// 数组：关联式（ThinkPHP 老写法）
+'title' => array('require', 'length' => '2,80')
+```
+
+### 规则传参
+
+冒号后面是参数，逗号分隔：
+
+```php
+'status' => 'in:0,1,2'          // 只能取 0 / 1 / 2
+'price'  => 'between:0,99999'   // 数值区间
+'name'   => 'length:2,20'       // 字符数区间
+'tags'   => 'max:5'             // 数组元素个数或字符串长度
+```
+
+### 规则顺序
+
+从左到右执行。字段为空且没有「必填类」规则时，后面的规则整组跳过 —— 这样可选字段留空不会被格式规则误伤。
+
+### 动态调整规则
 
 ```php
 $validate = validate(array(
-	'title'    => 'require|length:2,50',
-	'email'    => 'require|email',
-	'password' => 'require|min:6',
-))->scene('edit', array('title', 'email'));   // 编辑场景不校验密码
-$validate->check($data);
+    'title' => 'require|length:2,80',
+    'email' => 'require|email',
+));
+
+$validate->only(array('title'));      // 只验 title
+$validate->remove(array('email'));    // 排除 email
+$validate->append('title', 'unique:article,title'); // 追加规则
 ```
 
-### 12.4 自定义消息
-
-
+### 自定义规则
 
 ```php
-$validate = validate(
-	array(
-		'title' => 'require|length:2,50',
-		'email' => 'require|email',
-	),
-	array(
-		'title.require' => '标题必须填写',
-		'title.length'  => '标题长度需在 2-50 个字符之间',
-		'email'         => '邮箱格式不正确',
-	)
+\FastPHP\tools\Validate::extend('evennum', function ($value, $param, $data, $field) {
+    return ((int)$value % 2 === 0) ? true : $field.' 必须是偶数';
+});
+```
+
+注册后就能像内置规则一样写 `'n' => 'evennum'`。回调返回 `true` 通过，返回字符串作为错误信息。
+
+闭包规则更直接，不必注册：
+
+```php
+'code' => array(function ($value, $data, $field) {
+    return $value === 'ABC' ? true : '邀请码不正确';
+})
+```
+
+### 12.3 错误信息
+
+### 三个优先级
+
+从高到低：`字段.规则` → 字段 → 内置默认文案。
+
+```php
+protected $message = array(
+    'title.require' => '标题必须填写',   // 精确到规则
+    'title'         => '标题不合法',     // 整个字段
 );
 ```
 
-支持 `字段.规则` 两级消息，也支持只写字段名做通配。
-
-### 12.5 批量收集
-
-
+### 三个占位符
 
 ```php
-$validate->batch(true)->check($data);
-$errors = $validate->getErrors();   // 一次性拿到所有错误
+protected $message = array(
+    'title.length' => ':field 长度必须在 2 ~ 80 个字符',
+);
 ```
 
-### 12.6 闭包规则
+| 占位符 | 替换成 |
+| --- | --- |
+| `:field` | `$field` 里定义的中文名，没定义则用字段名 |
+| `:attribute` | 同上 |
+| `:rule` | 当前规则的参数部分 |
 
+### 批量收集
 
+```php
+$validate->batch(true);
+$validate->check($data);
+print_r($validate->getErrors());   // array('name' => '...', 'email' => '...')
+```
+
+不开启批量时，遇到第一个错误就返回，`getError()` 拿第一条。
+
+### 12.4 验证场景
+
+场景的意思是"同一套规则，在不同动作下只验其中一部分"。
+
+### 场景定义
+
+```php
+protected $scene = array(
+    'add'  => array('nickname', 'email', 'mobile'),      // 列出字段
+    'edit' => array('nickname'),
+    'api'  => array('nickname' => 'require|max:4'),      // 顺便覆盖规则
+);
+```
+
+列表写法只挑字段；`字段 => 规则` 写法在挑字段的同时替换规则。
+
+### 场景切换
+
+```php
+$this->validate($data, 'User.add');       // 控制器里，点号语法
+
+$validate = validate('User');              // 全局函数
+$validate->scene('add');                   // 手动切场景
+$validate->check($data);
+```
+
+也可以临时定义：
+
+```php
+$validate->scene('temp', array('title'));
+```
+
+### 没写场景时
+
+用 `$rule` 里的全部规则。
+
+### 12.5 验证分组
+
+规则一多，一个验证器会变长。分组有两条路。
+
+### 一个验证器，多组场景
+
+同一个字段在不同入口下规则不同，用场景就够了：
+
+```php
+protected $scene = array(
+    'add'    => array('title', 'content', 'cate_id'),
+    'edit'   => array('title', 'content'),
+    'status' => array('status' => 'require|in:0,1,2'),
+);
+```
+
+### 多个验证器，按职责拆分
+
+字段完全不同的两块业务，拆成两个验证器更清楚：
+
+```text
+app/validators/user.php        用户资料
+app/validators/user_auth.php   登录、改密码、绑定手机
+```
+
+调用时按名字区分：
+
+```php
+$this->validate($data, 'UserAuth.login');
+$this->validate($data, 'User.add');
+```
+
+### 分组内的公共规则
+
+把公共部分放 `$rule`，场景里只列字段即可复用：
+
+```php
+protected $rule = array(
+    'title'   => 'require|length:2,80',
+    'content' => 'require',
+    'status'  => 'in:0,1,2',
+);
+
+protected $scene = array(
+    'add'  => array('title', 'content'),   // status 用默认值
+    'edit' => array('title', 'content', 'status'),
+);
+```
+
+### 12.6 路由验证
+
+路由文件里可以直接挂验证器，请求进入控制器之前就把不合法数据挡掉。
+
+```php
+<?php
+// 文件：app/router.php
+return array(
+    'login'  => array('User', 'login', array('validate' => 'UserAuth.login')),
+    'signup' => array('User', 'signup', array('validate' => 'User.add')),
+);
+```
+
+规则：
+
+- 第三项是参数数组，`validate` 键是验证器描述（`验证器名.场景`）。
+- 验证的数据是 `$_GET` 与 `$_POST` 合并结果。
+- 失败时返回 HTTP 422 并抛出 `FastException`。
+- `validate` 键会被剔除，不会混进控制器参数。
+
+### 12.7 内置规则
+
+### 必填与条件
+
+| 规则 | 说明 |
+| --- | --- |
+| `require` | 必填，`''` / `null` / 空数组都算空 |
+| `requireIf:field,value` | 当 `field` 等于 `value` 时必填 |
+| `requireWith:field` | 当 `field` 有值时必填 |
+| `accepted` | 同意条款，`1` / `true` / `on` / `yes` |
+| `token` | 表单令牌校验 |
+
+### 类型
+
+| 规则 | 说明 |
+| --- | --- |
+| `number` / `integer` / `float` | 数字 / 整数 / 浮点 |
+| `boolean` | `0` / `1` / `true` / `false` |
+| `array` / `json` | 数组 / 合法 JSON 字符串 |
+
+### 格式
+
+| 规则 | 说明 |
+| --- | --- |
+| `email` / `url` / `ip` | 邮箱 / 网址 / IP |
+| `ipv4` / `ipv6` / `macaddr` | IPv4 / IPv6 / MAC 地址 |
+| `mobile` / `phone` | 手机号 / 座机 |
+| `date` / `dateFormat:Y-m-d` | 可解析日期 / 指定格式 |
+| `activeurl` | 域名可解析（DNS 查询） |
+
+### 字符集
+
+| 规则 | 说明 |
+| --- | --- |
+| `alpha` / `alphaNum` / `alphaDash` | 字母 / 字母数字 / 字母数字下划线横线 |
+| `chs` / `chsAlpha` / `chsAlphaNum` / `chsDash` | 中文 / 中文加字母 / 中文加字母数字 / 中文加下划线横线 |
+| `lower` / `upper` | 全小写 / 全大写 |
+| `xdigit` | 十六进制 |
+| `cntrl` / `graph` / `space` | 控制字符 / 可打印字符 / 空白字符 |
+
+> 字符集类规则判断的是「整个字符串是否由该类字符组成」，`abc1` 过 `alpha` 会失败。
+
+### 数值与长度
+
+| 规则 | 说明 |
+| --- | --- |
+| `in:a,b` / `notIn:a,b` | 枚举包含 / 不包含 |
+| `between:a,b` / `notBetween:a,b` | 数值区间（含端点） |
+| `length:a,b` | 字符长度区间，中文按字符算 |
+| `max:n` / `min:n` | 长度上限 / 下限 |
+| `eq/gt/egt/lt/elt:n` | 与固定值比较 |
+
+### 字段关联
+
+| 规则 | 说明 |
+| --- | --- |
+| `confirm:field` | 与另一字段完全相等（两次密码） |
+| `same:field` / `different:field` | 相等 / 不等 |
+| `unique:table,field,exceptId,pk` | 数据库唯一性，第四个参数用于编辑时排除自己 |
+
+`unique` 的表名写逻辑名，不写前缀。
+
+### 文件
+
+`$value` 传 `$_FILES` 里的那一项。
+
+| 规则 | 说明 |
+| --- | --- |
+| `file` | 上传成功 |
+| `image` | 图片后缀 |
+| `fileExt:jpg,png` | 后缀白名单 |
+| `fileSize:2048` | 体积上限（KB） |
+| `fileMime:image/png` / `accept:...` | MIME 白名单 |
 
 ```php
 $validate = validate(array(
-	'code' => array(function($value, $data){
-		return $value === 'ABC' ? true : '邀请码不正确';
-	}),
+    'avatar' => 'file|image|fileExt:jpg,png|fileSize:2048',
 ));
+$validate->check(array('avatar' => $_FILES['avatar']));
 ```
 
-返回 `true` 通过；返回字符串则作为错误提示（2.0 修了这里 ——1.x 会把字符串当 `true`）。
+### 12.8 表单令牌
 
-### 12.7 唯一性校验
+防止表单重复提交和跨站伪造。
 
-
+### 页面里输出
 
 ```php
-// 新增：用户名不能重复
-'title' => 'unique:article,title'
-// 编辑：排除自己
-'title' => 'unique:article,title,'.$id.',id'
+<form method="post" action="/user/add">
+    <?php echo token_field(); ?>
+    <input type="text" name="nickname">
+    <button type="submit">提交</button>
+</form>
 ```
 
-`unique:表名,字段名,排除值,排除字段`。表名写的是**去掉前缀**的逻辑名（前缀由配置自动补）。
-
-### 12.8 实战：统一的表单验证方法
-
-
+`token_field()` 输出 `<input type="hidden" name="__token__" value="...">`。要自己拼隐藏域时用 `token()` 取值：
 
 ```php
-class Base extends Controller {
-	protected function check($rules, $messages = array()){
-		$validate = $this->validate($rules, $messages);
-		if(!$validate->batch(true)->check($this->request()->param())){
-			$this->error(implode('；', $validate->getErrors()));
-		}
-		return $this->request()->param();
-	}
+<input type="hidden" name="__token__" value="<?php echo token(); ?>">
+```
+
+### 验证器里校验
+
+```php
+protected $rule = array(
+    '__token__' => 'require|token',
+);
+```
+
+令牌存在 session 里，键名默认 `__token__`。要换名字就带参数：
+
+```php
+<?php echo token_field('_csrf'); ?>
+'__token__' => 'require|token:_csrf',
+```
+
+### 与 CSRF 的区别
+
+`token()` / `token_field()` 管表单提交，`Access` 里的 `__fp_token` 管接口鉴权，两者独立，互不干扰。
+
+### 12.9 完整示例
+
+```php
+<?php
+// 文件：app/controllers/article.php
+class Article extends Controller
+{
+    public function add()
+    {
+        if (!$this->request()->isPost()) {
+            return $this->fetch();
+        }
+
+        try {
+            $data = $this->validate($this->request()->post(), 'Article.add', array(), true);
+        } catch (\FastPHP\tools\ValidateException $e) {
+            return $this->error(implode('；', $e->getErrors()));
+        }
+
+        $id = model('article')->create($data);
+        $this->success('发布成功', url('article/index'));
+    }
 }
 ```
 
-
-
 ```php
-class Article extends Base {
-	public function save(){
-		$data = $this->check(array(
-			'title'   => 'require|length:2,80',
-			'content' => 'require|min:10',
-			'cate_id' => 'require|integer|gt:0',
-		));
-		model('article')->create($data);
-		$this->success('发布成功');
-	}
+<?php
+// 文件：app/validators/article.php
+namespace app\validators;
+
+class Article extends \FastPHP\tools\Validate
+{
+    protected $rule = array(
+        'title'     => 'require|length:2,80',
+        'content'   => 'require|min:10',
+        'cate_id'   => 'require|integer|gt:0',
+        'tags'      => 'array|max:5',
+        '__token__' => 'require|token',
+    );
+
+    protected $message = array(
+        'title.require'  => '标题不能为空',
+        'title.length'   => '标题长度必须是 2 ~ 80 个字符',
+        'content.min'    => '正文至少 10 个字',
+        'cate_id.gt'     => '请选择分类',
+    );
+
+    protected $field = array(
+        'title'   => '标题',
+        'content' => '正文',
+        'cate_id' => '分类',
+    );
+
+    protected $scene = array(
+        'add'  => array('title', 'content', 'cate_id', 'tags', '__token__'),
+        'edit' => array('title', 'content', 'cate_id', 'tags'),
+    );
 }
 ```
-
-> 1.x 的
-> `dataChecker`
-> 仍然保留，用于「表单字段批量过滤 / 拼接 SQL 条件」的老场景。新代码建议统一用
-> `Validate`
-> 。
-
-
 
 ***
 

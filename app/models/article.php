@@ -18,6 +18,8 @@ class Article extends Model {
 		'status' => 'int',
 	);
 	protected $json   = array('extra', 'images');  // JSON 字段
+	protected $type   = array('cate_id' => 'int');   // 类型转换（ThinkPHP 写法）
+	protected $append = array('url');                // 输出追加访问器字段
 	protected $map    = array('cate_id' => 'category_id');  // 字段映射
 	protected $hidden = array('content');
 	protected $event  = array('before_insert' => 'onBeforeInsert');

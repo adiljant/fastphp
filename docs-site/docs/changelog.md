@@ -21,7 +21,9 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 - `FastPHP\tools\Connection`：PDO 连接池、事务、savepoint、断线重连。
 - `FastPHP\tools\Query`：链式查询构造器，全参数绑定，支持 `where` 数组 DSL、`field`、`join`、`group`、`having`、`order`、`limit`、子查询、`paginate`。
 - `FastPHP\tools\Database`：门面入口，`Database::table()` / `Database::transaction()`。
-- `FastPHP\tools\Model`：模型基类，自动识别表名与主键，`find` / `select` / `create` / `update` / `delete` / `save` / 批量写入。
+- `FastPHP\tools\Model`：模型基类，自动识别表名与主键，`find` / `select` / `update` / `save` / 批量写入。
+- 模型静态入口对齐 ThinkPHP：`create` / `get` / `all` / `destroy` / `saveAll`，`destroy` 对软删除模型自动改走软删除。
+- 模型定义项补齐：`$name`（表名推导）、`$field`（字段中文名）、`$type`（类型转换，优先于 `$casts`）、`$append`（输出追加访问器字段）、`$allowWrite` 与 `allowField()`（写入白名单）、`$autoValidate`。
 - 四种关联：`HasOne`、`HasMany`、`BelongsTo`、`BelongsToMany`，支持 `with` 预载入与 `withCount`。
 - `FastPHP\tools\Collection`：数据集对象，链式 `map` / `filter` / `pluck` / `toArray`。
 
@@ -30,6 +32,14 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 - `FastPHP\tools\Request`：单例，`param` / `get` / `post` / `file` / `header` / `ip` / `isAjax` / `isPost`。
 - `FastPHP\tools\Response`：`json` / `redirect` / `download` / 状态码与响应头。
 - `FastPHP\tools\Validate`：规则式验证器，中文环境按**字符**计长度，`scene` 场景、`message` 自定义消息。
+- 验证器按 ThinkPHP 实现：`$rule` / `$message` / `$field` / `$scene` 四个属性，`$field` 支持 `:field` / `:attribute` 两个占位。
+- 控制器与全局 `validate($data, 'User.add')` 点号语法：前半段验证器名，后半段场景名，失败抛 `ValidateException`（带 `getErrors()` / `getData()`）。
+- 动态规则：`only()` / `remove()` / `append()`；`Validate::extend()` 注册自定义规则。
+- 内置规则补齐到 ThinkPHP 全集：`requireIf` / `requireWith` / `accepted` / `activeurl` / `ipv4` / `ipv6` / `macaddr` / `dateFormat` / `chs` / `chsAlpha` / `chsAlphaNum` / `chsDash` / `lower` / `upper` / `space` / `graph` / `cntrl` / `xdigit` / `notIn` / `file` / `image` / `fileExt` / `fileSize` / `fileMime` / `accept` / `token`。
+- 路由验证：`app/router.php` 的第三项支持 `'validate' => 'User.login'`，失败返回 422。
+- 表单令牌：`token()` / `token_field()` / `Request::token()`，配合 `token` 规则使用，存 session 的 `__token__`。
+- `ValidateException`：验证失败统一异常，`catch` 后取全部错误。
+- 模型内验证：定义 `$rule` / `$message` / `$scene` 后，`save()` / `create()` 自动校验，`$autoValidate = false` 可关闭。
 
 **安全**
 

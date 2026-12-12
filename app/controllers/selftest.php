@@ -338,6 +338,49 @@ class Selftest extends Controller {
 			$f->forceDelete();
 			return $ok;
 		});
+
+		$this->section('模型（ThinkPHP 风格）');
+
+		$this->attempt('静态 get / all', function(){
+			$a    = article::get(1);
+			$list = article::all(array('status' => 1));
+			return ($a && $a->id == 1 && $list->count() > 0) ? true : '未取到数据';
+		});
+
+		$this->attempt('静态 create / saveAll / destroy', function(){
+			$m    = article::create(array('title' => 'TP 创建', 'cate_id' => 1, 'user_id' => 1, 'status' => 0));
+			$rows = article::saveAll(array(
+				array('title' => '批量一', 'cate_id' => 1, 'user_id' => 1, 'status' => 0),
+				array('title' => '批量二', 'cate_id' => 1, 'user_id' => 1, 'status' => 0),
+			));
+			$n = article::destroy(array($m->id, $rows[0]->id, $rows[1]->id));
+			foreach(array($m->id, $rows[0]->id, $rows[1]->id) as $id){
+				$row = article::withTrashed()->where('id', $id)->find();
+				if($row){$row->forceDelete();}
+			}
+			return $n == 3 ? true : 'destroy 影响行数='.$n;
+		});
+
+		$this->attempt('toArray 追加 append 字段 url', function(){
+			$a   = article::get(1);
+			$arr = $a->toArray();
+			return (isset($arr['url']) && $arr['url'] === '/article/1.html') ? true : json_encode($arr, JSON_UNESCAPED_UNICODE);
+		});
+
+		$this->attempt('$type 类型转换（cate_id 转 int）', function(){
+			$a = article::get(1);
+			return is_int($a->cate_id) ? true : gettype($a->cate_id);
+		});
+
+		$this->attempt('allowField 写入白名单', function(){
+			$m = new article();
+			$m->allowField('title');
+			$m->save(array('title' => '白名单测试', 'cate_id' => 5));
+			$row = article::withTrashed()->where('id', $m->id)->find();
+			$cate = $row ? (int)$row->cate_id : -1;
+			$row->forceDelete();
+			return $cate === 0 ? true : '白名单外字段被写入：'.$cate;
+		});
 	}
 
 	/* ---------- 关联 ---------- */
@@ -574,6 +617,63 @@ class Selftest extends Controller {
 			$v = validate(array('a' => 'require', 'b' => 'require'))->batch(true);
 			$v->check(array());
 			return count($v->getErrors()) === 2 ? true : json_encode($v->getErrors(), JSON_UNESCAPED_UNICODE);
+		});
+
+		$this->section('验证器（ThinkPHP 风格）');
+
+		$this->attempt('验证器 + 点号场景 validate($data, "User.edit")', function(){
+			$this->validate(array('nickname' => '合法昵称'), 'User.edit');
+			try{
+				$this->validate(array('nickname' => ''), 'User.edit');
+			}catch(\FastPHP\tools\ValidateException $e){
+				return $e->getError() === '昵称不能为空' ? true : $e->getError();
+			}
+			return '空昵称未被拦截';
+		});
+
+		$this->attempt('验证场景 api 覆盖规则（max:4）', function(){
+			$this->validate(array('nickname' => 'abcd'), 'User.api');
+			try{
+				$this->validate(array('nickname' => 'abcde'), 'User.api');
+			}catch(\FastPHP\tools\ValidateException $e){
+				return true;
+			}
+			return '超长昵称未拦截';
+		});
+
+		$this->attempt('验证分组：add 场景校验邮箱与手机', function(){
+			try{
+				$this->validate(array('nickname' => '昵称', 'email' => 'bad', 'mobile' => '123'), 'User.add');
+			}catch(\FastPHP\tools\ValidateException $e){
+				$errors = $e->getErrors();
+				return isset($errors['email']) ? true : json_encode($errors, JSON_UNESCAPED_UNICODE);
+			}
+			return '非法数据未拦截';
+		});
+
+		$this->attempt('only / remove / append 动态规则', function(){
+			$v = validate(array('a' => 'require', 'b' => 'require'))->only(array('a'));
+			if(!$v->check(array('a' => 1))){return 'only 后仍校验 b';}
+			$v2 = validate(array('a' => 'require'))->append('a', 'max:3');
+			return $v2->check(array('a' => 'abcd')) === false ? true : 'append 未生效';
+		});
+
+		$this->attempt('表单令牌 token() / token_field()', function(){
+			$value = token();
+			if($value === ''){return 'token() 返回空';}
+			$field = token_field();
+			if(strpos($field, $value) === false){return '隐藏域中没有令牌值';}
+			$v = validate(array('__token__' => 'require|token'));
+			if(!$v->check(array('__token__' => $value))){return $v->getError();}
+			return $v->check(array('__token__' => 'wrong')) === false ? true : '错误令牌竟然通过';
+		});
+
+		$this->attempt('extend 自定义规则', function(){
+			\FastPHP\tools\Validate::extend('evennum', function($value){
+				return ((int)$value % 2 === 0) ? true : '必须是偶数';
+			});
+			$v = validate(array('n' => 'evennum'));
+			return ($v->check(array('n' => 4)) && $v->check(array('n' => 5)) === false) ? true : '扩展规则异常';
 		});
 	}
 

@@ -333,10 +333,33 @@ function response($data = '', $code = 200){
  * validate('Article', 'edit')          —— 加载并进入 edit 场景
  * @return \FastPHP\tools\Validate
  */
+/**
+ * 解析验证器描述，支持「验证器名.场景」
+ * 'User.add' -> class User，并切到 add 场景
+ * 'User'     -> class User，全部规则
+ *
+ * @param string $spec
+ * @return \FastPHP\tools\Validate|null
+ */
+function resolve_validator_full($spec){
+	$spec  = trim((string)$spec, '\\ ');
+	$scene = null;
+	if(strpos($spec, '.') !== false){
+		list($name, $scene) = explode('.', $spec, 2);
+	}else{
+		$name = $spec;
+	}
+	$validator = resolve_validator($name);
+	if(!is_null($validator) && !is_null($scene) && $scene !== ''){
+		$validator->scene($scene);
+	}
+	return $validator;
+}
+
 function validate($rules = array(), $messages = array()){
 	if(is_string($rules) || !is_array($rules)){
 		$name = (string)$rules;
-		$validator = resolve_validator($name);
+		$validator = resolve_validator_full($name);
 		if(is_null($validator)){
 			throw new FastException('验证器不存在：'.$name.'（请创建 '.FP_PATH.'/'.FP_VALIDATOR.'/'.strtolower($name).'.php）');
 		}
@@ -345,6 +368,38 @@ function validate($rules = array(), $messages = array()){
 	}
 	return \FastPHP\tools\Validate::make($rules, is_array($messages) ? $messages : array());
 }
+
+/**
+ * 表单令牌（对齐 ThinkPHP 的 token）
+ * 模板里： <?php echo token_field(); ?>
+ * 规则里： '__token__' => 'require|token'
+ */
+function token($name = '__token__'){
+	$name = ($name === '' || is_null($name)) ? '__token__' : $name;
+	// 启动会话，加载已有令牌
+	if(session_status() !== PHP_SESSION_ACTIVE && !headers_sent()){
+		if(function_exists('start_session')){@start_session();}
+		else{@session_start();}
+	}
+	$value = isset($_SESSION[$name]) ? $_SESSION[$name] : '';
+	if(empty($value)){
+		$value = md5(uniqid((string)mt_rand(), true));
+		if(function_exists('set_session')){@set_session($name, $value);}
+		$_SESSION[$name] = $value;
+	}
+	return $value;
+}
+
+/**
+ * 输出表单令牌隐藏域
+ */
+function token_field($name = '__token__'){
+	$value = token($name);
+	if($value === ''){return '';}
+	return '<input type="hidden" name="'.e($name).'" value="'.e($value).'">';
+}
+
+
 
 /**
  * 功能 : 数据集
@@ -440,9 +495,19 @@ function router(){
 			$newRouter    = array(); 
 			$newRouter[0] = $routerArray[$router[0]][0];
 			$newRouter[1] = $routerArray[$router[0]][1];
-			if(!empty($routerArray[$router[0]][2]) && is_array($routerArray[$router[0]][2])){
-				$newRouter = array_merge($newRouter, $routerArray[$router[0]][2]);	
+			$extra = isset($routerArray[$router[0]][2]) && is_array($routerArray[$router[0]][2]) ? $routerArray[$router[0]][2] : array();
+			// 路由验证：'login' => array('Auth', 'login', array('validate' => 'User.login'))
+			if(!empty($extra['validate'])){
+				$spec = $extra['validate'];
+				$v    = resolve_validator_full($spec);
+				if(is_null($v)){throw new \FastException('路由验证器不存在：'.$spec);}
+				if(!$v->check(array_merge($_GET, $_POST))){
+					http_response_code(422);
+					throw new \FastException('路由验证失败：'.$v->getError());
+				}
+				unset($extra['validate']);
 			}
+			if(!empty($extra)){$newRouter = array_merge($newRouter, $extra);}
 			define("FP_PAGE",  1);
 			return $newRouter;
 		};

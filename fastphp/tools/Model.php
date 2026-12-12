@@ -16,6 +16,8 @@ abstract class Model implements \ArrayAccess {
 	protected $table       = null;
 	// 主键；旧写法用 $tableKey
 	protected $pk          = null;
+	// 模型名（不写则按类名推导，如 Article -> article）
+	protected $name        = null;
 	// 连接配置名
 	protected $connection  = 'db';
 
@@ -29,10 +31,20 @@ abstract class Model implements \ArrayAccess {
 	protected $softDelete  = false;
 	protected $deleteTime  = 'delete_time';
 
+	// 字段描述： array('title' => '标题')，用于验证错误信息里的 :field
+	protected $field       = array();
+	// 输出追加字段： array('status_text')，需要有 getStatusTextAttr()
+	protected $append      = array();
+	// 写入白名单（字段严格模式，空表示不限制）
+	protected $allowWrite  = array();
+	// 保存时是否自动校验（模型定义了 $rule 才生效）
+	protected $autoValidate = true;
 	// 只读字段（更新时忽略）
 	protected $readonly    = array();
 	// 类型转换
 	protected $casts       = array();
+	// 类型转换别名（ThinkPHP 写法，优先于 $casts）
+	protected $type        = array();
 	// JSON 字段
 	protected $json        = array();
 	// 输出隐藏 / 只显示
@@ -60,6 +72,13 @@ abstract class Model implements \ArrayAccess {
 
 	public function getTableName(){
 		if(!empty($this->table)){return $this->table;}
+		if(!empty($this->name)){
+			$name = $this->name;
+			if(preg_match('/[A-Z]/', $name)){
+				$name = strtolower(preg_replace('/([a-z0-9])([A-Z])/', '$1_$2', $name));
+			}
+			return $name;
+		}
 		if(isset($this->tableName) && !empty($this->tableName)){return $this->tableName;}
 		if($this->virtual){return null;}
 		$class = get_class($this);
@@ -146,8 +165,8 @@ abstract class Model implements \ArrayAccess {
 				$decoded = json_decode($value, true);
 				if(json_last_error() === JSON_ERROR_NONE){$value = $decoded;}
 			}
-		}elseif(isset($this->casts[$name])){
-			$value = $this->castRead($this->casts[$name], $value);
+		}elseif(isset($this->castMap()[$name])){
+			$value = $this->castRead($this->castMap()[$name], $value);
 		}
 
 		// 获取器
@@ -168,15 +187,23 @@ abstract class Model implements \ArrayAccess {
 			if(is_array($value) || is_object($value)){
 				$value = json_encode($value, JSON_UNESCAPED_UNICODE);
 			}
-		}elseif(isset($this->casts[$name])){
-			$value = $this->castWrite($this->casts[$name], $value);
+		}elseif(isset($this->castMap()[$name])){
+			$value = $this->castWrite($this->castMap()[$name], $value);
 		}
 		$this->data[$name] = $value;
 		return $this;
 	}
 
+	/**
+	 * 合并后的类型转换表：$type 覆盖 $casts
+	 */
+	public function castMap(){
+		if(empty($this->type)){return $this->casts;}
+		return array_merge($this->casts, $this->type);
+	}
+
 	public function isJsonField($name){
-		return in_array($name, $this->json, true) || (isset($this->casts[$name]) && $this->casts[$name] === 'json');
+		return in_array($name, $this->json, true) || (isset($this->castMap()[$name]) && $this->castMap()[$name] === 'json');
 	}
 
 	protected function castRead($type, $value){
@@ -266,6 +293,11 @@ abstract class Model implements \ArrayAccess {
 			$key = isset($this->map[$k]) ? $this->map[$k] : $k;
 			$result[$key] = $this->getAttr($k);
 		}
+		// 追加访问器字段
+		foreach($this->append as $name){
+			if(array_key_exists($name, $result)){continue;}
+			$result[$name] = $this->getAttr($name);
+		}
 		foreach($this->relations as $name => $value){
 			if($value instanceof Collection){$result[$name] = $value->toArray();}
 			elseif($value instanceof Model){$result[$name] = $value->toArray();}
@@ -345,13 +377,6 @@ abstract class Model implements \ArrayAccess {
 		return $query->find();
 	}
 
-	public static function create(array $data = array()){
-		$model = new static();
-		$model->fill($data);
-		$model->save();
-		return $model;
-	}
-
 	/**
 	 * 搜索器：Article::withSearch(['title','status'], $request->param())
 	 */
@@ -382,6 +407,128 @@ abstract class Model implements \ArrayAccess {
 		return $query;
 	}
 
+	/* ======================= 静态入口（对齐 ThinkPHP） ======================= */
+
+	/**
+	 * 创建并保存
+	 * $article = Article::create(array('title' => 'x'));
+	 */
+	public static function create(array $data = array(), $validate = true){
+		$model = new static();
+		if($validate === false){$model->autoValidate = false;}
+		$model->fill($data);
+		$model->save();
+		return $model;
+	}
+
+	/**
+	 * 查询一条记录
+	 * Article::get(1) / Article::get(array('status' => 1))
+	 */
+	public static function get($where = null, $field = '*'){
+		$model = new static();
+		$query = $model->applyWhere($model->newQuery(), $where);
+		if($field !== '*'){$query->field($field);}
+		return $query->find();
+	}
+
+	/**
+	 * 查询多条记录
+	 * Article::all() / Article::all(array('status' => 1))
+	 */
+	public static function all($where = null, $field = '*'){
+		$model = new static();
+		$query = $model->applyWhere($model->newQuery(), $where);
+		if($field !== '*'){$query->field($field);}
+		return $query->select();
+	}
+
+	/**
+	 * 按主键批量删除（软删除模型自动走软删除）
+	 * Article::destroy(1) / Article::destroy(array(1, 2)) / Article::destroy('1,2')
+	 */
+	public static function destroy($ids){
+		$model = new static();
+		$pk    = $model->getPk();
+		if(is_array($ids)){
+			$list = $ids;
+		}else{
+			$list = array();
+			foreach(explode(',', (string)$ids) as $id){
+				if(trim($id) !== ''){$list[] = trim($id);}
+			}
+		}
+		if(empty($list)){return 0;}
+		return $model->newQuery()->where($pk, 'in', $list)->delete();
+	}
+
+	/**
+	 * 批量保存
+	 */
+	public static function saveAll(array $list){
+		$models = array();
+		foreach($list as $item){
+			$model = new static();
+			$data  = $item instanceof Model ? $item->getData() : (array)$item;
+			$model->fill($data);
+			$model->save();
+			$models[] = $model;
+		}
+		return new Collection($models);
+	}
+
+	/** 应用查询条件：主键 / 数组 / 闭包 / 空 */
+	protected function applyWhere($query, $where){
+		if(is_null($where) || $where === '' || $where === array()){return $query;}
+		if(is_array($where)){
+			$query->where($where);
+		}elseif($where instanceof \Closure){
+			$where($query);
+		}else{
+			$query->where($this->getPk(), '=', $where);
+		}
+		return $query;
+	}
+
+	/**
+	 * 保存前验证：模型里定义 $rule / $message / $field 即可
+	 */
+	protected function checkData(array $data, $scene = ''){
+		if(!property_exists($this, 'rule') || empty($this->rule)){return true;}
+		$messages = property_exists($this, 'message') ? (array)$this->message : array();
+		$validate = new Validate($this->rule, $messages);
+		if($scene === '' && property_exists($this, 'scene') && !empty($this->scene)){
+			// 模型定义了 $scene 时，按 insert / update 自动选择
+			$scene = $this->exists ? (isset($this->scene['edit']) ? 'edit' : '') : (isset($this->scene['add']) ? 'add' : '');
+		}
+		if($scene !== ''){$validate->scene($scene);}
+		if(property_exists($this, 'field') && !empty($this->field)){
+			$validate->field($this->field);
+		}
+		if(!$validate->check($data)){
+			$this->error = $validate->getError();
+			throw new ValidateException($validate->getError(), $validate->getErrors(), $data);
+		}
+		return true;
+	}
+
+	/**
+	 * 设置写入白名单
+	 * $model->allowField('title,content')
+	 */
+	public function allowField($fields){
+		if(is_array($fields)){
+			$this->allowWrite = $fields;
+		}else{
+			$list = array();
+			foreach(explode(',', (string)$fields) as $f){
+				if(trim($f) !== ''){$list[] = trim($f);}
+			}
+			$this->allowWrite = $list;
+		}
+		return $this;
+	}
+
 	public static function __callStatic($method, $args){
 		$model  = new static();
 		$scope  = 'scope'.self::camelize($method);
@@ -407,6 +554,8 @@ abstract class Model implements \ArrayAccess {
 
 	public function save(array $data = null){
 		if(!is_null($data)){$this->fill($data);}
+		// 模型定义了 $rule 时，保存前自动校验
+		if($this->autoValidate){$this->checkData($this->data);}
 		$this->fire('before_write');
 		if($this->exists){
 			$result = $this->performUpdate();
@@ -456,6 +605,10 @@ abstract class Model implements \ArrayAccess {
 	 */
 	protected function writableData($isUpdate){
 		$data = $this->data;
+		// 字段白名单：非空时只允许这些字段写入
+		if(!empty($this->allowWrite)){
+			$data = array_intersect_key($data, array_flip($this->allowWrite));
+		}
 		if($isUpdate){
 			foreach($this->readonly as $field){
 				unset($data[$field]);
@@ -563,7 +716,20 @@ abstract class Model implements \ArrayAccess {
 
 	/* ======================= 校验 ======================= */
 
-	public function validate(array $rules, array $messages = array()){
+	/**
+	 * 校验模型数据
+	 * $model->validate(array('title' => 'require|max:50'))   直接给规则
+	 * $model->validate('Article.add')                        验证器 + 场景
+	 */
+	public function validate($rules, array $messages = array()){
+		if(is_string($rules)){
+			$v = function_exists('resolve_validator_full') ? resolve_validator_full($rules) : null;
+			if(is_null($v)){throw new \FastException('验证器不存在：'.$rules);}
+			if(!empty($messages)){$v->message(array_merge($v->getMessages(), $messages));}
+			if($v->check($this->data)){return true;}
+			$this->error = $v->getError();
+			return false;
+		}
 		$validate = new Validate($rules, $messages);
 		if($validate->check($this->data)){return true;}
 		$this->error = $validate->getError();
