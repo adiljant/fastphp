@@ -477,13 +477,10 @@ function post($name, $value = ''){
  * @param key2 配置名称2
  * @return 对应配置值
  */
-function c($key1, $key2 = null){
-	static $config = null;
-	if($config == null){$config = require FP_PATH.'/config.php';}
-	if(is_null($key1)){return $config;}
-	if(is_null($key2)){if(isset($config[$key1])){return $config[$key1];} return null;}
-	if(isset($config[$key1][$key2])){return $config[$key1][$key2];}
-	return null;
+function c($key1 = null, $key2 = null){
+	// 2.0：c() 是 sc() 的别名，两者都返回「框架默认 + 入口配置」合并后的结果。
+	// 1.x 里 c() 只读 app/config.php，会导致框架默认值读不到，容易误判配置缺失。
+	return sc($key1, $key2);
 }
 
 /**

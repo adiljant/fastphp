@@ -1,6 +1,6 @@
 ---
 title: 助手函数与常量速查
-sidebar_position: 92
+sidebar_position: 70
 ---
 
 ## 助手函数
@@ -23,8 +23,8 @@ sidebar_position: 92
 | `lang($key)`                                           | 语言包                                                      |
 | `setToken()` / `getToken()`                            | CSRF token                                               |
 | `setSession()` / `getSession()` / `removeSession()`    | session 读写                                               |
-| `pgSetCookie()` / `pgGetCookie()` / `pgRemoveCookie()` | cookie 读写                                                |
-| `pgCost()`                                             | 当前耗时与内存                                                  |
+| `set_cookie()` / `get_cookie()` / `remove_cookie()` | cookie 读写                                                |
+| `cost()`                                             | 当前耗时与内存                                                  |
 | `post($name, $value)`                             | POST 参数兜底                                            |
 | `trimAll($str)`                                        | 递归去空格                                                    |
 | `dataToOption($data, $currentId)`                      | 生成 `<option>`                                            |

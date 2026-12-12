@@ -604,7 +604,7 @@ class Query {
 			// 分组 / 去重场景：包一层子查询再统计，避免 1.x 用正则反推 SQL 算错总数
 			$inner = 'SELECT '.($q->distinct ? 'DISTINCT ' : '').'1'
 				.$q->buildFrom().$q->buildWhere().$q->buildGroup().$q->buildHaving();
-			$sql   = 'SELECT COUNT(*) AS total FROM ( '.$inner.' ) AS _pg_count';
+			$sql   = 'SELECT COUNT(*) AS total FROM ( '.$inner.' ) AS _fp_count';
 			$bind  = $q->allBindings();
 			$row   = $this->conn->fetchOne($sql, $bind);
 			return empty($row['total']) ? 0 : (int)$row['total'];

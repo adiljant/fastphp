@@ -123,7 +123,7 @@ class Access {
 	public function logout(){
 		$this->ensureSession();
 		$this->sessionSet($this->conf['session'], null);
-		$this->sessionSet('__pg_token', null);
+		$this->sessionSet('__fp_token', null);
 		$this->user   = null;
 		$this->loaded = false;
 		$this->rights = array();
@@ -278,7 +278,7 @@ class Access {
 		foreach($store as $k => $item){
 			if(!is_array($item) || (int)$item['e'] <= $now){unset($store[$k]);}
 		}
-		$this->sessionSet('__pg_token', $store);
+		$this->sessionSet('__fp_token', $store);
 		return $value;
 	}
 
@@ -301,7 +301,7 @@ class Access {
 		}
 		if($once){
 			unset($store[$key]);
-			$this->sessionSet('__pg_token', $store);
+			$this->sessionSet('__fp_token', $store);
 		}
 		return true;
 	}
@@ -543,7 +543,7 @@ class Access {
 
 	protected function readTokenStore(){
 		$this->ensureSession();
-		$store = isset($_SESSION['__pg_token']) ? $_SESSION['__pg_token'] : array();
+		$store = isset($_SESSION['__fp_token']) ? $_SESSION['__fp_token'] : array();
 		return is_array($store) ? $store : array();
 	}
 

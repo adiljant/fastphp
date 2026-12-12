@@ -49,9 +49,9 @@ if(!defined('FP_SESSION_HOST')){define('FP_SESSION_HOST' , 'tcp://127.0.0.1:1121
 
 // 应用所在目录（默认取入口文件同级的 app 目录，多入口 app/admin/api 各自独立）
 if(!defined('FP_PATH')){
-	$pgEntryDir = isset($_SERVER['SCRIPT_FILENAME']) ? dirname($_SERVER['SCRIPT_FILENAME']) : getcwd();
-	define('FP_ROOT', $pgEntryDir);
-	define('FP_PATH'  , $pgEntryDir.FP_DS.'app');
+	$entryDir = isset($_SERVER['SCRIPT_FILENAME']) ? dirname($_SERVER['SCRIPT_FILENAME']) : getcwd();
+	define('FP_ROOT', $entryDir);
+	define('FP_PATH'  , $entryDir.FP_DS.'app');
 }
 // 站点根目录（入口文件所在目录），供脚手架写入 .htaccess 等站点级文件
 if(!defined('FP_ROOT')){
