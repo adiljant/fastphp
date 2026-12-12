@@ -1,6 +1,6 @@
 ---
 title: 视图与模板
-sidebar_position: 21
+sidebar_position: 27
 ---
 
 ## 两种布局

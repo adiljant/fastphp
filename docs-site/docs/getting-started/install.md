@@ -1,6 +1,6 @@
 ---
 title: 安装与第一个页面
-sidebar_position: 2
+sidebar_position: 13
 ---
 
 ## 环境要求

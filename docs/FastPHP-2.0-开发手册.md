@@ -4,7 +4,7 @@
 > 适用：PHP 7.3 ~ 8.2（已在 7.3.4 / 8.0.2 / 8.2.9 实测）
 > 定位：
 > **轻量、零强制依赖（只要求 PDO）、多入口、一个入口文件就能跑**
-> 本文是「怎么用」的手册；接口逐条清单见《FastPHP-2.0-API 文档.md》，改动明细见《FastPHP-2.0 - 变更记录.md》。
+> 本文是「怎么用」的手册；接口逐条清单见《FastPHP-2.0-API 文档.md》，逐版本改动见 [CHANGELOG.md](./CHANGELOG.md)（线上「更新日志」页），设计细节与验证记录见《FastPHP-2.0 - 变更记录.md》。
 
 
 
@@ -12,47 +12,49 @@
 
 ## 目录
 
-
-
 1. [2.0 是什么，不是什么](#1-20-是什么不是什么)
 
 2. [安装与第一个页面](#2-安装与第一个页面)
 
 3. [目录结构与多入口](#3-目录结构与多入口)
 
-4. [路由规则](#4-路由规则)
+4. [配置](#4-配置)
 
-5. [控制器 Controller](#5-控制器-controller)
+5. [路由规则](#5-路由规则)
 
-6. [视图与模板](#6-视图与模板)
+6. [控制器 Controller](#6-控制器-controller)
 
-7. [数据库与查询构造器](#7-数据库与查询构造器)
+7. [请求与响应](#7-请求与响应)
 
-8. [模型 Model](#8-模型-model)
+8. [数据库与查询构造器](#8-数据库与查询构造器)
 
-9. [关联查询](#9-关联查询)
+9. [模型 Model](#9-模型-model)
 
-10. [验证器 Validate](#10-验证器-validate)
+10. [关联查询](#10-关联查询)
 
-11. [请求与响应](#11-请求与响应)
+11. [视图与模板](#11-视图与模板)
 
-12. [缓存](#12-缓存)
+12. [验证器 Validate](#12-验证器-validate)
 
-13. [分页](#13-分页)
+13. [缓存](#13-缓存)
 
-14. [权限控制 Access](#14-权限控制-access)
+14. [分页](#14-分页)
 
-15. [安全实践](#15-安全实践)
+15. [权限控制 Access](#15-权限控制-access)
 
-16. [性能实践](#16-性能实践)
+16. [安全实践](#16-安全实践)
 
-17. [部署上线](#17-部署上线)
+17. [性能实践](#17-性能实践)
 
-18. [从 1.2.2 迁移](#18-从-122-迁移)
+18. [部署上线](#18-部署上线)
 
-19. [排错手册](#19-排错手册)
+19. [从 1.2.2 迁移](#19-从-122-迁移)
 
-20. [附录：助手函数与常量速查](#20-附录助手函数与常量速查)
+20. [排错手册](#20-排错手册)
+
+21. [附录：助手函数与常量速查](#21-附录助手函数与常量速查)
+
+22. [更新日志](#22-更新日志)
 
 
 
@@ -93,9 +95,9 @@
 | 函数       | 全小写 + 下划线 | `get_client_ip`、`find_file`、`set_session`      | `getClientIp`、`GetClientIp`   |
 | 方法       | 驼峰，首字母小写  | `getUserName`、`paginate`、`withCount`                   | `GetUserName`、`get_user_name` |
 | 属性       | 驼峰，首字母小写  | `tableName`、`instance`、`cacher`                        | `TableName`、`table_name`      |
-| 常量       | 全大写 + 下划线 | `FP_PATH`、`FP_DS`、`FP_DEBUG`                           | `pgPath`                      |
+| 常量       | 全大写 + 下划线 | `FP_PATH`、`FP_DS`、`FP_DEBUG`                           | `myPath`                      |
 | 魔术方法     | 双下划线开头    | `__construct`、`__call`、`__get`、`__autoload`            | `_construct`                  |
-| 数据表 / 字段 | 小写 + 下划线  | `fp_article`、`create_time`                             | `pgArticle`、`createTime`      |
+| 数据表 / 字段 | 小写 + 下划线  | `fp_article`、`create_time`                             | `MyArticle`、`createTime`      |
 
 **文件名与类名的对应关系**
 
@@ -359,7 +361,7 @@ php -S 127.0.0.1:8899
 # 访问 http://127.0.0.1:8899/index.php?pathInfo=index/index
 ```
 
-内置服务器不读 `.htaccess`，所以要带上 `?pathInfo=`。想用「干净 URL」，见第 17 章「部署上线」的伪静态一节。
+内置服务器不读 `.htaccess`，所以要带上 `?pathInfo=`。想用「干净 URL」，见第 18 章「部署上线」的伪静态一节。
 
 
 
@@ -447,9 +449,162 @@ include '../fastphp/FastPHP.php';
 
 ***
 
-## 4. 路由规则
+## 4. 配置
 
-### 4.1 基本形态
+FastPHP 只有两层配置：框架默认 `fastphp/config.php`，应用配置 `app/config.php`。启动时把两者深合并（`array_replace_recursive`），其余代码统一从合并结果里读。
+
+### 4.1 两个文件的分工
+
+| 文件 | 作用 | 升级时 |
+| --- | --- | --- |
+| `fastphp/config.php` | 出厂默认值 | 会被覆盖，**不要改** |
+| `app/config.php` | 你的项目配置 | 保留，只写需要覆盖的键 |
+
+`app/config.php` 不需要抄完整配置，缺的键自动继承框架默认：
+
+```php
+<?php
+// app/config.php
+return array(
+	'db'   => array(
+		'host'   => '127.0.0.1',
+		'port'   => '3307',
+		'dbname' => 'mysite',
+		'pre'    => 'fp_',
+	),
+	'view' => array('layout' => 'main'),   // 整站套 views/layouts/main.php
+);
+```
+
+### 4.2 多入口各用一套
+
+`app/config.php` 跟着**入口文件**走，谁在跑就用谁的 `app` 目录：
+
+| 入口 | 应用目录 | 配置文件 |
+| --- | --- | --- |
+| `index.php` | `app/` | `app/config.php` |
+| `admin/index.php` | `admin/app/` | `admin/app/config.php` |
+| `api/index.php` | `api/app/` | `api/app/config.php` |
+
+所以后台换库、接口关布局、主站开布局互不影响。分不清当前生效的是哪一份，打印 `p(FP_PATH)`。
+
+### 4.3 读取配置
+
+```php
+<?php
+sc();                  // 整个配置数组
+sc('db');              // db 整段
+sc('db', 'host');      // 单项
+c('db', 'host');       // 与 sc() 等价
+```
+
+配置读取有静态缓存，同一请求只加载一次；改完配置文件刷新页面即生效，不用重启 PHP。
+
+> 1.x 的 `c()` 只读 `app/config.php`，读不到框架默认值，缺项一律 `null`。2.0 起 `c()` 与 `sc()` 统一，旧代码不用改。
+
+### 4.4 常用配置项
+
+**数据库 db**
+
+```php
+<?php
+'db' => array(
+	'databaseType' => 'mysql',
+	'host'         => '127.0.0.1',
+	'port'         => '3306',
+	'user'         => 'root',
+	'pwd'          => '',
+	'dbname'       => 'test',
+	'charset'      => 'utf8',
+	'pre'          => '',        // 表前缀，fp_ 则 db('article') 查 fp_article
+),
+```
+
+**缓存 cache**
+
+```php
+<?php
+'cache' => array(
+	'type'     => 'file',        // file / memcache / redis
+	'host'     => '127.0.0.1',
+	'password' => '',
+	'port'     => '6379',
+	'pre'      => 'fastphp_',    // 键名前缀，多站点共用一个 redis 时必须区分
+),
+```
+
+**视图 view**
+
+```php
+<?php
+'view' => array(
+	'layout' => null,            // null/''/false 不套布局；'main' 套 layouts/main.php
+),
+```
+
+优先级（高 → 低）：模板 `$this->layout()` → 控制器 `$layout` → 入口 `app/config.php` → `fastphp/config.php`。详见第 11 章。
+
+**其他**
+
+| 配置项 | 默认 | 作用 |
+| --- | --- | --- |
+| `routeFallback` | `true` | 控制器/方法不存在时是否回退到 `index`，生产建议 `false` |
+| `allowCacheType` | `file, memcache, redis` | 允许的缓存驱动白名单 |
+| `access` | 见第 15 章 | 权限控制：session 键、分组、CSRF、IP 名单 |
+
+### 4.5 常量与配置的分工
+
+必须在框架加载**之前**确定的行为，用常量，写在入口文件里：
+
+```php
+<?php
+define('FP_DEBUG',        TRUE);
+define('FP_SHOWERROR',    TRUE);
+define('FP_VIEW_TYPE',    'dir');
+define('FP_ROUTE',        FALSE);
+define('FP_AUTO_DISPLAY', TRUE);
+define('FP_SESSION_START', FALSE);
+
+require './fastphp/FastPHP.php';
+```
+
+记忆法：**常量管「框架怎么跑」，配置管「你的数据怎么连」**。
+
+| 想改什么 | 改哪里 |
+| --- | --- |
+| 数据库、缓存、权限、布局 | `app/config.php` |
+| 调试、错误显示、视图形态、路由开关 | 入口 `index.php` 的 `define` |
+| 框架出厂默认 | `fastphp/config.php`（尽量别动） |
+
+### 4.6 自定义配置
+
+配置数组没有键名限制，加自己的段：
+
+```php
+<?php
+// app/config.php
+return array(
+	'site' => array(
+		'name'    => '我的站点',
+		'perPage' => 15,
+	),
+);
+```
+
+```php
+<?php
+$name = sc('site', 'name');      // 我的站点
+$size = sc('site', 'perPage');   // 15
+```
+
+### 4.7 三个常见坑
+
+1. **改了没反应**：先确认改的是当前入口的 `app/config.php`，`admin` 跑的是 `admin/app/config.php`。
+2. **首次运行自动生成**：`fastphp/config.php` 缺失时，框架会用 `fastphp/templates/config.php` 写一份出来。
+3. **不要把密码放进 `fastphp/config.php`**：升级会整目录覆盖。项目值一律写 `app/config.php`，并在版本库里单独管理。
+## 5. 路由规则
+
+### 5.1 基本形态
 
 FastPHP 用 `pathInfo` 参数做路由，格式固定为：
 
@@ -470,7 +625,7 @@ FastPHP 用 `pathInfo` 参数做路由，格式固定为：
 
 控制器名和方法名只允许 `[A-Za-z0-9_]`，不合法直接回落到 `index`。
 
-### 4.2 分页段 `page_N`
+### 5.2 分页段 `page_N`
 
 URL 里的 `page_N` 不会进 `$gets`，而是被解析成分页页码常量：
 
@@ -490,7 +645,7 @@ $page = defined('FP_PAGE') ? FP_PAGE : 1;
 
 分页链接由 `page.php` 生成时会自动带上 `page_N`，不需要你手写。
 
-### 4.3 自定义路由
+### 5.3 自定义路由
 
 入口里 `define('FP_ROUTE', true)`，然后建 `app/router.php`：
 
@@ -509,7 +664,7 @@ return array(
 
 访问 `/?pathInfo=login` 就是 `User::login()`。
 
-### 4.4 路由兜底
+### 5.4 路由兜底
 
 默认行为：控制器或方法不存在时回落到 `index`，输出首页。生产环境建议关掉：
 
@@ -524,7 +679,7 @@ return array(
 
 关闭后 `?pathInfo=notexist` 返回 HTTP 404，而不是「200 + 首页内容」—— 对 SEO 和监控都更诚实。
 
-### 4.5 生成 URL
+### 5.5 生成 URL
 
 
 
@@ -538,9 +693,9 @@ e(u('article', 'detail', 5));         // 输出到 HTML 前记得转义
 
 ***
 
-## 5. 控制器 Controller
+## 6. 控制器 Controller
 
-### 5.1 最小控制器
+### 6.1 最小控制器
 
 
 
@@ -554,7 +709,7 @@ class Article extends Controller {
 
 文件名 = 控制器名 + `.php`，类名 = 控制器名 + `Controller`，两者大小写都要对上（Linux 区分大小写）。
 
-### 5.2 生命周期
+### 6.2 生命周期
 
 
 
@@ -579,7 +734,7 @@ public function __init(){
 }
 ```
 
-### 5.3 输出与跳转
+### 6.3 输出与跳转
 
 
 
@@ -596,7 +751,7 @@ $this->error('标题不能为空');               // 接口出 JSON，页面出�
 
 `success()` / `error()` 会自动判断：AJAX、`FP_AUTO_DISPLAY = false`、`Accept: application/json` 三种情况出 JSON，其余出带跳转的提示页。
 
-### 5.4 常用属性
+### 6.4 常用属性
 
 
 
@@ -613,7 +768,7 @@ class Article extends Controller {
 }
 ```
 
-### 5.5 基类方法不能被当成接口
+### 6.5 基类方法不能被当成接口
 
 下面这些是基类方法，URL 里写它们会被拦回 `index`，防止把内部方法暴露出去：
 
@@ -631,9 +786,792 @@ assign fetch redirect success error request validate isPost isGet isAjax
 
 ***
 
-## 6. 视图与模板
+## 7. 请求与响应
 
-### 6.1 两种布局
+### 7.1 Request
+
+
+
+```php
+$request = request();      // 单例
+// 判断
+$request->method();        // GET / POST / PUT ...
+$request->isGet(); $request->isPost(); $request->isAjax(); $request->isJson();
+$request->isMobile();
+// 取值（param 的优先级：路由 > JSON > POST > GET）
+$request->param('id', 0);
+$request->get('page', 1);
+$request->post('title');
+$request->json('data.items.0.id');   // 支持点语法
+$request->cookie('token');
+$request->server('HTTP_HOST');
+$request->header('X-Token');
+$request->file('avatar');
+// 过滤
+$data = $request->only(array('title', 'content'));   // 只要这几个
+$data = $request->except(array('csrf_token'));       // 排除这几个
+$request->has('id');
+// 环境
+$request->ip();
+$request->url();
+$request->pathinfo();
+```
+
+统一过滤器（去掉所有首尾空格）：
+
+
+
+```php
+$request->setFilter(function($value){
+	return is_string($value) ? trim($value) : $value;
+});
+```
+
+### 7.2 Response
+
+
+
+```php
+Response::json(array('code' => 0, 'data' => $list));   // 中文不转义
+Response::html('<h1>hi</h1>');
+Response::text('plain');
+Response::redirect('/login', 302);
+Response::download('/path/file.zip', '导出.zip');
+// 链式
+$r = Response::make('x', 201, array('X-Trace' => 'abc'))->header('X-Foo', 'bar');
+$r->getCode(); $r->getHeaders(); $r->getContent();
+$r->send();        // 输出并 exit
+$r->send(false);   // 输出但不 exit
+```
+
+### 7.3 接口返回的统一格式
+
+建议全站统一成：
+
+
+
+```json
+{"code":0,"msg":"ok","data":{...}}
+```
+
+
+
+```php
+$this->success('ok', $data);          // {"code":0,"msg":"ok","data":...}
+$this->error('参数错误');              // {"code":1,"msg":"参数错误","data":null}
+```
+
+前端只需要判断 `code === 0`，不用关心 HTTP 200 还是 500 混用。
+
+
+
+***
+
+## 8. 数据库与查询构造器
+
+### 8.1 连接是懒加载的
+
+
+
+```php
+db('article');               // 什么都没执行，不会连库
+db('article')->count();      // 这时才 new PDO
+```
+
+连接参数固定：`ERRMODE_EXCEPTION`、`FETCH_ASSOC`、`EMULATE_PREPARES = false`（真预处理）。
+
+### 8.2 取查询对象
+
+
+
+```php
+db('article');                // 默认连接 db
+db('article', 'db_log');      // 指定连接（配置里的键名）
+db('article')->alias('a');    // 表别名用 alias()
+```
+
+> 第二个参数是
+> **连接名**
+> ，不是别名。想要别名请用
+> `alias()`
+> 。
+
+### 8.3 条件：三种写法
+
+
+
+```php
+// ① 关联数组 + 运算符 DSL
+db('article')->where(array(
+	'status'      => 1,
+	'views'       => array('>=' => 100, '<=' => 500),   // 同字段多运算符自动加括号
+	'title'       => array('like' => '%php%'),
+	'cate_id'     => array('in' => array(1, 2, 3)),
+	'deleted_at'  => array('null' => true),
+	'create_time' => array('between' => array(1600000000, 1700000000)),
+	'level'       => array(1, 2, 3),                    // 列表 = IN
+))->select();
+// ② 字段 / 运算符 / 值
+db('article')->where('status', 1)->where('views', '>=', 100)->select();
+db('article')->where('id', 'in', array(1, 2, 3))->select();
+// ③ 原生 + 绑定
+db('article')->where('id = ? and status = ?', array(1, 1))->find();
+```
+
+支持的运算符：`= != <> > >= < <= like not like in not in between not between is null is not null`，别名 `eq neq ne gt egt lt elt`。
+
+### 8.4 条件分组与动态筛选
+
+
+
+```php
+// 括号分组：WHERE status = 1 AND ( user_id = 5 OR is_top = 1 )
+db('article')
+	->where('status', 1)
+	->whereGroup(function($q){
+		$q->where('user_id', 5)->orWhere('is_top', 1);
+	})
+	->select();
+// 动态追加：条件成立才加
+db('article')
+	->when($keyword !== '', function($q) use ($keyword){
+		$q->where('title', 'like', '%'.$keyword.'%');
+	})
+	->when($cateId > 0, function($q) use ($cateId){
+		$q->where('cate_id', $cateId);
+	})
+	->select();
+```
+
+### 8.5 联表
+
+
+
+```php
+db('article')->alias('a')
+	->leftJoin('user u', 'a.user_id = u.id')
+	->field('a.id, a.title, u.nickname')
+	->where('a.status', 1)
+	->order('a.id', 'desc')
+	->select();
+// 四参写法
+db('article')->alias('a')->leftJoin('user u', 'a.user_id', '=', 'u.id')->select();
+```
+
+表名会自动补前缀，别名会自动加反引号。`join / leftJoin / rightJoin / innerJoin / joinRaw` 都在。
+
+### 8.6 字段 / 分组 / 排序 / 分页
+
+
+
+```php
+db('article')
+	->field('cate_id, count(*) as total, max(views) as max_views')
+	->group('cate_id')
+	->having('count(*) > 2')
+	->order('total', 'desc')
+	->limit(10, 0)     // 长度在前，偏移在后
+	->select();
+```
+
+`order('views desc, id asc')` 和 `order('views', 'desc')` 都支持；`orderRaw()` 用于特殊写法。
+
+### 8.7 取数
+
+
+
+```php
+$one   = db('article')->where('id', 1)->find();      // 一行 | null
+$list  = db('article')->where('status', 1)->select();// 二维数组
+$ids   = db('article')->column('id');                // [1,2,3]
+$map   = db('article')->column('title', 'id');       // [1 => '标题1']
+$title = db('article')->where('id', 1)->value('title');
+$n     = db('article')->count();
+$sum   = db('article')->sum('views');
+```
+
+大数据量场景，别用 `select()` 全量拉：
+
+
+
+```php
+// 游标：一批一批取，内存平稳
+foreach(db('article')->cursor(1000) as $row){ /* ... */ }
+// 分块：返回 false 可提前结束
+db('article')->chunk(500, function($rows){
+	foreach($rows as $row){ /* ... */ }
+});
+// 逐行
+db('article')->each(function($row){ /* ... */ });
+```
+
+### 8.8 写入
+
+
+
+```php
+$id = db('article')->insert(array('title' => '标题', 'status' => 1)); // 返回自增 ID
+db('article')->insertAll($rows);                                     // 批量（自动 200 条一批）
+db('article')->where('id', 1)->update(array('title' => '新标题'));
+db('article')->where('id', 1)->increment('views', 1);
+db('article')->where('id', 1)->decrement('stock', 2);
+db('article')->updateOrInsert(array('id' => 1), array('title' => 'x')); // 有则更新无则插入
+db('article')->where('id', 1)->delete();
+db('article')->truncate();                                           // 危险操作
+```
+
+**保护**：`update()` / `delete()` 不带条件直接抛异常。确实要全表就显式写 `whereRaw('1 = 1')`。
+
+### 8.9 事务
+
+
+
+```php
+// 闭包式：异常自动回滚，正常自动提交
+\FastPHP\tools\Database::transaction(function($conn){
+	db('account')->where('id', 1)->decrement('money', 100);
+	db('account')->where('id', 2)->increment('money', 100);
+});
+// 手动式
+$q = db('account');
+$q->beginTransaction();
+try{
+	$q->where('id', 1)->decrement('money', 100);
+	$q->commit();
+}catch(\Throwable $e){
+	$q->rollback();
+	throw $e;
+}
+```
+
+嵌套事务自动用 `SAVEPOINT`，内层回滚不影响外层。
+
+### 8.10 调试 SQL
+
+
+
+```php
+echo db('article')->where('status', 1)->toSql();   // 带反引号的 SQL（值用 ? 占位）
+$q = db('article')->where('status', 1);
+$q->select();
+echo $q->getSql();        // 刚执行的 SQL
+print_r($q->getBindings()); // 绑定值
+// 本次请求所有 SQL（配合底部 trace 面板）
+print_r($GLOBALS['sql_log']);
+```
+
+开发期把 `FP_DEBUG`、`FP_SHOWERROR` 打开，页面底部会出现 trace 面板，列出 SQL、耗时、内存。
+
+
+
+***
+
+## 9. 模型 Model
+
+### 9.1 定义
+
+`app/models/article.php`：
+
+
+
+```php
+<?php
+class Article extends Model {
+	protected $table = 'article';   // 不写则按类名推断：Article -> article
+	protected $pk    = 'id';
+}
+```
+
+用起来：
+
+
+
+```php
+$m = model('article');               // 单例式取用
+$row = model('article')->find(1);    // 模型对象 | null
+$row = Article::find(1);             // 静态调用
+```
+
+`model()` 的加载顺序：`app/models/article.php` → `fastphp/models/article.php`。2.0 改成 app 优先，这样升级框架不会覆盖你的模型。
+
+模型类名就是文件名（驼峰首字母大写）：
+
+```php
+class Article extends Model {}      // app/models/article.php
+```
+
+取模型写短名：`model('article')` 与 `model('Article')` 等价。
+
+关联同理：`belongsTo('user')` 直接命中 `app/models/user.php` 里的 `class User`。
+
+### 9.2 获取器：读的时候加工
+
+
+
+```php
+class Article extends Model {
+	// 命名：get + 驼峰字段名 + Attr
+	public function getStatusAttr($value, $data){
+		$map = array(0 => '草稿', 1 => '已发布', 2 => '已下线');
+		return isset($map[$value]) ? $map[$value] : $value;
+	}
+	// 跨字段虚拟属性：数据库里没有 url 这一列
+	public function getUrlAttr($value, $data){
+		return '/article/'.$data['id'].'.html';
+	}
+}
+```
+
+
+
+```php
+$row = model('article')->find(1);
+echo $row->status;             // 已发布
+echo $row->url;                // /article/1.html
+echo $row->toArray()['status'];// 也走获取器
+```
+
+> 虚拟属性（库里没这一列）在 2.0 可用，1.x 不行。这是 2.0 修的一个坑。
+
+### 9.3 修改器：写的时候加工
+
+
+
+```php
+public function setTitleAttr($value, $data){
+	return trim($value);
+}
+public function setPasswordAttr($value, $data){
+	return password_hash($value, PASSWORD_DEFAULT);
+}
+```
+
+
+
+```php
+$m = model('article');
+$m->title = '  带空格的标题  ';   // 落库自动 trim
+$m->save();
+```
+
+### 9.4 字段映射
+
+应对「数据库叫 `cate_id`，前端想叫 `category_id`」：
+
+
+
+```php
+protected $map = array(
+	'cate_id'     => 'category_id',
+	'create_time' => 'created_at',
+);
+```
+
+
+
+```php
+$m->fill(array('category_id' => 3));  // 自动还原成 cate_id 落库
+echo $m->category_id;                 // 读时自动映射
+print_r($m->toArray());               // 输出用别名键
+```
+
+### 9.5 类型转换与 JSON 字段
+
+
+
+```php
+protected $casts = array(
+	'views'       => 'int',
+	'price'       => 'float',
+	'is_top'      => 'bool',
+	'create_time' => 'datetime',   // 时间戳 -> Y-m-d H:i:s
+	'config'      => 'json',
+);
+// 或者只标 JSON 列（等价于 casts = json）
+protected $json = array('extra', 'images');
+```
+
+
+
+```php
+$m->extra = array('a' => 1, 'b' => array(2, 3));  // 自动 json_encode 落库
+$m->save();
+echo $m->extra['b'][0];   // 2，读出时自动 json_decode
+```
+
+### 9.6 自动时间戳
+
+
+
+```php
+protected $autoWriteTimestamp = true;      // 开启
+protected $createTime = 'create_time';     // 新增时写
+protected $updateTime = 'update_time';     // 新增 + 更新都写
+protected $timestampType = 'int';          // int（默认）| datetime
+```
+
+也可以一行搞定类型：`protected $autoWriteTimestamp = 'datetime';`
+
+新增时不会覆盖已有的 `create_time`，只补空的。
+
+### 9.7 只读字段
+
+
+
+```php
+protected $readonly = array('create_time', 'user_id');
+```
+
+更新时这些字段会被剔除，防住「表单偷偷带 `user_id` 改文章归属」这类越权。
+
+### 9.8 搜索器
+
+把「关键词 / 状态 / 时间区间」这类筛选条件写进模型，控制器只负责传参：
+
+
+
+```php
+class Article extends Model {
+	public function searchTitleAttr($query, $value, $data){
+		if($value !== '' && !is_null($value)){
+			$query->where('title', 'like', '%'.$value.'%');
+		}
+	}
+	public function searchStatusAttr($query, $value, $data){
+		if($value !== '' && !is_null($value)){$query->where('status', $value);}
+	}
+	public function searchCreateTimeAttr($query, $value, $data){
+		if(!empty($value[0]) && !empty($value[1])){
+			$query->whereBetween('create_time', array(strtotime($value[0]), strtotime($value[1])));
+		}
+	}
+}
+```
+
+
+
+```php
+// 控制器
+$query = Article::withSearch(array('title', 'status'), $this->request()->param());
+$list  = $query->order('id', 'desc')->paginate(15);
+```
+
+空值不会生效，所以「用户没填就不筛选」是自动的。
+
+### 9.9 查询范围
+
+
+
+```php
+protected function scopePublished($query){
+	$query->where('status', 1);
+}
+protected function scopeCate($query, $cateId){
+	$query->where('cate_id', $cateId);
+}
+```
+
+三种调用方式：
+
+
+
+```php
+Article::scope('published')->select();      // 显式
+Article::published()->select();             // 静态魔法
+model('article')->published()->cate(2)->select();// 实例链式
+```
+
+### 9.10 模型事件
+
+
+
+```php
+class Article extends Model {
+	protected $event = array(
+		'before_insert' => 'fillSlug',
+		'after_insert'  => 'clearCache',
+	);
+	protected function fillSlug($model){
+		if(empty($model->slug)){$model->slug = md5($model->title);}
+	}
+	protected function clearCache($model){ /* ... */ }
+	// 也可以直接用方法名约定，不写 $event
+	protected function onBeforeUpdate($model){ /* ... */ }
+}
+```
+
+可用事件：`before_write`、`after_write`、`before_insert`、`after_insert`、`before_update`、`after_update`、`before_delete`、`after_delete`。
+
+### 9.11 软删除
+
+
+
+```php
+protected $softDelete = true;
+protected $deleteTime = 'delete_time';
+```
+
+> 表结构建议
+> `delete_time INT UNSIGNED NULL DEFAULT NULL`
+> （与 ThinkPHP 一致）。如果你的列是
+> `NOT NULL DEFAULT 0`
+> ，2.0 也兼容查询，但
+> `restore()`
+> 会失败 —— 迁移时把列改成可空。
+
+
+
+```php
+$m = model('article')->find(1);
+$m->delete();          // UPDATE ... SET delete_time = now()
+$m->trashed();         // true
+$m->restore();         // 恢复
+$m->forceDelete();     // 真删
+// 查询侧自动过滤
+model('article')->select();                  // delete_time IS NULL
+model('article')->withTrashed()->select();    // 含已删
+model('article')->onlyTrashed()->select();    // 只看已删
+```
+
+软删除条件拼在 `Query::buildWhere()` 里，`count()`、`paginate()`、关联查询都会自动带上，不用每处手写。
+
+### 9.12 延迟写入
+
+一次请求里要改很多行（浏览量、最后活跃时间），不想每次都发 SQL：
+
+
+
+```php
+$m = model('article')->find(1);
+$m->views = $m->views + 1;
+$m->lazySave();     // 进队列
+// 请求结束时自动 flush；也可以手动
+\FastPHP\tools\Model::flushLazy();
+```
+
+同一主键多次入队只保留最后一次，最终只写一条 SQL。失败会 `error_log`，不影响主流程。
+
+### 9.13 虚拟模型
+
+把「计算结果 / 外部接口 / 多表聚合」包装成模型的样子，享受获取器和 `toArray()`：
+
+
+
+```php
+class Stat extends Model {
+	protected $virtual = true;   // 没有数据表
+	public function dashboard(){
+		$m = new self();
+		$m->setRawData(array(
+			'user_total'    => 1024,
+			'article_total' => 5600,
+			'today_total'   => 38,
+		));
+		return $m;
+	}
+	public function getUserTotalAttr($value, $data){
+		return number_format($value);
+	}
+}
+```
+
+
+
+```php
+$stat = (new Stat())->dashboard();
+echo $stat->user_total;   // 1,024
+print_r($stat->toArray());
+```
+
+虚拟模型调用 `newQuery()` 会抛异常，从设计上就不允许它误操作数据库。
+
+### 9.14 实体模型与 save 的判定
+
+`find()` 出来的对象 `exists() === true`，`new` 出来的是 `false`。同一个 `save()` 靠这个状态决定 INSERT 还是 UPDATE：
+
+
+
+```php
+$m = new Article();
+$m->title = '新文章';
+$m->save();          // INSERT
+$m = Article::find(1);
+$m->title = '改标题';
+$m->save();          // UPDATE
+```
+
+### 9.15 在模型里校验
+
+
+
+```php
+$m = model('article');
+$m->fill($this->request()->param());
+if(!$m->validate(array(
+	'title'  => 'require|length:2,50',
+	'status' => 'require|in:0,1,2',
+))){
+	echo $m->error;   // 第一条错误信息
+	exit;
+}
+$m->save();
+```
+
+
+
+***
+
+### 9.16 数据集 Collection
+
+模型查询返回的不是裸数组，而是 `Collection`（数据集）：既能当数组用，也能链式加工。
+
+```php
+$list = Article::where('status', 1)->select();
+
+foreach($list as $item){          // 可迭代
+	echo $item->title;
+}
+count($list);                     // 可计数
+$list[0]->title;                  // 可按下标取
+$list->first();                   // 第一条
+$list->last();                    // 最后一条
+$list->isEmpty();                 // 是否为空
+```
+
+常用方法（除 `each` / `push` 外都返回新集合，不破坏原数据）：
+
+| 方法 | 说明 | 示例 |
+| --- | --- | --- |
+| `all()` / `toArray()` | 转成数组（模型会逐个 `toArray()`） | `$list->toArray()` |
+| `column('title')` | 取一列 | `$list->column('title')` |
+| `column('title', 'id')` | 取一列并以 id 为键 | `$list->column('title', 'id')` |
+| `map(闭包)` | 逐条转换 | `$list->map(function($m){ return $m->id; })` |
+| `filter(闭包)` | 过滤 | `$list->filter(function($m){ return $m->status == 1; })` |
+| `each(闭包)` | 逐条执行（就地） | `$list->each(function($m){ $m->hit(); })` |
+| `sum('view')` | 求和 | `$total = $list->sum('view')` |
+| `avg/max/min('view')` | 平均 / 最大 / 最小 | `$list->max('view')` |
+| `chunk(100, 闭包)` | 分批处理，导出大表时用 | `$list->chunk(100, function($part){ ... })` |
+| `merge(集合或数组)` | 合并 | `$list->merge($other)` |
+| `push($item)` | 追加一条 | `$list->push($m)` |
+| `where('status', 1)` | 在已取回的数据里筛 | `$list->where('status', 1)` |
+
+返回类型一览：
+
+| 调用 | 返回 |
+| --- | --- |
+| `Article::select()` / `Article::where(...)->select()` | `Collection` |
+| `Article::find(1)` | 模型对象，找不到为 `null` |
+| `db('article')->select()` | 数组（查询构造器层不做包装） |
+| `db('article')->find()` | 数组 |
+
+接口里直接输出：
+
+```php
+return json($list->toArray());        // 或者 json_encode($list)，集合实现了 JsonSerializable
+```
+
+## 10. 关联查询
+
+### 10.1 四种关联
+
+
+
+```php
+class Article extends Model {
+	// 文章 -> 作者：本表 user_id 指向 user.id
+	public function user(){
+		return $this->belongsTo('User', 'user_id', 'id');
+	}
+	// 文章 -> 评论：评论表 article_id 指向本表 id
+	public function comments(){
+		return $this->hasMany('Comment', 'article_id', 'id');
+	}
+	// 文章 -> 封面：一对一
+	public function cover(){
+		return $this->hasOne('Attach', 'article_id', 'id');
+	}
+	// 文章 <-> 标签：中间表 article_tag
+	public function tags(){
+		return $this->belongsToMany('Tag', 'article_tag', 'article_id', 'tag_id');
+	}
+}
+```
+
+`belongsTo('User', ...)` 里的 `User` 就是 `app/models/user.php` 中 `class User` 的类名；类名与文件名一致，不带 `Model` 后缀。
+
+框架只认这一种写法：写 `belongsTo('userModel')` 会直接抛「关联模型不存在」，不会有后缀回退。
+
+### 10.2 读取
+
+
+
+```php
+$row = model('article')->find(1);
+echo $row->user->nickname;      // 懒加载，第一次访问才发 SQL
+foreach($row->comments as $c){  // 返回 Collection
+	echo $c->content;
+}
+```
+
+### 10.3 预载：解决 N+1
+
+
+
+```php
+$list = model('article')->with(array('user', 'comments'))->select();
+foreach($list as $row){
+	echo $row->user->nickname;   // 已预载，零额外 SQL
+}
+```
+
+预载先收集所有父级主键，再用**一条** `IN` 查询把子数据捞回来。10 条文章从 1+20 条 SQL 降到 3 条。
+
+支持嵌套：`with(array('comments.user'))`。
+
+### 10.4 统计关联数量
+
+
+
+```php
+$list = model('article')->withCount(array('comments'))->select();
+foreach($list as $row){
+	echo $row->comments_count;
+}
+```
+
+### 10.5 关联写入（多对多）
+
+
+
+```php
+$article = model('article')->find(1);
+$article->tags()->attach(3);                        // 加一个
+$article->tags()->attach(4, array('sort' => 10));   // 带中间表附加字段
+$article->tags()->detach(3);                        // 去掉一个
+$article->tags()->detach();                         // 全清
+$article->tags()->sync(array(5, 6, 7));             // 对齐成这三条
+```
+
+### 10.6 什么时候用关联，什么时候用 join
+
+
+
+| 场景                          | 选择                             |
+| --------------------------- | ------------------------------ |
+| 列表页只要子表的一个字段（如作者昵称）         | `leftJoin` + `field`，一条 SQL 更省 |
+| 列表页要完整子对象、还要 `toArray()` 输出 | `with()` 预载                    |
+| 详情页只取一条                     | 懒加载就行                          |
+| 要按子表条件筛选主表                  | `join` 或 `whereExists`         |
+
+关联的优势是「代码语义清晰 + 自动转模型对象」，join 的优势是「一次网络往返」。别为了统一而统一。
+
+
+
+***
+
+## 11. 视图与模板
+
+### 11.1 两种布局
 
 
 
@@ -653,7 +1591,7 @@ $this->display('common/header.php');
 $this->display('article/detail');       // 相对 views/ 的路径
 ```
 
-### 6.2 模板里怎么取值
+### 11.2 模板里怎么取值
 
 所有 `assign()` 的变量都是控制器的属性，模板中通过 `$this->` 访问：
 
@@ -666,7 +1604,7 @@ $this->display('article/detail');       // 相对 views/ 的路径
 <?php } } ?>
 ```
 
-### 6.3 转义
+### 11.3 转义
 
 ** 所有用户输入输出到 HTML 前都要过 **`e()`：
 
@@ -684,7 +1622,7 @@ $this->display('article/detail');       // 相对 views/ 的路径
 define('FP_POST_FILTER', true);
 ```
 
-### 6.4 布局：一处配置，整站生效
+### 11.4 布局：一处配置，整站生效
 
 布局文件放在 `views/layouts/` 下。开启有四种层级，优先级从低到高：**全局配置 → 分组配置 → 控制器属性 → 模板声明**。
 
@@ -789,7 +1727,7 @@ views/
 
 多层继承最多 10 层，够用且能防住布局互相引用造成的死循环。
 
-### 6.5 区块：往布局的任意位置塞东西
+### 11.5 区块：往布局的任意位置塞东西
 
 `start()` 与 `stop()` 之间的一切内容都会被捕获成区块，布局里用 `section()` 输出。
 
@@ -813,7 +1751,7 @@ views/
 <?php } ?>
 ```
 
-### 6.6 片段：可复用的模板块
+### 11.6 片段：可复用的模板块
 
 ```php
 <?php $this->part('partials/nav'); ?>
@@ -827,7 +1765,7 @@ views/
 <?php $this->part('nav'); ?>
 ```
 
-### 6.7 换布局：整站一套，个别页面另一套
+### 11.7 换布局：整站一套，个别页面另一套
 
 ```php
 class Article extends Controller {
@@ -850,7 +1788,7 @@ class Article extends Controller {
 <?php $this->layout('main'); ?>
 ```
 
-### 6.8 不套布局：取一段 HTML 字符串
+### 11.8 不套布局：取一段 HTML 字符串
 
 接口里要返回一小段 HTML，不希望带整站骨架：
 
@@ -861,13 +1799,13 @@ $this->json(array('html' => $html));
 
 `fetch()` 第二个参数默认 `true`，行为与 `display()` 一致，区别只是返回字符串不直接输出。
 
-### 6.9 布局里能用哪些变量
+### 11.9 布局里能用哪些变量
 
 - 控制器 `assign()` 过的变量，都能用 `$this->变量名` 取；
 - 同时会被展开成裸变量，`$title`、`$intro` 也能直接用；
 - `$content` 是保留名，指向下一层的渲染结果，不要拿它存业务数据。
 
-### 6.10 为什么不引入模板引擎
+### 11.10 为什么不引入模板引擎
 
 - 零解析开销：`include` + 输出缓冲，编译结果还能被 opcache 缓存；
 - 零学习成本：`<?php ?>`、`foreach`、`if` 都是原生 PHP；
@@ -875,11 +1813,11 @@ $this->json(array('html' => $html));
 
 代价只有一个：模板里别写业务逻辑，查询和计算留在控制器。
 
-### 6.11 和业务方法重名会不会冲突
+### 11.11 和业务方法重名会不会冲突
 
 不会。`layout / start / stop / section / part / hasSection` 都是通过 `__call` 转发的，控制器里如果自己定义了同名方法，PHP 会优先用你自己的那个，框架既不覆盖也不报错。
 
-### 6.12 视图相关写法速查
+### 11.12 视图相关写法速查
 
 | 写法 | 写在哪 | 作用 |
 | --- | --- | --- |
@@ -898,711 +1836,9 @@ $this->json(array('html' => $html));
 
 ---
 
-## 7. 数据库与查询构造器
+## 12. 验证器 Validate
 
-### 7.1 连接是懒加载的
-
-
-
-```php
-db('article');               // 什么都没执行，不会连库
-db('article')->count();      // 这时才 new PDO
-```
-
-连接参数固定：`ERRMODE_EXCEPTION`、`FETCH_ASSOC`、`EMULATE_PREPARES = false`（真预处理）。
-
-### 7.2 取查询对象
-
-
-
-```php
-db('article');                // 默认连接 db
-db('article', 'db_log');      // 指定连接（配置里的键名）
-db('article')->alias('a');    // 表别名用 alias()
-```
-
-> 第二个参数是
-> **连接名**
-> ，不是别名。想要别名请用
-> `alias()`
-> 。
-
-### 7.3 条件：三种写法
-
-
-
-```php
-// ① 关联数组 + 运算符 DSL
-db('article')->where(array(
-	'status'      => 1,
-	'views'       => array('>=' => 100, '<=' => 500),   // 同字段多运算符自动加括号
-	'title'       => array('like' => '%php%'),
-	'cate_id'     => array('in' => array(1, 2, 3)),
-	'deleted_at'  => array('null' => true),
-	'create_time' => array('between' => array(1600000000, 1700000000)),
-	'level'       => array(1, 2, 3),                    // 列表 = IN
-))->select();
-// ② 字段 / 运算符 / 值
-db('article')->where('status', 1)->where('views', '>=', 100)->select();
-db('article')->where('id', 'in', array(1, 2, 3))->select();
-// ③ 原生 + 绑定
-db('article')->where('id = ? and status = ?', array(1, 1))->find();
-```
-
-支持的运算符：`= != <> > >= < <= like not like in not in between not between is null is not null`，别名 `eq neq ne gt egt lt elt`。
-
-### 7.4 条件分组与动态筛选
-
-
-
-```php
-// 括号分组：WHERE status = 1 AND ( user_id = 5 OR is_top = 1 )
-db('article')
-	->where('status', 1)
-	->whereGroup(function($q){
-		$q->where('user_id', 5)->orWhere('is_top', 1);
-	})
-	->select();
-// 动态追加：条件成立才加
-db('article')
-	->when($keyword !== '', function($q) use ($keyword){
-		$q->where('title', 'like', '%'.$keyword.'%');
-	})
-	->when($cateId > 0, function($q) use ($cateId){
-		$q->where('cate_id', $cateId);
-	})
-	->select();
-```
-
-### 7.5 联表
-
-
-
-```php
-db('article')->alias('a')
-	->leftJoin('user u', 'a.user_id = u.id')
-	->field('a.id, a.title, u.nickname')
-	->where('a.status', 1)
-	->order('a.id', 'desc')
-	->select();
-// 四参写法
-db('article')->alias('a')->leftJoin('user u', 'a.user_id', '=', 'u.id')->select();
-```
-
-表名会自动补前缀，别名会自动加反引号。`join / leftJoin / rightJoin / innerJoin / joinRaw` 都在。
-
-### 7.6 字段 / 分组 / 排序 / 分页
-
-
-
-```php
-db('article')
-	->field('cate_id, count(*) as total, max(views) as max_views')
-	->group('cate_id')
-	->having('count(*) > 2')
-	->order('total', 'desc')
-	->limit(10, 0)     // 长度在前，偏移在后
-	->select();
-```
-
-`order('views desc, id asc')` 和 `order('views', 'desc')` 都支持；`orderRaw()` 用于特殊写法。
-
-### 7.7 取数
-
-
-
-```php
-$one   = db('article')->where('id', 1)->find();      // 一行 | null
-$list  = db('article')->where('status', 1)->select();// 二维数组
-$ids   = db('article')->column('id');                // [1,2,3]
-$map   = db('article')->column('title', 'id');       // [1 => '标题1']
-$title = db('article')->where('id', 1)->value('title');
-$n     = db('article')->count();
-$sum   = db('article')->sum('views');
-```
-
-大数据量场景，别用 `select()` 全量拉：
-
-
-
-```php
-// 游标：一批一批取，内存平稳
-foreach(db('article')->cursor(1000) as $row){ /* ... */ }
-// 分块：返回 false 可提前结束
-db('article')->chunk(500, function($rows){
-	foreach($rows as $row){ /* ... */ }
-});
-// 逐行
-db('article')->each(function($row){ /* ... */ });
-```
-
-### 7.8 写入
-
-
-
-```php
-$id = db('article')->insert(array('title' => '标题', 'status' => 1)); // 返回自增 ID
-db('article')->insertAll($rows);                                     // 批量（自动 200 条一批）
-db('article')->where('id', 1)->update(array('title' => '新标题'));
-db('article')->where('id', 1)->increment('views', 1);
-db('article')->where('id', 1)->decrement('stock', 2);
-db('article')->updateOrInsert(array('id' => 1), array('title' => 'x')); // 有则更新无则插入
-db('article')->where('id', 1)->delete();
-db('article')->truncate();                                           // 危险操作
-```
-
-**保护**：`update()` / `delete()` 不带条件直接抛异常。确实要全表就显式写 `whereRaw('1 = 1')`。
-
-### 7.9 事务
-
-
-
-```php
-// 闭包式：异常自动回滚，正常自动提交
-\FastPHP\tools\Database::transaction(function($conn){
-	db('account')->where('id', 1)->decrement('money', 100);
-	db('account')->where('id', 2)->increment('money', 100);
-});
-// 手动式
-$q = db('account');
-$q->beginTransaction();
-try{
-	$q->where('id', 1)->decrement('money', 100);
-	$q->commit();
-}catch(\Throwable $e){
-	$q->rollback();
-	throw $e;
-}
-```
-
-嵌套事务自动用 `SAVEPOINT`，内层回滚不影响外层。
-
-### 7.10 调试 SQL
-
-
-
-```php
-echo db('article')->where('status', 1)->toSql();   // 带反引号的 SQL（值用 ? 占位）
-$q = db('article')->where('status', 1);
-$q->select();
-echo $q->getSql();        // 刚执行的 SQL
-print_r($q->getBindings()); // 绑定值
-// 本次请求所有 SQL（配合底部 trace 面板）
-print_r($GLOBALS['sql_log']);
-```
-
-开发期把 `FP_DEBUG`、`FP_SHOWERROR` 打开，页面底部会出现 trace 面板，列出 SQL、耗时、内存。
-
-
-
-***
-
-## 8. 模型 Model
-
-### 8.1 定义
-
-`app/models/article.php`：
-
-
-
-```php
-<?php
-class Article extends Model {
-	protected $table = 'article';   // 不写则按类名推断：Article -> article
-	protected $pk    = 'id';
-}
-```
-
-用起来：
-
-
-
-```php
-$m = model('article');               // 单例式取用
-$row = model('article')->find(1);    // 模型对象 | null
-$row = Article::find(1);             // 静态调用
-```
-
-`model()` 的加载顺序：`app/models/article.php` → `fastphp/models/article.php`。2.0 改成 app 优先，这样升级框架不会覆盖你的模型。
-
-模型类名就是文件名（驼峰首字母大写）：
-
-```php
-class Article extends Model {}      // app/models/article.php
-```
-
-取模型写短名：`model('article')` 与 `model('Article')` 等价。
-
-关联同理：`belongsTo('user')` 直接命中 `app/models/user.php` 里的 `class User`。
-
-### 8.2 获取器：读的时候加工
-
-
-
-```php
-class Article extends Model {
-	// 命名：get + 驼峰字段名 + Attr
-	public function getStatusAttr($value, $data){
-		$map = array(0 => '草稿', 1 => '已发布', 2 => '已下线');
-		return isset($map[$value]) ? $map[$value] : $value;
-	}
-	// 跨字段虚拟属性：数据库里没有 url 这一列
-	public function getUrlAttr($value, $data){
-		return '/article/'.$data['id'].'.html';
-	}
-}
-```
-
-
-
-```php
-$row = model('article')->find(1);
-echo $row->status;             // 已发布
-echo $row->url;                // /article/1.html
-echo $row->toArray()['status'];// 也走获取器
-```
-
-> 虚拟属性（库里没这一列）在 2.0 可用，1.x 不行。这是 2.0 修的一个坑。
-
-### 8.3 修改器：写的时候加工
-
-
-
-```php
-public function setTitleAttr($value, $data){
-	return trim($value);
-}
-public function setPasswordAttr($value, $data){
-	return password_hash($value, PASSWORD_DEFAULT);
-}
-```
-
-
-
-```php
-$m = model('article');
-$m->title = '  带空格的标题  ';   // 落库自动 trim
-$m->save();
-```
-
-### 8.4 字段映射
-
-应对「数据库叫 `cate_id`，前端想叫 `category_id`」：
-
-
-
-```php
-protected $map = array(
-	'cate_id'     => 'category_id',
-	'create_time' => 'created_at',
-);
-```
-
-
-
-```php
-$m->fill(array('category_id' => 3));  // 自动还原成 cate_id 落库
-echo $m->category_id;                 // 读时自动映射
-print_r($m->toArray());               // 输出用别名键
-```
-
-### 8.5 类型转换与 JSON 字段
-
-
-
-```php
-protected $casts = array(
-	'views'       => 'int',
-	'price'       => 'float',
-	'is_top'      => 'bool',
-	'create_time' => 'datetime',   // 时间戳 -> Y-m-d H:i:s
-	'config'      => 'json',
-);
-// 或者只标 JSON 列（等价于 casts = json）
-protected $json = array('extra', 'images');
-```
-
-
-
-```php
-$m->extra = array('a' => 1, 'b' => array(2, 3));  // 自动 json_encode 落库
-$m->save();
-echo $m->extra['b'][0];   // 2，读出时自动 json_decode
-```
-
-### 8.6 自动时间戳
-
-
-
-```php
-protected $autoWriteTimestamp = true;      // 开启
-protected $createTime = 'create_time';     // 新增时写
-protected $updateTime = 'update_time';     // 新增 + 更新都写
-protected $timestampType = 'int';          // int（默认）| datetime
-```
-
-也可以一行搞定类型：`protected $autoWriteTimestamp = 'datetime';`
-
-新增时不会覆盖已有的 `create_time`，只补空的。
-
-### 8.7 只读字段
-
-
-
-```php
-protected $readonly = array('create_time', 'user_id');
-```
-
-更新时这些字段会被剔除，防住「表单偷偷带 `user_id` 改文章归属」这类越权。
-
-### 8.8 搜索器
-
-把「关键词 / 状态 / 时间区间」这类筛选条件写进模型，控制器只负责传参：
-
-
-
-```php
-class Article extends Model {
-	public function searchTitleAttr($query, $value, $data){
-		if($value !== '' && !is_null($value)){
-			$query->where('title', 'like', '%'.$value.'%');
-		}
-	}
-	public function searchStatusAttr($query, $value, $data){
-		if($value !== '' && !is_null($value)){$query->where('status', $value);}
-	}
-	public function searchCreateTimeAttr($query, $value, $data){
-		if(!empty($value[0]) && !empty($value[1])){
-			$query->whereBetween('create_time', array(strtotime($value[0]), strtotime($value[1])));
-		}
-	}
-}
-```
-
-
-
-```php
-// 控制器
-$query = Article::withSearch(array('title', 'status'), $this->request()->param());
-$list  = $query->order('id', 'desc')->paginate(15);
-```
-
-空值不会生效，所以「用户没填就不筛选」是自动的。
-
-### 8.9 查询范围
-
-
-
-```php
-protected function scopePublished($query){
-	$query->where('status', 1);
-}
-protected function scopeCate($query, $cateId){
-	$query->where('cate_id', $cateId);
-}
-```
-
-三种调用方式：
-
-
-
-```php
-Article::scope('published')->select();      // 显式
-Article::published()->select();             // 静态魔法
-model('article')->published()->cate(2)->select();// 实例链式
-```
-
-### 8.10 模型事件
-
-
-
-```php
-class Article extends Model {
-	protected $event = array(
-		'before_insert' => 'fillSlug',
-		'after_insert'  => 'clearCache',
-	);
-	protected function fillSlug($model){
-		if(empty($model->slug)){$model->slug = md5($model->title);}
-	}
-	protected function clearCache($model){ /* ... */ }
-	// 也可以直接用方法名约定，不写 $event
-	protected function onBeforeUpdate($model){ /* ... */ }
-}
-```
-
-可用事件：`before_write`、`after_write`、`before_insert`、`after_insert`、`before_update`、`after_update`、`before_delete`、`after_delete`。
-
-### 8.11 软删除
-
-
-
-```php
-protected $softDelete = true;
-protected $deleteTime = 'delete_time';
-```
-
-> 表结构建议
-> `delete_time INT UNSIGNED NULL DEFAULT NULL`
-> （与 ThinkPHP 一致）。如果你的列是
-> `NOT NULL DEFAULT 0`
-> ，2.0 也兼容查询，但
-> `restore()`
-> 会失败 —— 迁移时把列改成可空。
-
-
-
-```php
-$m = model('article')->find(1);
-$m->delete();          // UPDATE ... SET delete_time = now()
-$m->trashed();         // true
-$m->restore();         // 恢复
-$m->forceDelete();     // 真删
-// 查询侧自动过滤
-model('article')->select();                  // delete_time IS NULL
-model('article')->withTrashed()->select();    // 含已删
-model('article')->onlyTrashed()->select();    // 只看已删
-```
-
-软删除条件拼在 `Query::buildWhere()` 里，`count()`、`paginate()`、关联查询都会自动带上，不用每处手写。
-
-### 8.12 延迟写入
-
-一次请求里要改很多行（浏览量、最后活跃时间），不想每次都发 SQL：
-
-
-
-```php
-$m = model('article')->find(1);
-$m->views = $m->views + 1;
-$m->lazySave();     // 进队列
-// 请求结束时自动 flush；也可以手动
-\FastPHP\tools\Model::flushLazy();
-```
-
-同一主键多次入队只保留最后一次，最终只写一条 SQL。失败会 `error_log`，不影响主流程。
-
-### 8.13 虚拟模型
-
-把「计算结果 / 外部接口 / 多表聚合」包装成模型的样子，享受获取器和 `toArray()`：
-
-
-
-```php
-class Stat extends Model {
-	protected $virtual = true;   // 没有数据表
-	public function dashboard(){
-		$m = new self();
-		$m->setRawData(array(
-			'user_total'    => 1024,
-			'article_total' => 5600,
-			'today_total'   => 38,
-		));
-		return $m;
-	}
-	public function getUserTotalAttr($value, $data){
-		return number_format($value);
-	}
-}
-```
-
-
-
-```php
-$stat = (new Stat())->dashboard();
-echo $stat->user_total;   // 1,024
-print_r($stat->toArray());
-```
-
-虚拟模型调用 `newQuery()` 会抛异常，从设计上就不允许它误操作数据库。
-
-### 8.14 实体模型与 save 的判定
-
-`find()` 出来的对象 `exists() === true`，`new` 出来的是 `false`。同一个 `save()` 靠这个状态决定 INSERT 还是 UPDATE：
-
-
-
-```php
-$m = new Article();
-$m->title = '新文章';
-$m->save();          // INSERT
-$m = Article::find(1);
-$m->title = '改标题';
-$m->save();          // UPDATE
-```
-
-### 8.15 在模型里校验
-
-
-
-```php
-$m = model('article');
-$m->fill($this->request()->param());
-if(!$m->validate(array(
-	'title'  => 'require|length:2,50',
-	'status' => 'require|in:0,1,2',
-))){
-	echo $m->error;   // 第一条错误信息
-	exit;
-}
-$m->save();
-```
-
-
-
-***
-
-### 8.16 数据集 Collection
-
-模型查询返回的不是裸数组，而是 `Collection`（数据集）：既能当数组用，也能链式加工。
-
-```php
-$list = Article::where('status', 1)->select();
-
-foreach($list as $item){          // 可迭代
-	echo $item->title;
-}
-count($list);                     // 可计数
-$list[0]->title;                  // 可按下标取
-$list->first();                   // 第一条
-$list->last();                    // 最后一条
-$list->isEmpty();                 // 是否为空
-```
-
-常用方法（除 `each` / `push` 外都返回新集合，不破坏原数据）：
-
-| 方法 | 说明 | 示例 |
-| --- | --- | --- |
-| `all()` / `toArray()` | 转成数组（模型会逐个 `toArray()`） | `$list->toArray()` |
-| `column('title')` | 取一列 | `$list->column('title')` |
-| `column('title', 'id')` | 取一列并以 id 为键 | `$list->column('title', 'id')` |
-| `map(闭包)` | 逐条转换 | `$list->map(function($m){ return $m->id; })` |
-| `filter(闭包)` | 过滤 | `$list->filter(function($m){ return $m->status == 1; })` |
-| `each(闭包)` | 逐条执行（就地） | `$list->each(function($m){ $m->hit(); })` |
-| `sum('view')` | 求和 | `$total = $list->sum('view')` |
-| `avg/max/min('view')` | 平均 / 最大 / 最小 | `$list->max('view')` |
-| `chunk(100, 闭包)` | 分批处理，导出大表时用 | `$list->chunk(100, function($part){ ... })` |
-| `merge(集合或数组)` | 合并 | `$list->merge($other)` |
-| `push($item)` | 追加一条 | `$list->push($m)` |
-| `where('status', 1)` | 在已取回的数据里筛 | `$list->where('status', 1)` |
-
-返回类型一览：
-
-| 调用 | 返回 |
-| --- | --- |
-| `Article::select()` / `Article::where(...)->select()` | `Collection` |
-| `Article::find(1)` | 模型对象，找不到为 `null` |
-| `db('article')->select()` | 数组（查询构造器层不做包装） |
-| `db('article')->find()` | 数组 |
-
-接口里直接输出：
-
-```php
-return json($list->toArray());        // 或者 json_encode($list)，集合实现了 JsonSerializable
-```
-
-## 9. 关联查询
-
-### 9.1 四种关联
-
-
-
-```php
-class Article extends Model {
-	// 文章 -> 作者：本表 user_id 指向 user.id
-	public function user(){
-		return $this->belongsTo('User', 'user_id', 'id');
-	}
-	// 文章 -> 评论：评论表 article_id 指向本表 id
-	public function comments(){
-		return $this->hasMany('Comment', 'article_id', 'id');
-	}
-	// 文章 -> 封面：一对一
-	public function cover(){
-		return $this->hasOne('Attach', 'article_id', 'id');
-	}
-	// 文章 <-> 标签：中间表 article_tag
-	public function tags(){
-		return $this->belongsToMany('Tag', 'article_tag', 'article_id', 'tag_id');
-	}
-}
-```
-
-`belongsTo('User', ...)` 里的 `User` 就是 `app/models/user.php` 中 `class User` 的类名；类名与文件名一致，不带 `Model` 后缀。
-
-框架只认这一种写法：写 `belongsTo('userModel')` 会直接抛「关联模型不存在」，不会有后缀回退。
-
-### 9.2 读取
-
-
-
-```php
-$row = model('article')->find(1);
-echo $row->user->nickname;      // 懒加载，第一次访问才发 SQL
-foreach($row->comments as $c){  // 返回 Collection
-	echo $c->content;
-}
-```
-
-### 9.3 预载：解决 N+1
-
-
-
-```php
-$list = model('article')->with(array('user', 'comments'))->select();
-foreach($list as $row){
-	echo $row->user->nickname;   // 已预载，零额外 SQL
-}
-```
-
-预载先收集所有父级主键，再用**一条** `IN` 查询把子数据捞回来。10 条文章从 1+20 条 SQL 降到 3 条。
-
-支持嵌套：`with(array('comments.user'))`。
-
-### 9.4 统计关联数量
-
-
-
-```php
-$list = model('article')->withCount(array('comments'))->select();
-foreach($list as $row){
-	echo $row->comments_count;
-}
-```
-
-### 9.5 关联写入（多对多）
-
-
-
-```php
-$article = model('article')->find(1);
-$article->tags()->attach(3);                        // 加一个
-$article->tags()->attach(4, array('sort' => 10));   // 带中间表附加字段
-$article->tags()->detach(3);                        // 去掉一个
-$article->tags()->detach();                         // 全清
-$article->tags()->sync(array(5, 6, 7));             // 对齐成这三条
-```
-
-### 9.6 什么时候用关联，什么时候用 join
-
-
-
-| 场景                          | 选择                             |
-| --------------------------- | ------------------------------ |
-| 列表页只要子表的一个字段（如作者昵称）         | `leftJoin` + `field`，一条 SQL 更省 |
-| 列表页要完整子对象、还要 `toArray()` 输出 | `with()` 预载                    |
-| 详情页只取一条                     | 懒加载就行                          |
-| 要按子表条件筛选主表                  | `join` 或 `whereExists`         |
-
-关联的优势是「代码语义清晰 + 自动转模型对象」，join 的优势是「一次网络往返」。别为了统一而统一。
-
-
-
-***
-
-## 10. 验证器 Validate
-
-### 10.1 基础用法
+### 12.1 基础用法
 
 
 ```php
@@ -1619,7 +1855,7 @@ if(!$validate->check($data)){
 print_r($validate->getErrors());           // 全部（需 batch）
 ```
 
-### 10.2 规则表
+### 12.2 规则表
 
 
 
@@ -1642,7 +1878,7 @@ print_r($validate->getErrors());           // 全部（需 batch）
 | `regex:/^\d+$/`                                    | 自定义正则                  |
 | `unique:table,field,except_id`                     | 数据库唯一性                 |
 
-### 10.3 场景验证
+### 12.3 场景验证
 
 
 
@@ -1655,7 +1891,7 @@ $validate = validate(array(
 $validate->check($data);
 ```
 
-### 10.4 自定义消息
+### 12.4 自定义消息
 
 
 
@@ -1675,7 +1911,7 @@ $validate = validate(
 
 支持 `字段.规则` 两级消息，也支持只写字段名做通配。
 
-### 10.5 批量收集
+### 12.5 批量收集
 
 
 
@@ -1684,7 +1920,7 @@ $validate->batch(true)->check($data);
 $errors = $validate->getErrors();   // 一次性拿到所有错误
 ```
 
-### 10.6 闭包规则
+### 12.6 闭包规则
 
 
 
@@ -1698,7 +1934,7 @@ $validate = validate(array(
 
 返回 `true` 通过；返回字符串则作为错误提示（2.0 修了这里 ——1.x 会把字符串当 `true`）。
 
-### 10.7 唯一性校验
+### 12.7 唯一性校验
 
 
 
@@ -1711,7 +1947,7 @@ $validate = validate(array(
 
 `unique:表名,字段名,排除值,排除字段`。表名写的是**去掉前缀**的逻辑名（前缀由配置自动补）。
 
-### 10.8 实战：统一的表单验证方法
+### 12.8 实战：统一的表单验证方法
 
 
 
@@ -1753,90 +1989,9 @@ class Article extends Base {
 
 ***
 
-## 11. 请求与响应
+## 13. 缓存
 
-### 11.1 Request
-
-
-
-```php
-$request = request();      // 单例
-// 判断
-$request->method();        // GET / POST / PUT ...
-$request->isGet(); $request->isPost(); $request->isAjax(); $request->isJson();
-$request->isMobile();
-// 取值（param 的优先级：路由 > JSON > POST > GET）
-$request->param('id', 0);
-$request->get('page', 1);
-$request->post('title');
-$request->json('data.items.0.id');   // 支持点语法
-$request->cookie('token');
-$request->server('HTTP_HOST');
-$request->header('X-Token');
-$request->file('avatar');
-// 过滤
-$data = $request->only(array('title', 'content'));   // 只要这几个
-$data = $request->except(array('csrf_token'));       // 排除这几个
-$request->has('id');
-// 环境
-$request->ip();
-$request->url();
-$request->pathinfo();
-```
-
-统一过滤器（去掉所有首尾空格）：
-
-
-
-```php
-$request->setFilter(function($value){
-	return is_string($value) ? trim($value) : $value;
-});
-```
-
-### 11.2 Response
-
-
-
-```php
-Response::json(array('code' => 0, 'data' => $list));   // 中文不转义
-Response::html('<h1>hi</h1>');
-Response::text('plain');
-Response::redirect('/login', 302);
-Response::download('/path/file.zip', '导出.zip');
-// 链式
-$r = Response::make('x', 201, array('X-Trace' => 'abc'))->header('X-Foo', 'bar');
-$r->getCode(); $r->getHeaders(); $r->getContent();
-$r->send();        // 输出并 exit
-$r->send(false);   // 输出但不 exit
-```
-
-### 11.3 接口返回的统一格式
-
-建议全站统一成：
-
-
-
-```json
-{"code":0,"msg":"ok","data":{...}}
-```
-
-
-
-```php
-$this->success('ok', $data);          // {"code":0,"msg":"ok","data":...}
-$this->error('参数错误');              // {"code":1,"msg":"参数错误","data":null}
-```
-
-前端只需要判断 `code === 0`，不用关心 HTTP 200 还是 500 混用。
-
-
-
-***
-
-## 12. 缓存
-
-### 12.1 配置
+### 13.1 配置
 
 
 
@@ -1852,7 +2007,7 @@ $this->error('参数错误');              // {"code":1,"msg":"参数错误","da
 'allowCacheType' => array('file', 'memcache', 'redis'),
 ```
 
-### 12.2 控制器里用
+### 13.2 控制器里用
 
 
 
@@ -1880,7 +2035,7 @@ private function queryList(){
 
 * `$isSuper`：是否把当前控制器 / 方法名拼进键名（默认拼，避免不同页面互相覆盖）
 
-### 12.3 清理
+### 13.3 清理
 
 
 
@@ -1891,7 +2046,7 @@ $this->clearCache();                  // 清全部（慎用，会清掉整个前
 
 模型里也有同名 `cache()` / `removeCache()`，语义一致，区别是模型版直接返回数据而不是赋属性。
 
-### 12.4 模型里用
+### 13.4 模型里用
 
 
 
@@ -1906,7 +2061,7 @@ class Article extends Model {
 }
 ```
 
-### 12.5 调试时关掉缓存
+### 13.5 调试时关掉缓存
 
 入口里：
 
@@ -1922,9 +2077,9 @@ define('FP_CLOSE_CACHE', true);
 
 ***
 
-## 13. 分页
+## 14. 分页
 
-### 13.1 两种写法
+### 14.1 两种写法
 
 **新式（推荐）**：
 
@@ -1950,7 +2105,7 @@ $result['pager'];   // 分页对象
 list($data, $pager) = db('article')->page(15)->select();
 ```
 
-### 13.2 `page()` 的两种语义
+### 14.2 `page()` 的两种语义
 
 
 
@@ -1961,7 +2116,7 @@ db('article')->page(2, 15)->select();     // 第 2 页每页 15 条 → 直接�
 
 双参形态页码是你指定的，所以不再返回分页对象。
 
-### 13.3 输出分页 HTML
+### 14.3 输出分页 HTML
 
 
 
@@ -1971,7 +2126,7 @@ echo $pager->pager();
 
 样式在 `fastphp/tools/page.php` 里，想改外观就改这个文件的 HTML 片段，或者自己按 `page` / `pages` / `total` 拼。
 
-### 13.4 GROUP BY 场景的总数
+### 14.4 GROUP BY 场景的总数
 
 1.x 在 `group by` 时 `count()` 会算错。2.0 改成「包一层子查询再 count」，所以：
 
@@ -1986,13 +2141,13 @@ $r['total'];   // 分类数，正确
 
 ***
 
-## 14. 权限控制 Access
+## 15. 权限控制 Access
 
 `FastPHP\tools\Access`，全局别名 `Access`。
 
 它管四件事：谁登录了、这个用户能不能做这件事、表单是不是本站发的、这个 IP 让不让进。设计上参考了 Typecho 的 `Typecho_Access`，但实现是独立的，没有引入任何依赖。
 
-### 14.1 配置
+### 15.1 配置
 
 `app/config.php`（或全局 `fastphp/config.php`）：
 
@@ -2023,7 +2178,7 @@ $r['total'];   // 分类数，正确
 
 完整默认值在 `fastphp/config.php` 的 `access` 段里，`app/config.php` 只写要改的部分即可（会递归合并）。
 
-### 14.2 登录与退出
+### 15.2 登录与退出
 
 ```php
 $access = access();          // 函数形式
@@ -2059,7 +2214,7 @@ $access->rights();    // 当前组的权限数组
 $access->isSuper();   // 是否超级组
 ```
 
-### 14.3 权限判断
+### 15.3 权限判断
 
 规则语法：
 
@@ -2090,7 +2245,7 @@ if($this->access()->can('post.add')){ ... }
 | 未登录，且规则是 `*` | HTTP 401 |
 | 普通页面请求 | 跳 `loginUrl` / `denyUrl`；都没配就抛 FastException 走错误页 |
 
-### 14.4 控制器自动鉴权
+### 15.4 控制器自动鉴权
 
 不想在每个方法里写 check，就在控制器顶部声明 `$authRules`：
 
@@ -2111,7 +2266,7 @@ class Article extends Controller {
 
 鉴权在 `__init()` 里执行。覆写 `__init()` 时要先写自己的逻辑再 `parent::__init()`，否则自己的代码会跑在鉴权之前。
 
-### 14.5 CSRF token
+### 15.5 CSRF token
 
 开启 `'token' => true` 后，POST 请求都要带 token。
 
@@ -2146,7 +2301,7 @@ X-CSRF-Token: <token>
 X-Token:      <token>
 ```
 
-### 14.6 资源归属
+### 15.6 资源归属
 
 改别人的文章、删别人的评论，这类判断用 `checkOwner()`：
 
@@ -2164,7 +2319,7 @@ $this->access()->checkOwner($row['user_id'], '不能编辑他人的文章');
 $this->access()->checkOwner($row['user_id'], null, 'post.edit');
 ```
 
-### 14.7 IP 限制
+### 15.7 IP 限制
 
 ```php
 'ipDeny'  => array('1.2.3.4', '9.9.*'),
@@ -2179,7 +2334,7 @@ $this->access()->checkIp();   // 不通过直接 403
 
 注意 `ipAllow` 非空就等于「只允许这些网段」，适合后台、内网接口；它和 `ipDeny` 是先后两道关，先查黑名单，再查白名单。
 
-### 14.8 权限存数据库
+### 15.8 权限存数据库
 
 权限多了以后写在配置里不好维护，可以建一张用户组表：
 
@@ -2202,11 +2357,11 @@ CREATE TABLE fp_usergroup (
 
 `rights` 字段用逗号或竖线分隔，支持 `post.*` 通配；`allow_ip` 用逗号分隔，会并入 IP 白名单。
 
-### 14.9 和 set_token() 的关系
+### 15.9 和 set_token() 的关系
 
 框架另有一对单 cookie token 函数 `set_token()` / `get_token()`：不分动作、不设有效期、用完即删，适合简单表单。需要按动作隔离、带有效期、可一次性消费时用 `Access` 的 `token()` / `checkToken()`。
 
-### 14.10 一个完整的登录控制器
+### 15.10 一个完整的登录控制器
 
 ```php
 class Login extends Controller {
@@ -2245,9 +2400,9 @@ class Login extends Controller {
 
 ***
 
-## 15. 安全实践
+## 16. 安全实践
 
-### 15.1 SQL 注入
+### 16.1 SQL 注入
 
 
 
@@ -2272,7 +2427,7 @@ db('article')->where('id', (int)$_GET['id']);
 db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 ```
 
-### 15.2 XSS
+### 16.2 XSS
 
 输出到 HTML 一律 `e()`：
 
@@ -2284,7 +2439,7 @@ db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 
 不要把 1.x 的 `FP_POST_FILTER` 当成主要防线 —— 它会破坏数据（把引号删掉），只在遗留项目里开。
 
-### 15.3 CSRF
+### 16.3 CSRF
 
 框架没内置 CSRF 中间件（保持轻量），但提供了 token 助手：
 
@@ -2299,7 +2454,7 @@ if(!hash_equals(getToken(), (string)$this->request()->post('_token'))){
 }
 ```
 
-### 15.4 上传
+### 16.4 上传
 
 
 
@@ -2328,7 +2483,7 @@ location ^~ /uploads/ {
 }
 ```
 
-### 15.5 越权
+### 16.5 越权
 
 用模型的 `$readonly` 挡住批量赋值里的敏感字段：
 
@@ -2351,9 +2506,9 @@ if($article->user_id != $_SESSION['uid']){$this->error('无权操作');}
 
 ***
 
-## 16. 性能实践
+## 17. 性能实践
 
-### 16.1 别在循环里查库
+### 17.1 别在循环里查库
 
 
 
@@ -2368,7 +2523,7 @@ $list = model('article')->with(array('user'))->select();
 $users = db('user')->whereIn('id', array_column($list, 'user_id'))->column('nickname', 'id');
 ```
 
-### 16.2 大数据量
+### 17.2 大数据量
 
 
 
@@ -2378,11 +2533,11 @@ $users = db('user')->whereIn('id', array_column($list, 'user_id'))->column('nick
 
 * 只取需要的列：`field('id, title')`
 
-### 16.3 延迟写入
+### 17.3 延迟写入
 
 浏览量、最后活跃时间这类「允许最终一致」的写操作，用 `lazySave()` 合并成一次 UPDATE。
 
-### 16.4 缓存策略
+### 17.4 缓存策略
 
 
 
@@ -2393,7 +2548,7 @@ $users = db('user')->whereIn('id', array_column($list, 'user_id'))->column('nick
 | 详情页           | 缓存 10 分钟，更新时 `removeCache()` |
 | 用户 session 相关 | 不缓存                          |
 
-### 16.5 OPcache
+### 17.5 OPcache
 
 生产环境务必开：
 
@@ -2407,7 +2562,7 @@ opcache.max_accelerated_files=10000
 opcache.validate_timestamps=0   ; 上线后关掉，改代码要 reload
 ```
 
-### 16.6 索引
+### 17.6 索引
 
 框架帮你写出正确的 SQL，但索引得自己建。常见：
 
@@ -2423,9 +2578,9 @@ ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 
 ***
 
-## 17. 部署上线
+## 18. 部署上线
 
-### 17.1 上线前检查清单
+### 18.1 上线前检查清单
 
 
 
@@ -2447,7 +2602,7 @@ ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 
 * [ ] 备份策略就位
 
-### 17.2 Nginx 站点配置
+### 18.2 Nginx 站点配置
 
 
 
@@ -2482,7 +2637,7 @@ server {
 }
 ```
 
-### 17.3 Apache
+### 18.3 Apache
 
 根目录 `.htaccess`（框架包里已经带了）：
 
@@ -2499,7 +2654,7 @@ RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
 
 需要 `AllowOverride All` 且开启 `mod_rewrite`。
 
-### 17.4 phpStudy（Windows 本地 / 内网）
+### 18.4 phpStudy（Windows 本地 / 内网）
 
 
 
@@ -2525,7 +2680,7 @@ if (!-e $request_filename){
 
 如果不想占用 80 端口做隔离，可以为测试站点单独起一套 Nginx 配置（独立端口 + 独立 vhost 目录），不影响已有站点。
 
-### 17.5 用 CLI 跑自检
+### 18.5 用 CLI 跑自检
 
 
 
@@ -2535,7 +2690,7 @@ php tests/sql_compile_test.php        # SQL 编译测试
 php tests/unit_test.php               # 单元测试
 ```
 
-### 17.6 多入口部署
+### 18.6 多入口部署
 
 `admin/` 和 `api/` 是独立目录，Nginx 里不需要额外配置 —— 它们通过 `/admin/index.php`、`/api/index.php` 访问，各自用自己的 `app/`。
 
@@ -2552,7 +2707,7 @@ server {
 }
 ```
 
-### 17.7 HTTPS
+### 18.7 HTTPS
 
 
 
@@ -2572,9 +2727,9 @@ server {
 
 ***
 
-## 18. 从 1.2.2 迁移
+## 19. 从 1.2.2 迁移
 
-### 18.1 迁移步骤
+### 19.1 迁移步骤
 
 
 
@@ -2592,7 +2747,7 @@ server {
 
 7. 把 `$_GET` / `$_POST` 逐步换成 `request()->param()`（可选）
 
-### 18.2 必须知道的破坏性变更
+### 19.2 必须知道的破坏性变更
 
 
 
@@ -2605,7 +2760,7 @@ server {
 | 分组 `count()` 结果变准              | 原来算错的数字会变                                         | 如果代码依赖错误值做判断，需要复核                            |
 | 找不到控制器返回 404（需手动开）             | 默认仍是回落首页                                          | 想开就设 `routeFallback = false`                 |
 
-### 18.3 逐条替换对照
+### 19.3 逐条替换对照
 
 
 
@@ -2643,7 +2798,7 @@ db('article')->where('a.id = 1')->join('left join fp_user u on u.id = a.user_id'
 db('article')->alias('a')->leftJoin('user u', 'a.user_id = u.id')->where('a.id', 1)->select();
 ```
 
-### 18.4 迁移后建议做的三件事
+### 19.4 迁移后建议做的三件事
 
 
 
@@ -2657,9 +2812,9 @@ db('article')->alias('a')->leftJoin('user u', 'a.user_id = u.id')->where('a.id',
 
 ***
 
-## 19. 排错手册
+## 20. 排错手册
 
-### 19.1 白屏 / 500
+### 20.1 白屏 / 500
 
 
 
@@ -2671,7 +2826,7 @@ db('article')->alias('a')->leftJoin('user u', 'a.user_id = u.id')->where('a.id',
 
 4. 看 `app/` 目录是否真的生成了
 
-### 19.2 `could not find driver`
+### 20.2 `could not find driver`
 
 `pdo_mysql` 没开。phpStudy 下检查 `php.ini` 是否为空文件、`extension_dir` 是否指向 `ext`：
 
@@ -2692,7 +2847,7 @@ php -r "print_r(PDO::getAvailableDrivers());"
 # 应输出 Array ( [0] => mysql )
 ```
 
-### 19.3 `SQLSTATE[HY000] [1045] Access denied`
+### 20.3 `SQLSTATE[HY000] [1045] Access denied`
 
 账号密码错，或该账号没有这个库的权限。注意 2.0 的配置来自 `app/config.php`，不是 `fastphp/config.php`：
 
@@ -2702,7 +2857,7 @@ php -r "print_r(PDO::getAvailableDrivers());"
 sc('db');   // 打印最终生效的数据库配置
 ```
 
-### 19.4 `控制器不存在` / 一直是首页
+### 20.4 `控制器不存在` / 一直是首页
 
 
 
@@ -2714,11 +2869,11 @@ sc('db');   // 打印最终生效的数据库配置
 
 * URL 是否是 `?pathInfo=控制器/方法`，注意不是 `/控制器/方法`（除非配了伪静态）
 
-### 19.5 模型里 `$this->m` 是 null
+### 20.5 模型里 `$this->m` 是 null
 
 模型没设 `$tableName` 且没设 `$table`。要么在类里声明，要么用 `$this->db()` 取查询对象。
 
-### 19.6 获取器不生效
+### 20.6 获取器不生效
 
 
 
@@ -2726,11 +2881,11 @@ sc('db');   // 打印最终生效的数据库配置
 
 * 读的时候走 `$model->字段` 或 `$model['字段']` 或 `toArray()`；直接读 `getData()['字段']` 不过获取器
 
-### 19.7 虚拟属性读出来是 null
+### 20.7 虚拟属性读出来是 null
 
 2.0 已支持 `getXxxAttr` 定义的、库里没有的字段。如果仍是 null，检查方法名拼写（大小写）和方法可见性（必须是 `public`）。
 
-### 19.8 软删除 `restore()` 报 `Column 'delete_time' cannot be null`
+### 20.8 软删除 `restore()` 报 `Column 'delete_time' cannot be null`
 
 表结构是 `NOT NULL DEFAULT 0`。改成：
 
@@ -2740,7 +2895,7 @@ sc('db');   // 打印最终生效的数据库配置
 ALTER TABLE fp_article MODIFY delete_time INT UNSIGNED NULL DEFAULT NULL;
 ```
 
-### 19.9 分页总数不对
+### 20.9 分页总数不对
 
 
 
@@ -2750,7 +2905,7 @@ ALTER TABLE fp_article MODIFY delete_time INT UNSIGNED NULL DEFAULT NULL;
 
 * `distinct` 场景会自动包 `SELECT DISTINCT 1` 子查询
 
-### 19.10 `Cannot access offset of type string on string`
+### 20.10 `Cannot access offset of type string on string`
 
 `page(2, 15)->select()` 返回的是行数组，不是 `array(数据, 分页)`。按新语义取值：
 
@@ -2761,15 +2916,15 @@ $rows = db('article')->page(2, 15)->select();
 foreach($rows as $row){ /* $row['id'] */ }
 ```
 
-### 19.11 `page_N` 分页链接 404
+### 20.11 `page_N` 分页链接 404
 
 伪静态没配。Nginx 加 rewrite，Apache 确认 `AllowOverride All`。
 
-### 19.12 联表报「数据库配置 a 不存在」
+### 20.12 联表报「数据库配置 a 不存在」
 
 `db('article', 'a')` 的第二个参数是**连接名**。别名要用 `alias('a')`。
 
-### 19.13 关联取不到数据
+### 20.13 关联取不到数据
 
 
 
@@ -2781,7 +2936,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 模型类名要能被自动加载：`app/models/user.php` 里写 `class User`，类名与文件名一致
 
-### 19.14 缓存不更新
+### 20.14 缓存不更新
 
 
 
@@ -2791,11 +2946,11 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 调试期 `define('FP_CLOSE_CACHE', true)`
 
-### 19.15 `headers already sent`
+### 20.15 `headers already sent`
 
 在 `header()` 之前有输出（包括 BOM、空行、`echo`）。检查 PHP 文件开头是否有 BOM，`?>` 后是否有空行。
 
-### 19.16 中文乱码
+### 20.16 中文乱码
 
 
 
@@ -2805,11 +2960,11 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 文件本身存为 UTF-8 无 BOM
 
-### 19.17 `Class 'Index' not found`
+### 20.17 `Class 'Index' not found`
 
 `require_once` 到了文件，但类名不对。文件名 `article.php` 里必须是 `class Index extends Controller`。
 
-### 19.18 上传失败
+### 20.18 上传失败
 
 
 
@@ -2819,11 +2974,11 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 上传目录没有写权限
 
-### 19.19 页面底部 trace 面板挡内容
+### 20.19 页面底部 trace 面板挡内容
 
 上线前 `FP_DEBUG` 关掉即可；或者控制器里 `public $trace = false;`。
 
-### 19.20 升级后老页面报「必须继承自 controller」
+### 20.20 升级后老页面报「必须继承自 controller」
 
 某个控制器没有继承基类，或者继承了一个不存在的类名。检查 `class Index extends Controller` 是否写对。
 
@@ -2831,9 +2986,9 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 ***
 
-## 20. 附录：助手函数与常量速查
+## 21. 附录：助手函数与常量速查
 
-### 20.1 助手函数
+### 21.1 助手函数
 
 
 
@@ -2853,14 +3008,14 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `lang($key)`                                           | 语言包                                                      |
 | `setToken()` / `getToken()`                            | CSRF token                                               |
 | `setSession()` / `getSession()` / `removeSession()`    | session 读写                                               |
-| `pgSetCookie()` / `pgGetCookie()` / `pgRemoveCookie()` | cookie 读写                                                |
-| `pgCost()`                                             | 当前耗时与内存                                                  |
+| `set_cookie()` / `get_cookie()` / `remove_cookie()` | cookie 读写                                                |
+| `cost()`                                             | 当前耗时与内存                                                  |
 | `post($name, $value = '')`                              | 取 POST 参数（已按 `FP_POST_FILTER` 过滤）                     |
 | `trimAll($str)`                                        | 递归去空格                                                    |
 | `dataToOption($data, $currentId)`                      | 生成 `<option>`                                            |
 | `isSelected($a, $b)`                                   | 输出 `selected`                                            |
 
-### 20.2 常量
+### 21.2 常量
 
 
 
@@ -2885,7 +3040,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `FP_M`             | 路由解析          | 当前方法名                         |
 | `FP_URL`           | 路由解析          | 当前 URL 段                      |
 
-### 20.3 工具类一览
+### 21.3 工具类一览
 
 
 
@@ -2905,7 +3060,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `\FastPHP\tools\dataChecker`                                        | 1.x 表单检查器（保留）                                         |
 | `\FastPHP\tools\caches\*`                                           | file /redis/memcache 缓存                               |
 
-### 20.4 代码风格建议
+### 21.4 代码风格建议
 
 框架本身用 Tab 缩进、`array()` 语法（兼容 PHP 5 风格），你的业务代码可以用 `[]`，只要不混着来。命名上：
 
@@ -2919,7 +3074,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 表名单数 `article`，不要 `articles`
 
-### 20.5 三份文档怎么配合看
+### 21.5 三份文档怎么配合看
 
 
 
@@ -2934,3 +3089,38 @@ foreach($rows as $row){ /* $row['id'] */ }
 ***
 
 **版本 2.0.0・保持轻量，不保持停滞。**
+## 22. 更新日志
+
+完整版见同目录 [CHANGELOG.md](./CHANGELOG.md)，线上地址 <https://fastphp.hawaskar.com/changelog>。格式参考 Keep a Changelog，版本号遵循语义化版本。
+
+### 22.1 2.0.0（2026-12-12）
+
+基于 phpGrace 1.2.2 重写，保留纯原生 PHP、零依赖、无 Composer、单文件入口的宗旨。
+
+**新增**
+
+- 数据层：`Connection`（连接池/事务/savepoint）、`Query`（链式构造器、全参数绑定）、`Database`（门面）、`Model`（基类 + 批量写）。
+- 关联：`HasOne`、`HasMany`、`BelongsTo`、`BelongsToMany`，支持 `with` 预载入与 `withCount`；`Collection` 数据集。
+- 请求与校验：`Request`、`Response`、`Validate`（中文按字符计长、`scene` 场景）。
+- 安全：`Access`（用户组权限、通配、IP 白/黑名单、CSRF token）。
+- 视图：`View` 布局与模板继承（`layout`/`section`/`start`/`stop`/`part`），布局可在全局与分组配置开启。
+- 基础设施：入口同级 `app` 目录、`routeFallback` 开关、三级回退自动加载、错误分级处理。
+
+**变更**
+
+- 命名对齐 ThinkPHP；类名去 `Controller`/`Model`/`Validate` 后缀；常量前缀 `PG_` → `FP_`。
+- `c()` 与 `sc()` 统一读合并配置。
+- `FP_POST_FILTER` 默认关闭；`FP_PATH` 默认入口同级 `app`；`model()` 优先 `app/models`。
+
+**修复**
+
+- 9 处 P0：异常类缺前导 `\`、PDO 属性名不一致、聚合空指针、分页常量当布尔、可选参数顺序、表格渲染 XSS、redis 前缀未声明、`model()` 命名空间硬编码等。
+- P1：错误分级、JSON 头、trace 污染接口、PHP 8.2 动态属性、中文长度按字节算、缓存原子写、session 守卫。
+
+**移除**
+
+- 1.x 全部函数别名；旧框架缩写前缀命名统一为 `cost()` / `set_cookie()` / `get_cookie()` / `remove_cookie()`；类名后缀。
+
+### 22.2 1.2.2
+
+上一代 phpGrace 的最后一个版本，仅作迁移基线保留，不再维护。升级见第 19 章。

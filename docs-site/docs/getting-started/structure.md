@@ -1,6 +1,6 @@
 ---
 title: 目录结构与多入口
-sidebar_position: 3
+sidebar_position: 14
 ---
 
 ## 完整结构

@@ -1,6 +1,6 @@
 ---
 title: 控制器 Controller
-sidebar_position: 20
+sidebar_position: 22
 ---
 
 ## 最小控制器

@@ -1,6 +1,6 @@
 ---
 title: 权限控制 Access
-sidebar_position: 30
+sidebar_position: 40
 ---
 
 `FastPHP\tools\Access`，全局别名 `Access`。

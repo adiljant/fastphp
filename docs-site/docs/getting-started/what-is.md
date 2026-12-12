@@ -1,6 +1,6 @@
 ---
 title: FastPHP 2.0 是什么
-sidebar_position: 1
+sidebar_position: 12
 ---
 
 **是**：1.2.2 的向后兼容升级。老项目的目录、视图、URL、`db()` 调用方式不变，控制器与模型把基类改成 `Controller` / `Model`、类名去掉后缀即可，只是多了「数据库分层 + 模型特性 + 请求响应验证」。

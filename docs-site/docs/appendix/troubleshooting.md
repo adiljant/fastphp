@@ -1,6 +1,6 @@
 ---
 title: 排错手册
-sidebar_position: 91
+sidebar_position: 71
 ---
 
 ## 白屏 / 500

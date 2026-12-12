@@ -1,6 +1,6 @@
 ---
 title: 下载 FastPHP
-sidebar_position: 1
+sidebar_position: 11
 ---
 
 # 下载 FastPHP
@@ -11,12 +11,13 @@ sidebar_position: 1
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
-| [FastPHP-2.0.0-framework.zip](/download/FastPHP-2.0.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 81.6 KB / 49 个文件 |
+| [FastPHP-2.0.0-framework.zip](/download/FastPHP-2.0.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 81.9 KB / 49 个文件 |
+| [FastPHP-2.0.0-docs.zip](/download/FastPHP-2.0.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 374.6 KB |
 
 校验值（SHA256）：
 
 ```text
-d431b7e736ef39bd4c3a2c59b83846ce2b88b9454bbeb7113cf57a8f1b47f165
+ad220b79c83fafa786a4a4e958b555a6043a02d3732f502a933f02f10486d73a
 ```
 
 下载后核对：

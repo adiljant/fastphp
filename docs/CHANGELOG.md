@@ -1,0 +1,91 @@
+# 更新日志
+
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
+
+- **新增**：新能力、新类、新方法
+- **变更**：行为调整、命名调整、默认值调整
+- **修复**：缺陷修复
+- **移除**：删掉的东西（含 1.x 遗留别名）
+
+在线版：<https://fastphp.hawaskar.com/changelog>
+
+## 2.0.0 — 2026-12-12
+
+FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的传统宗旨与风格（纯原生 PHP、零依赖、无 Composer、单文件入口），在此之上重建数据层、视图层与安全层。
+
+### 新增
+
+**数据层**
+
+- `FastPHP\tools\Connection`：PDO 连接池、事务、savepoint、断线重连。
+- `FastPHP\tools\Query`：链式查询构造器，全参数绑定，支持 `where` 数组 DSL、`field`、`join`、`group`、`having`、`order`、`limit`、子查询、`paginate`。
+- `FastPHP\tools\Database`：门面入口，`Database::table()` / `Database::transaction()`。
+- `FastPHP\tools\Model`：模型基类，自动识别表名与主键，`find` / `select` / `create` / `update` / `delete` / `save` / 批量写入。
+- 四种关联：`HasOne`、`HasMany`、`BelongsTo`、`BelongsToMany`，支持 `with` 预载入与 `withCount`。
+- `FastPHP\tools\Collection`：数据集对象，链式 `map` / `filter` / `pluck` / `toArray`。
+
+**请求与校验**
+
+- `FastPHP\tools\Request`：单例，`param` / `get` / `post` / `file` / `header` / `ip` / `isAjax` / `isPost`。
+- `FastPHP\tools\Response`：`json` / `redirect` / `download` / 状态码与响应头。
+- `FastPHP\tools\Validate`：规则式验证器，中文环境按字符计长度，`scene` 场景、`message` 自定义消息。
+
+**安全**
+
+- `FastPHP\tools\Access`：基于用户组的权限控制，支持 `post.add`、`post.*`、`*` 通配，IP 白/黑名单（含 `10.0.0.0/8` 网段），CSRF token（有效期、一次性）。
+- 字段名白名单 + `JSON_HEX_*` 转义，堵掉表格渲染处的存储型 XSS。
+
+**视图层**
+
+- `FastPHP\tools\View`：纯原生 PHP 的布局与模板继承，`layout` / `section` / `start` / `stop` / `part`，逐层套布局（最多 10 层，防循环），`Closure::bind` 保持模板里 `$this` 仍是控制器。
+- 布局可在全局配置与分组配置里开启（`view.layout`），四级优先级：模板 `$this->layout()` → 控制器 `$layout` → 入口 `app/config.php` → `fastphp/config.php`。
+- `fetch($tpl, $withLayout)`：第二参 `false` 可只渲染模板、不套布局，便于 AJAX 片段。
+
+**基础设施**
+
+- 入口同级 `app` 目录，`app` / `admin` / `api` 三个入口各有一套配置与代码，天然隔离。
+- `routeFallback` 开关：控制器/方法不存在时，可选择静默回退或老实 404。
+- 自动加载改为三级回退（`类名.php` → 首字母小写 → 全小写），Linux 下也成立。
+- 错误处理器分级：通知级只记日志、不打断渲染，致命级才出错误页。
+
+### 变更
+
+- 命名全面对齐 ThinkPHP：类名驼峰首字母大写；函数全小写加下划线；方法小驼峰；常量全大写加下划线。
+- 类名去掉后缀：`Index extends Controller`、`Article extends Model`、`User extends Validate`，文件名与类名一致。
+- 基础类改名：`FastException`、`Controller`、`Model`、`Validate`、`Query` 等统一到 ThinkPHP 风格。
+- 常量前缀 `PG_` → `FP_`，框架内不再出现 grace 字样。
+- `c()` 与 `sc()` 行为统一：都返回「框架默认 + 入口配置」的合并结果（1.x 的 `c()` 只读应用配置）。
+- `FP_POST_FILTER` 默认由开改为关：不再对 `$_POST`/`$_GET` 做破坏性字符替换，改为输出时转义。
+- `FP_PATH` 默认值改为入口同级 `app`（原为 `./app`，相对当前工作目录，多入口下会串）。
+- `model()` 查找顺序改为 `app/models` 优先，`fastphp/models` 回落，并支持传全限定类名。
+
+### 修复
+
+- `tools/db.php` 内 `FastException` 与 `Exception` 缺前导 `\`，异常路径直接 Fatal、`catch` 捕获不到。
+- `tools/db.php` 构造函数写 `$this->pdo_obj` 与属性声明不一致，取不到 PDO。
+- `tools/db.php` 聚合函数在无 `where` 时空指针。
+- `tools/page.php` 把字符串 `'FP_SUFFIX'` 当布尔用，分页链接后缀永远走错分支。
+- `FastPHP.php` 4 处「可选参数在必填参数之前」，PHP 8 报 Deprecated。
+- `getDefaultVal()` 未转义直接拼 HTML，存在存储型 XSS。
+- `redisCacher` 的 `$pre` 未声明（PHP 8.2 动态属性 Deprecated），`clearCache()` 用 `keys *` 阻塞，改 `scan` 迭代。
+- `model()` 硬编码命名空间 `FastPHP\models`，`app/models` 下的模型找不到。
+- `memcacheCacher` 单例漏 `return self::$cacher`，每次新建连接。
+- `fileCacher` 非原子写，并发下可能读到半个文件，改为临时文件 + `rename()` + `LOCK_EX`。
+- `setSession` / `removeSession` 缺 `session_status()` 守卫，CLI 或已输出场景报 warning。
+- 脚手架会覆盖站点自己的 `.htaccess`。
+- 中文长度校验按字节算，`max` 误判，改为按字符计。
+- 接口入口的 JSON 被 trace 面板的 HTML 尾巴污染。
+
+### 移除
+
+- 1.x 的全部函数别名，不做双轨兼容。
+- 全部旧框架缩写前缀命名：耗时统计、cookie 读写的四个函数统一为 `cost()`、`set_cookie()`、`get_cookie()`、`remove_cookie()`；入口目录变量改为 `$entryDir`；CSRF 的 session 键与查询构造器的子查询别名改用 `fp` 前缀。
+- 控制器、模型、验证器类名上的 `Controller` / `Model` / `Validate` 后缀。
+
+### 升级提示
+
+从 1.2.2 升级请按《FastPHP-2.0-升级计划》与站点「从 1.2.2 升级」逐条核对，重点有三处容易被忽略的语义变化：`FP_POST_FILTER` 默认值、`FP_PATH` 默认值、`model()` 查找顺序。
+
+## 1.2.2 — 历史版本
+
+上一代 phpGrace 的最后一个版本，仅作迁移基线保留，不再维护。

@@ -103,7 +103,7 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 │   ├── validators/            验证器
 │   ├── views/                 视图
 │   └── lang/                  语言包
-├── docs/                      四份文档（开发手册 / API / 变更记录 / 升级计划）
+├── docs/                      五份文档（开发手册 / API / 更新日志 / 变更记录 / 升级计划）
 ├── docs-site/                 Docusaurus 文档站源码
 ├── statics/                   trace 面板静态资源
 └── tests/                     自检脚本
@@ -143,9 +143,10 @@ class Article extends \FastPHP\tools\Validate { }
 
 | 文档 | 说明 |
 |---|---|
-| [开发手册](docs/FastPHP-2.0-开发手册.md) | 上手、路由、控制器、视图、数据库、模型、验证、部署、排错 |
+| [开发手册](docs/FastPHP-2.0-开发手册.md) | 22 章，顺序对齐 ThinkPHP：配置 → 路由 → 控制器 → 请求响应 → 数据库 → 模型 → 关联 → 视图 → 验证 → 缓存 → 分页 |
 | [API 文档](docs/FastPHP-2.0-API文档.md) | 查询构造器、模型、验证器、助手函数逐条 API |
-| [变更记录](docs/FastPHP-2.0-变更记录.md) | 2.0 相对 1.2.2 的全部改动与迁移映射 |
+| [更新日志](docs/CHANGELOG.md) | 逐版本变更，Keep a Changelog 格式，线上页 `/changelog` |
+| [变更记录](docs/FastPHP-2.0-变更记录.md) | 2.0 相对 1.2.2 的全部改动与迁移映射（含本机验证记录） |
 | [升级计划](docs/FastPHP-2.0-升级计划.md) | 缺陷清单、设计方案、路线图 |
 | [文档站](docs-site/README.md) | Docusaurus 站点，`npm install && npm start` 本地预览 |
 
@@ -177,7 +178,8 @@ php tests/access_http_test.php   # 24 项，需站点已运行
 | `$db->add()` | `$db->insert()` |
 | `$this->tableName` | `$this->table` |
 
-完整清单见[变更记录](docs/FastPHP-2.0-变更记录.md)。
+| [更新日志](docs/CHANGELOG.md) | 逐版本变更，Keep a Changelog 格式，线上页 `/changelog` |
+| [变更记录](docs/FastPHP-2.0-变更记录.md) | 2.0 相对 1.2.2 的全部改动与迁移映射（含本机验证记录） |
 
 ---
 

@@ -1,4 +1,7 @@
 /** @type {import('@docusaurus/plugin-content-docs').SidebarsConfig} */
+// 章节顺序参照 ThinkPHP 官方文档的组织方式：
+// 开始 → 基础（配置 / 路由 / 控制器 / 请求响应 / 数据库 / 模型 / 关联 / 视图 / 验证 / 缓存 / 分页）
+//      → 进阶 → 安全与部署 → API 参考 → 附录（含更新日志）
 const sidebars = {
   docs: [
     'intro',
@@ -15,21 +18,17 @@ const sidebars = {
     },
     {
       type: 'category',
-      label: '架构',
-      collapsed: false,
-      items: ['architecture/router'],
-    },
-    {
-      type: 'category',
       label: '基础',
       collapsed: false,
       items: [
+        'basics/config',
+        'architecture/router',
         'basics/controller',
         'basics/request-response',
-        'basics/view',
         'basics/database',
         'basics/model',
         'basics/relation',
+        'basics/view',
         'basics/validate',
         'basics/cache',
         'basics/pagination',
@@ -61,6 +60,7 @@ const sidebars = {
         'appendix/helpers',
         'appendix/troubleshooting',
         'appendix/migrate',
+        'changelog',
       ],
     },
   ],

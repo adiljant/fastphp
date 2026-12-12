@@ -1,6 +1,6 @@
 ---
 title: 验证器 Validate
-sidebar_position: 25
+sidebar_position: 28
 ---
 
 ## 基础用法

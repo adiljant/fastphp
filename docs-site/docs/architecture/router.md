@@ -1,6 +1,6 @@
 ---
 title: 路由规则
-sidebar_position: 10
+sidebar_position: 21
 ---
 
 ## 基本形态

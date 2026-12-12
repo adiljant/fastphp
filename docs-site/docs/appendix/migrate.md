@@ -1,6 +1,6 @@
 ---
 title: 从 1.2.2 升级
-sidebar_position: 90
+sidebar_position: 72
 ---
 
 ## 迁移步骤
