@@ -344,7 +344,7 @@ function sc($key1 = null, $key2 = null){
 		$root = defined('FP_ROOT') ? FP_ROOT : dirname(FP_IN);
 
 		// 1. 出厂默认：fastphp/config.php（升级时整目录覆盖，不改）
-		$config = is_file(FP_IN.'config.php') ? (array)require FP_IN.'config.php' : array();
+		$config = is_file(FP_IN.'config.php') ? (array)config_file_value(FP_IN.'config.php') : array();
 
 		// 2. 公共配置：<站点根>/common/config，对所有应用有效（优先级低于站点根 config/）
 		if(defined('FP_COMMON')){
@@ -357,7 +357,7 @@ function sc($key1 = null, $key2 = null){
 		// 4. 应用配置：入口应用目录下的 config/（以及 2.0 单文件 config.php，兼容老项目）
 		if(defined('FP_PATH')){
 			if(is_file(FP_PATH.$sep.'config.php')){
-				$appConf = require FP_PATH.$sep.'config.php';
+				$appConf = config_file_value(FP_PATH.$sep.'config.php');
 				if(is_array($appConf)){
 					$config = array_replace_recursive($config, $appConf);
 				}
@@ -369,6 +369,20 @@ function sc($key1 = null, $key2 = null){
 	if(is_null($key2)){if(isset($config[$key1])){return $config[$key1];} return null;}
 	if(isset($config[$key1][$key2])){return $config[$key1][$key2];}
 	return null;
+}
+
+/**
+ * 在独立作用域里 include 一个配置文件并返回其结果
+ * ------------------------------------------------------------------
+ * 配置文件是普通 PHP 代码，里面可能出现 $conf / $key / $val 这类变量；
+ * 直接在同一作用域 include 会覆盖调用方的局部变量（配置加载就会丢项），
+ * 所以统一走这个函数，让 include 只发生在函数作用域内。
+ *
+ * @param string $file
+ * @return mixed
+ */
+function config_file_value($file){
+	return include $file;
 }
 
 /**
@@ -385,7 +399,7 @@ function config_load($dir){
 	sort($files);
 	foreach($files as $file){
 		$key = basename($file, '.php');
-		$val = include $file;
+		$val = config_file_value($file);
 		if(!is_array($val)){continue;}
 		if($key === 'app'){
 			$conf = array_merge($conf, $val);
@@ -568,7 +582,7 @@ function lang($key){
 		foreach($files as $langFile){
 			if(!is_file($langFile)){continue;}
 			$found = true;
-			$pack = require $langFile;
+			$pack = config_file_value($langFile);
 			if(is_array($pack)){$Lang = array_merge($Lang, $pack);}
 		}
 		if(!$found){throw new FastException('语言包文件不存在');}
