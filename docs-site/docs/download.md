@@ -17,8 +17,8 @@ sidebar_position: 11
 校验值（SHA256）：
 
 ```text
-framework  eb74952b28532287392f33a39eff60a15a2b8b0380aecb0e93243efab0419d52
-docs       db66c8f786da92d75f22ffe60d338a73989853c47d7beb0e5ebbf347893a4ea6
+framework  939349ed3ce206e636c514eba246bea0aee4bd4ae037cea7c8bbbb3b609982ba
+docs       8ad3cd85442c4459652c1d95f453cc78024b9a83ef787e9e6b7a015dee34bbea
 ```
 
 下载后核对：

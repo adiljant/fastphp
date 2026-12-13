@@ -1,5 +1,7 @@
 # FastPHP 2.1
 
+[![CI](https://github.com/adiljant/fastphp/actions/workflows/ci.yml/badge.svg)](https://github.com/adiljant/fastphp/actions/workflows/ci.yml)
+
 **轻快的实力派 · 零依赖 PHP MVC 框架**
 
 FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即路由 / 函数式助手 / 轻量」这些传统风格的前提下，按 ThinkPHP 的现代工程实践重写的一版。它不是 1.x 的补丁包，API 命名与基类都对齐了 ThinkPHP，旧别名一律不再提供。
