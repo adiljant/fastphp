@@ -2035,9 +2035,7 @@ $article->tags()->sync(array(5, 6, 7));             // 对齐成这三条
 
 ## 11. 视图与模板
 
-### 11.1 两种布局
-
-
+### 11.1 模板路径：约定与两种模式
 
 ```php
 define('FP_VIEW_TYPE', 'file');  // views/article_detail.php
@@ -2048,12 +2046,51 @@ define('FP_VIEW_TYPE', 'dir');   // views/article/detail.php   ← 推荐
 
 显式指定模板可绕过约定：
 
-
-
 ```php
 $this->display('common/header.php');
 $this->display('article/detail');       // 相对 views/ 的路径
 ```
+
+**三步跑通第一个页面**，只要三个文件：
+
+① 控制器 `app/controller/about.php`
+
+```php
+<?php
+namespace app\controller;
+
+class About extends Base {
+	public function index(){
+		$this->assign('title', '关于我们');
+		$this->assign('team', array(
+			array('name' => '阿迪力', 'role' => '开发'),
+			array('name' => '小艾',   'role' => '设计'),
+		));
+	}
+}
+```
+
+② 模板 `app/views/about/index.php`
+
+```php
+<?php if(!defined('FP_VERSION')){exit;}?>
+<h1><?php echo e($this->title); ?></h1>
+<ul>
+<?php foreach($this->team as $member){ ?>
+	<li><?php echo e($member['name']); ?> · <?php echo e($member['role']); ?></li>
+<?php } ?>
+</ul>
+```
+
+③ 访问 `/about`（或 `/?pathInfo=about`），得到：
+
+```text
+app/
+├── controller/about.php      类名 About，文件名小写
+└── views/about/index.php     模板 = views/控制器名/方法名.php
+```
+
+模板根目录默认是 `应用目录/views/`，个别控制器可用 `public $templateDir = FP_PATH.'/tpl/';` 换掉。
 
 ### 11.2 模板里怎么取值
 
@@ -2070,7 +2107,7 @@ $this->display('article/detail');       // 相对 views/ 的路径
 
 ### 11.3 转义
 
-** 所有用户输入输出到 HTML 前都要过 **`e()`：
+**所有用户输入输出到 HTML 前都要过 `e()`**（内部是 `htmlspecialchars($v, ENT_QUOTES, 'UTF-8')`）：
 
 
 
@@ -2090,30 +2127,33 @@ define('FP_POST_FILTER', true);
 
 布局文件放在 `views/layouts/` 下。开启有四种层级，优先级从低到高：**全局配置 → 分组配置 → 控制器属性 → 模板声明**。
 
-**① 全局配置**：`config/view.php`（所有应用共用）
+**① 全局配置**：`config/view.php`（项目根的 `config/` 目录，文件名就是配置名）
 
 ```php
-'view' => array(
+<?php
+return array(
 	'layout' => 'main',          // 对应 views/layouts/main.php
-),
+	'jump'   => null,            // 提示页模板，null 用内置
+);
 ```
 
 设好之后所有入口、所有控制器默认都套 `main`，控制器里一行都不用写。
 
-**② 分组配置**：各入口自己的 `app/config/view.php`
+**② 分组配置**：各入口自己的 `config/view.php`
 
-app / admin / api 是多入口，每个入口有独立的 `app` 目录，它的 `config.php` 会覆盖全局配置：
+app / admin / api 是多入口，每个入口有独立的应用目录，它下面的 `config/view.php` 会覆盖全局配置：
 
 ```php
 // admin/app/config/view.php
+<?php
 return array(
-	'view' => array(
-		'layout' => 'admin',     // 后台换一套骨架
-	),
+	'layout' => 'admin',     // 后台换一套骨架
 );
 ```
 
 结果就是：主站套 `main`，后台套 `admin`，互不干扰。
+
+> **注意两种配置文件写法不同**：`config/view.php` 这类"一文件一配置"的文件，文件名已经是 `view`，直接返回 `layout`；而老的**单文件** `app/config.php` 需要自己把配置名写出来 —— `return array('view' => array('layout' => 'main'));`。混用是"布局配了却不生效"最常见的原因。
 
 **③ 控制器属性**
 
@@ -2244,7 +2284,7 @@ class Article extends Controller {
 }
 ```
 
-`$this->layout()` 不传参数时返回当前布局名。
+`$this->layout('name')` 只用于**设置**布局，必须传名字；不带参数调用会因缺参报 `ArgumentCountError`，框架没有提供"读取当前布局名"的公开方法。
 
 模板里也能声明，写在文件第一行即可覆盖控制器的设置：
 
@@ -2322,6 +2362,21 @@ return array(
 | `$this->part('nav', $data);` | 任意模板 | 引入片段 |
 | `$content` | 布局 | 上一层渲染结果 |
 | `$this->fetch('name', false);` | 控制器 | 取渲染字符串，不套布局 |
+
+### 11.14 常见坑速查
+
+| 现象 | 原因 | 解决 |
+| --- | --- | --- |
+| 白页 / 提示模板不存在 | 模板路径不匹配 | `dir` 模式是 `views/控制器/方法.php`；不确定时 `display('article/detail')` 显式指定 |
+| 页面出来了但没有页头页脚 | 布局没生效 | 查配置写法（`config/view.php` vs 单文件 `app/config.php`）、布局名与文件名、控制器是否 `$layout = false` |
+| 布局里正文是空的 | 忘了 `echo` | `<?php echo $content; ?>` |
+| 区块位置空白 | `start()` 没配 `stop()`，或名字写错 | 区块名区分大小写，逐个核对 |
+| `$this->layout()` 报参数错误 | 不带参数调用缺参 | 它只用于设置布局，读取请自己记录变量 |
+| 模板里 `$layout` 是字符串 | 那是控制器属性（布局名） | 正文用 `$content`，区块用 `section()` |
+| 模板变量取到框架对象 | 裸变量把控制器属性全展开了 | 统一写 `$this->变量名` |
+| `part()` 之后少一块内容 | 片段路径写错，`part()` 返回 `false` | 路径相对 `views/`，或省略 `partials/` 前缀让它自动兜底 |
+| 第 11 层布局没了 | 布局嵌套上限 10 层 | 合并中间层，别真的套十层 |
+| 同一请求第二次渲染布局变了 | 模板里 `$this->layout('base')` 会改写控制器 `$layout` 属性 | 需要固定布局时在方法开头显式 `$this->layout('main')` |
 
 ---
 

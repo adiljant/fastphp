@@ -12,13 +12,13 @@ sidebar_position: 11
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
 | [FastPHP-2.4.0-framework.zip](/download/FastPHP-2.4.0-framework.zip) | 纯框架：`public/`（入口 + 静态 + 上传）+ `fastphp/` + 公共应用 `common/` + 最小 `app` 骨架 + `admin`/`api` 多应用示例 + `cli.php` | 193.0 KB / 137 个文件 |
-| [FastPHP-2.4.0-docs.zip](/download/FastPHP-2.4.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 367.7 KB / 52 个文件 |
+| [FastPHP-2.4.0-docs.zip](/download/FastPHP-2.4.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 372.5 KB / 52 个文件 |
 
 校验值（SHA256）：
 
 ```text
 framework  8094fd2e2da2a7873d319088217076b1cf442c0b9447b2d4a8f5fab583f89ae3
-docs       894d4508b57ecade3c2599e3a96df7a9c9692a6eac23cdc2a3b1f610372890e9
+docs       d9678da29a06030e821a3ead36d6bc7354b9340d24202907631adef53e959d50
 ```
 
 下载后核对：
