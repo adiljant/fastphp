@@ -159,8 +159,10 @@ class User extends \fast\Validate { }
 
 | 文档 | 说明 |
 |---|---|
-| [开发手册](docs/FastPHP-2.0-开发手册.md) | 23 章，顺序对齐 ThinkPHP：配置 → 路由 → 控制器 → 请求响应 → 数据库 → 模型 → 关联 → 视图 → 验证 → 缓存 → 分页 |
-| [API 文档](docs/FastPHP-2.0-API文档.md) | 查询构造器、模型、验证器、助手函数逐条 API || [升级计划](docs/FastPHP-2.0-升级计划.md) | 缺陷清单、设计方案、路线图 |
+| [开发手册](docs/FastPHP-2.x-开发手册.md) | 23 章，顺序对齐 ThinkPHP：配置 → 路由 → 控制器 → 请求响应 → 数据库 → 模型 → 关联 → 视图 → 验证 → 缓存 → 分页 |
+| [API 文档](docs/FastPHP-2.x-API文档.md) | 查询构造器、模型、验证器、助手函数逐条 API |
+| [升级计划](docs/FastPHP-2.x-升级计划.md) | 缺陷清单、设计方案、路线图 |
+| [变更记录](docs/FastPHP-2.x-变更记录.md) | 逐版本改动与 1.2.2 迁移映射 |
 | [文档站](docs-site/README.md) | Docusaurus 站点，`npm install && npm start` 本地预览 |
 
 ---

@@ -131,10 +131,10 @@ class Article extends \fast\tools\Validate { }
 
 | 文档 | 说明 |
 |---|---|
-| [开发手册](docs/FastPHP-2.0-开发手册.md) | 上手、路由、控制器、视图、数据库、模型、验证、部署、排错 |
-| [API 文档](docs/FastPHP-2.0-API文档.md) | 查询构造器、模型、验证器、助手函数逐条 API |
-| [变更记录](docs/FastPHP-2.0-变更记录.md) | 2.0 相对 1.2.2 的全部改动与迁移映射 |
-| [升级计划](docs/FastPHP-2.0-升级计划.md) | 缺陷清单、设计方案、路线图 |
+| [开发手册](FastPHP-2.x-开发手册.md) | 上手、路由、控制器、视图、数据库、模型、验证、部署、排错 |
+| [API 文档](FastPHP-2.x-API文档.md) | 查询构造器、模型、验证器、助手函数逐条 API |
+| [变更记录](FastPHP-2.x-变更记录.md) | 2.0 相对 1.2.2 的全部改动与迁移映射 |
+| [升级计划](FastPHP-2.x-升级计划.md) | 缺陷清单、设计方案、路线图 |
 | [文档站](docs-site/README.md) | Docusaurus 站点，`npm install && npm start` 本地预览 |
 
 ---
@@ -148,7 +148,7 @@ php tests/access_test.php        # 64 项，权限控制
 php tests/access_http_test.php   # 24 项，需站点已运行
 ```
 
-需要数据库的端到端自检：配好 `app/config.php` 后访问 `?pathInfo=selftest`，73 项断言。
+需要数据库的端到端自检：配好 `app/config/db.php` 后访问 `?pathInfo=selftest&probe=yes`，112 项断言。
 
 ---
 
@@ -165,10 +165,10 @@ php tests/access_http_test.php   # 24 项，需站点已运行
 | `$db->add()` | `$db->insert()` |
 | `$this->tableName` | `$this->table` |
 
-完整清单见[变更记录](docs/FastPHP-2.0-变更记录.md)。
+完整清单见[变更记录](FastPHP-2.x-变更记录.md)。
 
 ---
 
 ## 关于
 
-FastPHP 由 haijun liu（5213606@qq.com）创建，官网 <http://www.fastphp.com>。2.0 在其 1.2.2 基础上重写，保留原有版权与许可声明。
+FastPHP 由 haijun liu（5213606@qq.com）创建，官网 <https://fastphp.hawaskar.com>。2.0 在其 1.2.2 基础上重写，保留原有版权与许可声明。

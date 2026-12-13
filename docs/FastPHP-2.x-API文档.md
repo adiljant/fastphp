@@ -1073,7 +1073,7 @@ list($data, $pager) = db('article')->page(15)->select();           // 每页 15 
 | `FP_POST_FILTER` | 默认关闭，提交时不再删引号 | 需要旧行为时在入口 `define('FP_POST_FILTER', true)` |
 | 控制器找不到 | 默认回落首页 | 想返回 404 设 `routeFallback = false` |
 
-完整说明见《FastPHP-2.0-变更记录.md》的「不兼容变更」。
+完整说明见《FastPHP-2.x-变更记录.md》的「不兼容变更」。
 
 ---
 

@@ -18,7 +18,7 @@ sidebar_position: 11
 
 ```text
 framework  939349ed3ce206e636c514eba246bea0aee4bd4ae037cea7c8bbbb3b609982ba
-docs       8ad3cd85442c4459652c1d95f453cc78024b9a83ef787e9e6b7a015dee34bbea
+docs       a7cafa33fb773231a084f77176c7adf1c95d5edd760d3aaad89536359492bd31
 ```
 
 下载后核对：

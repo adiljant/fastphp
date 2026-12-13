@@ -464,7 +464,7 @@ php tests/unit_test.php
 
 ## 7. 后续可做（本次未纳入）
 
-按《FastPHP-2.0-升级计划.md》的路线图，P3/P4 留待后续：
+按《FastPHP-2.x-升级计划.md》的路线图，P3/P4 留待后续：
 
 - 路由增强：分组、`<id>` 变量、RESTful 资源路由、中间件钩子。
 - 视图层：模板继承 / 布局 / 组件标签。
@@ -506,10 +506,10 @@ app/                               示例应用（随包发布，已剔除测试
   controller/selftest.php         73 用例自检
   controller/demo.php
   model/article|user|comment|tag|stat.php
-docs/FastPHP-2.0-升级计划.md       第一阶段：诊断 + 设计 + 路线图
-docs/FastPHP-2.0-API文档.md        接口逐条清单
-docs/FastPHP-2.0-开发手册.md        上手 / 业务 / 部署 / 迁移 / 排错
-docs/FastPHP-2.0-变更记录.md        本文件
+docs/FastPHP-2.x-升级计划.md       第一阶段：诊断 + 设计 + 路线图
+docs/FastPHP-2.x-API文档.md        接口逐条清单
+docs/FastPHP-2.x-开发手册.md        上手 / 业务 / 部署 / 迁移 / 排错
+docs/FastPHP-2.x-变更记录.md        本文件
 ```
 
 ---
