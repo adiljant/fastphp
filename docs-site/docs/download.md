@@ -17,7 +17,7 @@ sidebar_position: 11
 校验值（SHA256）：
 
 ```text
-framework  bef3996ce1b7752446714fcdb26064ce253b1133d0672ee6b1924949d28abe68
+framework  8094fd2e2da2a7873d319088217076b1cf442c0b9447b2d4a8f5fab583f89ae3
 docs       894d4508b57ecade3c2599e3a96df7a9c9692a6eac23cdc2a3b1f610372890e9
 ```
 

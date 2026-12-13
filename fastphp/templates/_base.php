@@ -34,7 +34,7 @@ a:hover{text-decoration:underline;}
 	background:var(--fp-card); border:1px solid var(--fp-line); border-radius:14px; box-shadow:var(--fp-shadow);
 	text-align:center;
 }
-.fp-card-sm{width:420px;}
+.fp-card-sm{width:460px;}
 .fp-icon{
 	width:56px; height:56px; margin:0 auto 22px; display:flex; align-items:center; justify-content:center;
 	border-radius:50%; background:var(--fp-soft); color:var(--fp-err);

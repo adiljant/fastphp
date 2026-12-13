@@ -47,7 +47,7 @@ $fpVer     = defined('FP_VERSION') ? FP_VERSION : '';
 	</div>
 	<h1><?php echo $fpMsgSafe; ?></h1>
 	<?php if ($fpUrlSafe !== '') { ?>
-	<p class="fp-lead">页面将在 <b class="fp-count" id="fp-count"><?php echo $fpDelay; ?></b> 秒后自动跳转，也可以点击下面的按钮直接前往。</p>
+	<p class="fp-lead">页面将在 <b class="fp-count" id="fp-count"><?php echo $fpDelay; ?></b> 秒后自动跳转</p>
 	<div class="fp-actions">
 		<a class="fp-btn fp-btn-primary" href="<?php echo $fpUrlSafe; ?>">立即前往</a>
 	</div>
