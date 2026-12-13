@@ -1,12 +1,12 @@
 <?php
 /**
  * 后台管理系统入口文件
- * @link      http://www.FastPHP.com
+ * @link      https://fastphp.hawaskar.com
  * @copyright Copyright (c) 2010-2020 FastPHP.com
- * @license   http://www.FastPHP.com/license
+ * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.0.0
+ * @version   2.1.2
  */
 define('FP_ENV'       , 'development'); // 运行环境 development 开发 / production 生产
 define('FP_VIEW_TYPE', 'dir');

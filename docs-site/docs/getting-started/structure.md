@@ -26,11 +26,17 @@ sidebar_position: 14
 │   └── log.php               日志（级别 / 目录 / 保留天数）
 ├── admin/
 │   ├── index.php             入口二：后台
+│   ├── statics/              该入口自己的静态资源
 │   └── app/                  入口二自己的应用目录
-│       └── config/           后台配置（覆盖 config/）
+│       ├── controller/       Admin.php（后台基类）/ index.php
+│       ├── views/            模板（入口里 FP_VIEW_TYPE = dir）
+│       ├── lang/             语言包
+│       └── config/           后台配置（覆盖全局 config/）
 ├── api/
 │   ├── index.php             入口三：接口
-│   └── app/
+│   └── app/                  入口三自己的应用目录
+│       ├── controller/       index.php（返回 JSON）
+│       ├── lang/
 │       └── config/
 ├── app/                      入口一的应用目录（命名空间 app\*）
 │   ├── config/               本入口配置（覆盖全局 config/）

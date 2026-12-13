@@ -89,27 +89,27 @@ code {
   color: #eafffd;
 }
 
-.pg-cards {
+.fp-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 1rem;
   margin: 2.5rem 0;
 }
 
-.pg-card {
+.fp-card {
   border: 1px solid var(--ifm-color-emphasis-200);
   border-radius: 10px;
   padding: 1.1rem 1.25rem;
   background: var(--ifm-background-surface-color);
 }
 
-.pg-card h3 {
+.fp-card h3 {
   margin: 0 0 0.4rem;
   font-size: 1.02rem;
   color: var(--ifm-color-primary);
 }
 
-.pg-card p {
+.fp-card p {
   margin: 0;
   font-size: 0.92rem;
   color: var(--ifm-color-emphasis-700);

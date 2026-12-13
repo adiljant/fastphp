@@ -1,12 +1,12 @@
 <?php
 /**
  * FastPHP 全局配置文件
- * @link      http://www.FastPHP.com
+ * @link      https://fastphp.hawaskar.com
  * @copyright Copyright (c) 2010-2020 FastPHP.com
- * @license   http://www.FastPHP.com/license
+ * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   1.2.0
+ * @version   2.1.2
  */
 return array(
 	//数据库配置

@@ -81,9 +81,9 @@ export default function Home() {
     >
       <HomepageHeader />
       <main className="container">
-        <div className="pg-cards">
+        <div className="fp-cards">
           {FEATURES.map((f) => (
-            <div className="pg-card" key={f.title}>
+            <div className="fp-card" key={f.title}>
               <h3>{f.title}</h3>
               <p>{f.desc}</p>
             </div>

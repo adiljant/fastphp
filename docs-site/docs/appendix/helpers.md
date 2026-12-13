@@ -41,7 +41,7 @@ sidebar_position: 70
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.1.1`       | 框架版本                          |
+| `FP_VERSION`       | `2.1.2`       | 框架版本                          |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
 | `FP_SHOWERROR`     | 由 `FP_ENV` 推导 | 是否显示错误详情，显式 define 可覆盖 |
@@ -109,4 +109,4 @@ sidebar_position: 70
 
 ***
 
-**版本 2.1.1・保持轻量，不保持停滞。**
+**版本 2.1.2・保持轻量，不保持停滞。**

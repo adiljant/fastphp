@@ -5,30 +5,30 @@ sidebar_position: 11
 
 # 下载 FastPHP
 
-当前稳定版 **2.1.1**（2026-12-13）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
+当前稳定版 **2.1.2**（2026-12-14）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
 
 ## 1. 本地下载（立即可用）
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
-| [FastPHP-2.1.1-framework.zip](/download/FastPHP-2.1.1-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 + `cli.php` | 169.7 KB / 102 个文件 |
-| [FastPHP-2.1.1-docs.zip](/download/FastPHP-2.1.1-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 约 356.9 KB / 52 个文件 |
+| [FastPHP-2.1.2-framework.zip](/download/FastPHP-2.1.2-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + `admin`/`api` 多应用示例 + 入口 + `cli.php` | 175.5 KB / 124 个文件 |
+| [FastPHP-2.1.2-docs.zip](/download/FastPHP-2.1.2-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 约 356.3 KB / 52 个文件 |
 
 校验值（SHA256）：
 
 ```text
-framework  939349ed3ce206e636c514eba246bea0aee4bd4ae037cea7c8bbbb3b609982ba
-docs       a7cafa33fb773231a084f77176c7adf1c95d5edd760d3aaad89536359492bd31
+framework  4e809d46e7a8ee738bce2f7031848b7cf63e07a057c714f639708752d8d884eb
+docs       c17bb88d35a3d83ad989f5834ad960e664864ee09a25c041467144862d425b08
 ```
 
 下载后核对：
 
 ```bash
 # Windows PowerShell
-Get-FileHash .\FastPHP-2.1.1-framework.zip -Algorithm SHA256
+Get-FileHash .\FastPHP-2.1.2-framework.zip -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 FastPHP-2.1.1-framework.zip
+shasum -a 256 FastPHP-2.1.2-framework.zip
 ```
 
 解压后就是这样：
@@ -41,6 +41,9 @@ shasum -a 256 FastPHP-2.1.1-framework.zip
 ├── fastphp/         框架核心（命名空间 fast\*）
 ├── config/          全局配置（db / app / cache / view / session …）
 ├── app/             应用目录：controller / model / validate / middleware / command / views / config
+├── admin/           多应用示例：后台（自己的 app/，共用站点根 config/）
+├── api/             多应用示例：接口（直接返回 JSON）
+├── statics/         静态资源（CSS / JS / 图片）
 └── public/upload/   上传目录（含禁执行防护文件）
 ```
 
@@ -68,9 +71,9 @@ composer require fastphp/fastphp
 
 ## 版本与要求
 
-| 项目 | 2.1.1 |
+| 项目 | 2.1.2 |
 | --- | --- |
-| 发布日期 | 2026-12-13 |
+| 发布日期 | 2026-12-14 |
 | PHP | >= 7.3，推荐 8.0+ |
 | 必需扩展 | 无；使用数据库需 `pdo_mysql` |
 | 可选扩展 | `mbstring`、`openssl`、`curl`、`fileinfo`、`gd`、`zip`、`exif`、`opcache` |
@@ -86,7 +89,7 @@ composer require fastphp/fastphp
 
 ## 升级注意
 
-从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.1.1 只补日志、500 页、CLI 与环境开关，业务代码不需要改；入口文件建议把 `FP_DEBUG` / `FP_SHOWERROR` 换成一行 `define('FP_ENV', 'development')`。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
+从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.1.2 只补日志、500 页、CLI 与环境开关，业务代码不需要改；入口文件建议把 `FP_DEBUG` / `FP_SHOWERROR` 换成一行 `define('FP_ENV', 'development')`。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
 
 ## 关于仓库与官网
 

@@ -4,7 +4,7 @@ namespace app\controller;
 FastPHP.com 轻快的实力派！
 
 控制器命名：
-  - 文件：app/controllers/index.php
+  - 文件：app/controller/index.php
   - 类名：class Index extends Base     —— 类名 = 文件名，不加 Controller 后缀
 */
 class Index extends Base{

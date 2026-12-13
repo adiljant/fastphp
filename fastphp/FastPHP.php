@@ -1,11 +1,11 @@
 <?php
 /**
- * @link      http://www.FastPHP.com
+ * @link      https://fastphp.hawaskar.com
  * @copyright Copyright (c) 2010-2020 FastPHP.com
- * @license   http://www.FastPHP.com/license
+ * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   1.2.2
+ * @version   2.1.2
  */
 
 // 内存及运行时间起始记录
@@ -16,7 +16,7 @@ define('FP_INDEX_FILE_NAME' , 'index.php');
 // 页面后缀
 if(!defined('FP_SUFFIX')){define('FP_SUFFIX' , false);}
 // 框架版本
-define('FP_VERSION'         ,  '2.1.1');
+define('FP_VERSION'         ,  '2.1.2');
 // 系统分隔符
 define('FP_DS'              ,  DIRECTORY_SEPARATOR);
 // 框架核心目录所在位置
@@ -51,15 +51,16 @@ if(!defined('FP_SESSION_START')){define('FP_SESSION_START' , false);}
 //session 类似为 memcache 或 redis 时，对应的主机地址 [memcache 11211 redis 6379]
 if(!defined('FP_SESSION_HOST')){define('FP_SESSION_HOST' , 'tcp://127.0.0.1:11211');}
 
-// 应用所在目录（默认取入口文件同级的 app 目录，多入口 app/admin/api 各自独立）
+// 应用所在目录（默认取入口文件同级的 app 目录，多入口 admin/api 各自独立）
 if(!defined('FP_PATH')){
 	$entryDir = isset($_SERVER['SCRIPT_FILENAME']) ? dirname($_SERVER['SCRIPT_FILENAME']) : getcwd();
-	define('FP_ROOT', $entryDir);
 	define('FP_PATH'  , $entryDir.FP_DS.'app');
 }
-// 站点根目录（入口文件所在目录），供脚手架写入 .htaccess 等站点级文件
+// 站点根目录 = 框架目录的上级，与入口放在哪个子目录无关。
+// 全局配置、日志、session、上传目录都以它为基准，所以 admin/、api/ 这类子目录入口也共用同一份站点级配置；
+// 若放到入口目录来推导，每个子应用都会各自生成一套 config/，配置就分裂了。
 if(!defined('FP_ROOT')){
-	define('FP_ROOT', dirname(FP_PATH));
+	define('FP_ROOT', dirname(FP_IN));
 }
 // 控制器目录（单数，与 ThinkPHP 一致）
 define('FP_CONTROLLER'  , 'controller');

@@ -10,6 +10,34 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
+## 2.1.2 — 2026-12-14
+
+复核补丁：修掉多入口（`admin/`、`api/`）与错误页里残留的老问题，业务代码同样不需要改。
+
+### 修复
+
+- **多入口站点根取错**：控制台入口（如 `admin/index.php`）启动时把 `FP_ROOT` 定成了入口所在目录，
+  导致读不到站点根 `config/`，`init_config()` 还会在 `admin/`、`api/` 里各生成一套 `config/`。
+  改为 `FP_ROOT = dirname(FP_IN)`（框架目录的上级），全局配置、日志、session、上传目录在多入口下统一。
+- **多应用目录还是 1.x 结构**：`admin/app/controllers/`（复数）与 `app/router.php` 占位文件在 2.x 没有对应机制，
+  这两个入口实际访问是 404。改为 `controller/`（单数）+ `namespace app\controller;`，控制台入口可正常渲染示例页，接口入口正常返回 JSON。
+- **全局配置登记了应用级中间件**：`config/app.php` 默认写 `app\middleware\Debug`，而该类的文件属于某个具体应用，
+  其它应用（admin / api）启动即报「中间件不存在」。全局默认改为留空，中间件由各应用在 `应用目录/config/app.php` 里登记。
+- **错误页与调试页残留 phpGrace 时期的类名**：`pg-title` / `pg-content` / `pg-wrap` / `pg-copy-right` 改为 `fp-*`，
+  文档站首页卡片的 `pg-cards` / `pg-card` 同步改名。
+- **CI 长期红灯**：`config_dir_test` 依赖未入库的 `app/config/` 夹具（CI 检出后为空）、`facade_test` 把表前缀写死成 `fp_`、
+  `log_test` 里还留着 `D:/phpgrace/...` 绝对路径；测试改为自建临时夹具 / 与配置比对 / 用 `FP_IN`，CI 测试步骤也改为汇总全部失败而不是首个失败就退出。
+- **`docs/README.md` 死链**：链接写成 `docs/FastPHP-2.x-*.md`，实际指向 `docs/docs/*`；根 `README.md` 文档表里 API 文档与升级计划两行挤在一行。
+
+### 变更
+
+- 源码注释里的 `@version` / `@link` 统一为 2.1.2 与 <https://fastphp.hawaskar.com>（`fastphp/FastPHP.php` 原为 1.2.2）。
+- 三份手册改名为 `FastPHP-2.x-*.md`（内容早已是 2.x，文件名带 2.0 会误导），引用同步更新。
+
+### 新增
+
+- `tests/multi_app_test.php`：16 项断言，覆盖三入口共存、`FP_ROOT` 与入口位置无关、子应用不生成自带 `config/`、三个入口的页面/接口输出。
+
 ## 2.1.1 — 2026-12-13
 
 上线运维补齐：出错查得到、环境一处切换、定时任务有入口。业务代码不需要改。

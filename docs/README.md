@@ -62,7 +62,7 @@ return array(
         'pwd'          => '',
         'dbname'       => 'demo',
         'charset'      => 'utf8mb4',
-        'pre'          => 'pg_',
+        'pre'          => 'fp_',
     ),
 );
 ```

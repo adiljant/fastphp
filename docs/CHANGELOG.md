@@ -9,6 +9,99 @@
 
 在线版：<https://fastphp.hawaskar.com/changelog>
 
+## 2.1.2 — 2026-12-14
+
+复核补丁：修掉多入口（`admin/`、`api/`）与错误页里残留的老问题，业务代码同样不需要改。
+
+### 修复
+
+- **多入口站点根取错**：控制台入口（如 `admin/index.php`）启动时把 `FP_ROOT` 定成了入口所在目录，
+  导致读不到站点根 `config/`，`init_config()` 还会在 `admin/`、`api/` 里各生成一套 `config/`。
+  改为 `FP_ROOT = dirname(FP_IN)`（框架目录的上级），全局配置、日志、session、上传目录在多入口下统一。
+- **多应用目录还是 1.x 结构**：`admin/app/controllers/`（复数）与 `app/router.php` 占位文件在 2.x 没有对应机制，
+  这两个入口实际访问是 404。改为 `controller/`（单数）+ `namespace app\controller;`，控制台入口可正常渲染示例页，接口入口正常返回 JSON。
+- **全局配置登记了应用级中间件**：`config/app.php` 默认写 `app\middleware\Debug`，而该类的文件属于某个具体应用，
+  其它应用（admin / api）启动即报「中间件不存在」。全局默认改为留空，中间件由各应用在 `应用目录/config/app.php` 里登记。
+- **错误页与调试页残留 phpGrace 时期的类名**：`pg-title` / `pg-content` / `pg-wrap` / `pg-copy-right` 改为 `fp-*`，
+  文档站首页卡片的 `pg-cards` / `pg-card` 同步改名。
+- **CI 长期红灯**：`config_dir_test` 依赖未入库的 `app/config/` 夹具（CI 检出后为空）、`facade_test` 把表前缀写死成 `fp_`、
+  `log_test` 里还留着 `D:/phpgrace/...` 绝对路径；测试改为自建临时夹具 / 与配置比对 / 用 `FP_IN`，CI 测试步骤也改为汇总全部失败而不是首个失败就退出。
+- **`docs/README.md` 死链**：链接写成 `docs/FastPHP-2.x-*.md`，实际指向 `docs/docs/*`；根 `README.md` 文档表里 API 文档与升级计划两行挤在一行。
+
+### 变更
+
+- 源码注释里的 `@version` / `@link` 统一为 2.1.2 与 <https://fastphp.hawaskar.com>（`fastphp/FastPHP.php` 原为 1.2.2）。
+- 三份手册改名为 `FastPHP-2.x-*.md`（内容早已是 2.x，文件名带 2.0 会误导），引用同步更新。
+
+### 新增
+
+- `tests/multi_app_test.php`：16 项断言，覆盖三入口共存、`FP_ROOT` 与入口位置无关、子应用不生成自带 `config/`、三个入口的页面/接口输出。
+
+## 2.1.1 — 2026-12-13
+
+上线运维补齐：出错查得到、环境一处切换、定时任务有入口。业务代码不需要改。
+
+### 新增
+
+- **日志器** `fast\Log`：`debug / info / notice / warning / error / critical` 六个级别，`Log::exception($e)` 记录异常类、文件行号与前 5 层调用栈；按天写 `storage/logs/日期.log`，一条日志一行，配置见 `config/log.php`（开关 / 最低级别 / 目录 / 单文件 / 保留天数）。配套助手函数 `log_info()`、`log_warning()`、`log_error()`。
+- **生产 500 页** `fastphp/templates/500.php`：中性文案 + 请求编号，不暴露堆栈；可用 `app/views/error/500.php` 覆盖。
+- **CLI 入口** `cli.php` + `fast\Cli`：`app/command/` 下的类自动发现，支持 `list`、`help`、`version` 与自定义命令，参数原样透传，退出码可用于 crontab / CI；示例命令 `app/command/Hello.php`。
+- **`FP_ENV` 环境开关**：入口写 `define('FP_ENV', 'development')` 或 `'production'`，`FP_DEBUG`、`FP_SHOWERROR` 自动推导，仍可显式定义常量覆盖（老入口文件不用改）。
+
+### 变更
+
+- 三个入口文件不再硬编码 `FP_DEBUG` / `FP_SHOWERROR`，统一由 `FP_ENV` 推导。
+- 生产环境 `routeFallback` 自动关闭：不存在的控制器/方法返回真 404；确需打开时在入口 `define('FP_ROUTE_FALLBACK', TRUE)`。
+- `php index.php` 在命令行下执行会提示改用 `php cli.php`，不再输出欢迎页 HTML。
+- CI 矩阵增加 PHP 7.3，与文档声明的版本下限一致。
+
+### 修复
+
+- `FP_SROOT` 读取 `$_SERVER['PHP_SELF']` 前增加 fallback，CLI 与精简环境不再出现未定义下标。
+- Web 入口增加 `\Throwable` 捕获：`Error` 和其他非 `FastException` 异常也走统一 500 页与日志。
+- 错误处理器与 shutdown 对同一位置、同一消息只记一次日志，避免重复落盘。
+- `config_scaffold_test` 改为按模板目录计数，新增配置文件不再导致断言失败。
+
+### 安全
+
+- 生产模式下异常信息只进日志，页面仅展示请求编号；`request_id` 同时出现在 500 页与日志，便于对号排查。
+
+## 2.1.0 — 2026-12-13
+
+生产硬化版本：不新增语法糖，只补上「上线前必须有的东西」。
+
+### 新增
+
+- **中间件**：`middleware_pipeline()` / `middleware_resolve()`，支持全局、按控制器分组、按「控制器/方法」、`router.php` 第三项四种注册位置；中间件可返回 `Response` 或字符串直接短路，控制器与视图不再执行。
+- **示例中间件** `app\middleware\Debug`：给响应加 `X-FastPHP-Time` 头，已在全局配置注册。
+- **慢 SQL 日志**：`config/db.php` 的 `slowSql`（毫秒）超过阈值写 `storage/logs/slow.log`，含耗时、状态、SQL 与错误信息。
+- **Composer 互操作**：三个入口文件在进入框架前按需加载 `vendor/autoload.php`，与框架自带 autoload 共存。
+- **CI**：`.github/workflows/ci.yml`，PHP 7.4 / 8.0 / 8.2 矩阵，语法检查 + 全部单元测试。
+
+### 变更
+
+- `Cache::remember()` 增加防击穿锁：同一键同时只有一个进程回源，其余请求短等后复用结果，等待超时降级为阻塞抢锁（第 4 个参数 `$wait`，默认 2 秒）。
+- `tests/config_scaffold_test.php` 补齐 `FP_MODEL` 常量断言；`tests/middleware_test.php`、`tests/cache_test.php`、`tests/slow_sql_test.php` 新增。
+
+### 移除
+
+- 旧命名空间 `FastPHP\*` 的自动重定向与 `class_alias`（`FastPHP\tools\Xxx` 不再可用）。
+- 复数目录 `app/controllers`、`app/models`、`app/validators` 的查找路径，以及 `fastphp/models` 目录。
+- 验证器解析里 `XxxValidate` 后缀候选：类名一律不带后缀，`class User extends Validate` 就是终态。
+
+### 变更（架构）
+
+- `fast\tools\Db` 更名为 `fast\tools\Table`：`fast\Db` 是静态门面，`Table` 是 `db()` 返回的单表查询实例，两个名字不再混淆。
+- `functions.php`（971 行）拆为 `bootstrap.php` / `autoload.php` / `helpers.php`，原文件只保留聚合 `require`，对外行为不变。
+- `Controller.php`（434 行）拆为 4 个 trait：`fast\tools\traits\Render`（display/assign/fetch）、`Respond`（json/success/error/redirect…）、`Cache`（cache/clearCache…）、`Guard`（validate/request/鉴权），基类只留状态与初始化。
+
+### 修复
+
+- `public/upload/` 目录补 `.htaccess` 与 `index.html`：禁止上传目录里的 PHP 等脚本被执行，禁止目录列举（Nginx 等价配置写在文件注释里）。
+- `fastphp/Session.php` 启动会话前设置 Cookie 安全属性：`HttpOnly`、`SameSite=Lax`（可配）、`path=/`、`secure`（HTTPS 下自动开启），配置项在 `config/session.php`。
+- `functions.php` 的 autoload 与 `create.php` 的目录常量改为按需回退，CLI 或精简测试环境下不再因 `Undefined constant` 直接 500。
+- `.gitignore` 不再跟踪 `app/caches/` 与 `public/upload/` 的运行时产物（保留两个防护文件），测试结束自动清空缓存目录。
+
 ## 2.0.0 — 2026-12-12
 
 FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的传统宗旨与风格（纯原生 PHP、零依赖、无 Composer、单文件入口），在此之上重建数据层、视图层与安全层。

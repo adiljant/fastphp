@@ -28,6 +28,13 @@ app/caches/
 sessions/
 tests/sessions/
 storage/logs/
+# 多应用入口各自的运行时目录（admin/ api 的日志、缓存）
+admin/storage/
+api/storage/
+admin/app/caches/
+api/app/caches/
+admin/sessions/
+api/sessions/
 storage_php_server.log
 storage_php_server.err
 

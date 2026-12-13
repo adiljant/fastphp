@@ -142,7 +142,7 @@ return array(
 		'user'         => 'root',
 		'pwd'          => '123456',
 		'charset'      => 'utf8mb4',
-		'pre'          => 'pg_',          // 表前缀
+		'pre'          => 'fp_',          // 表前缀
 		'databaseType' => 'mysql',        // mysql | sqlsrv
 	),
 	// 第二个库：只用名字区分，不写就只连 db

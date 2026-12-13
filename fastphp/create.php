@@ -1,11 +1,11 @@
 <?php
 /**
  * 项目基础构建
- * @link      http://www.FastPHP.com
+ * @link      https://fastphp.hawaskar.com
  * @copyright Copyright (c) 2010-2018 FastPHP.
- * @license   http://www.FastPHP.com/license
+ * @license   https://fastphp.hawaskar.com/license
  * @author    haijun liu mail:5213606@qq.com
- * @version   1.1 Beta
+ * @version   2.1.2 Beta
  */
 function create_app(){
 	// 目录常量按需回退：CLI 或精简测试里没有定义也不会 Undefined constant
