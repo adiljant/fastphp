@@ -6,7 +6,14 @@ $fpRoot = dirname(__DIR__);
 define('FP_IN', $fpRoot . '/fastphp/');
 define('FP_ROOT', $fpRoot);
 define('FP_DS', DIRECTORY_SEPARATOR);
-define('FP_PATH', $fpRoot . '/app');
+// 应用配置夹具自建在临时目录：app/config/ 不入库，CI 检出后没有该目录
+$tmpApp = sys_get_temp_dir() . '/fp_appconf_' . getmypid();
+@mkdir($tmpApp . '/config', 0777, true);
+file_put_contents($tmpApp . '/config/db.php', "<?php return array('port'=>3307,'dbname'=>'fastphp_test','pwd'=>'','charset'=>'utf8mb4');");
+file_put_contents($tmpApp . '/config/cache.php', "<?php return array('pre'=>'fp_test_');");
+file_put_contents($tmpApp . '/config/access.php', "<?php return array('token'=>true);");
+file_put_contents($tmpApp . '/config/app.php', "<?php return array('routeFallback'=>false);");
+define('FP_PATH', $tmpApp);
 
 require $fpRoot . '/fastphp/functions.php';
 
@@ -55,6 +62,11 @@ t('config(顶层散键)', config('routeFallback') === false);
 
 // 目录缺失时安静返回空数组
 t('config_load 缺失目录返回空数组', config_load($fpRoot . '/__none__') === array());
+
+// 清理夹具
+foreach (glob($tmpApp . '/config/*.php') as $f) { @unlink($f); }
+@rmdir($tmpApp . '/config');
+@rmdir($tmpApp);
 
 echo "通过 $pass 项，失败 $fail 项\n";
 exit($fail ? 1 : 0);

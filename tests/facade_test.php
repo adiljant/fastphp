@@ -75,7 +75,9 @@ t('Cache delete', \fast\Cache::has($key) === false);
 
 // ---------- Db（不连库，只验门面与配置） ----------
 t('Db 读配置 host', \fast\Db::getConfig('host') === '127.0.0.1');
-t('Db 读配置 prefix', \fast\Db::getTablePrefix() === 'fp_');
+// prefix 来自配置（本地 app/config/db.php 与 CI 全局 config/db.php 可能不同），断言一致性而不是写死
+$confPrefix = config('db.pre');
+t('Db 读配置 prefix', \fast\Db::getTablePrefix() === (is_null($confPrefix) ? '' : $confPrefix));
 t('Db 读取不存在的配置返回 null', \fast\Db::getConfig('nope') === null);
 t('Db 门面实例是 tools\Table', \fast\Db::name('article') instanceof \fast\tools\Table);
 
