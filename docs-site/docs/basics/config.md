@@ -18,6 +18,7 @@ config/                      全局：所有应用
 ├── captcha.php              验证码
 ├── upload.php               文件上传
 ├── image.php                图片处理
+├── markdown.php             Markdown 解析
 └── access.php               权限
 
 app/config/                  应用：只覆盖要改的键（admin、api 各自一份）
@@ -67,6 +68,7 @@ return array(
 | `captcha.php` | `captcha` | 验证码默认值 |
 | `upload.php` | `upload` | 上传默认值 |
 | `image.php` | `image` | 图片处理默认值 |
+| `markdown.php` | `markdown` | Markdown 解析默认值 |
 | `access.php` | `access` | 权限 |
 
 `app.php` 是唯一的例外：里面的键直接落到配置顶层，不套一层 `app`。这样 `sc('routeFallback')` 这种老写法不用改成 `sc('app', 'routeFallback')`。
@@ -215,9 +217,9 @@ return array(
 
 详见[权限控制 Access](../advanced/access.md)。
 
-### 验证码 / 上传 / 图片
+### 验证码 / 上传 / 图片 / Markdown
 
-分别看 `config/captcha.php`、`config/upload.php`、`config/image.php`。构造函数传的数组只覆盖本次调用：
+分别看 `config/captcha.php`、`config/upload.php`、`config/image.php`，Markdown 看 `config/markdown.php`。构造函数传的数组只覆盖本次调用：
 
 ```text
 调用时传的参数  >  应用 config/  >  全局 config/  >  出厂默认  >  类内兜底

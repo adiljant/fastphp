@@ -18,6 +18,7 @@ sidebar_position: 14
 │   ├── captcha.php           验证码
 │   ├── upload.php            上传
 │   ├── image.php             图片处理
+│   ├── markdown.php          Markdown 解析
 │   └── access.php            权限
 ├── admin/
 │   ├── index.php             入口二：后台
@@ -35,6 +36,7 @@ sidebar_position: 14
 │   ├── controllers/          控制器
 │   ├── models/               模型（2.0 起优先从这里加载）
 │   ├── views/                模板
+│   ├── data/                 数据文件（博客示例文章）
 │   └── lang/                 语言包
 ├── fastphp/                  框架核心（升级时整体替换即可）
 │   ├── FastPHP.php           基类 + 常量 + 启动

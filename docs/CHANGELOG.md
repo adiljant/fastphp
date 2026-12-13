@@ -26,6 +26,15 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 - 四种关联：`HasOne`、`HasMany`、`BelongsTo`、`BelongsToMany`，支持 `with` 预载入与 `withCount`。
 - `FastPHP\tools\Collection`：数据集对象，链式 `map` / `filter` / `pluck` / `toArray`。
 
+**Markdown 解析**
+
+- 新增 `FastPHP\tools\Markdown`：纯原生 PHP，无第三方依赖，覆盖标题（含 `===`/`---` 式）、段落、强调、行内/围栏/缩进代码、引用（可嵌套）、有序/无序/任务列表（可嵌套）、表格对齐、链接与图片、自动链接、分割线、反斜杠转义。
+- 默认把 HTML 全部转义，链接过滤 `javascript:` / `vbscript:` / `data:`（图片保留 `data:image/...`），数字实体伪装的协议同样拦截；`allowHtml` 显式开启才原样输出。
+- 提供 `parse()` / `html()` / `toc()` / `excerpt()` / `plain()` / `option()` / `Markdown::css()`；`toc()` 复用 `parse()` 收集的标题，`excerpt()` 按 UTF-8 字符截断。
+- 标题 id 支持 `slug`（默认，中文保留、重复加序号）/ `number` / `none`，可配前缀；代码块可带 `language-xxx`，`highlight` 开启时 PHP 走 `token_get_all()`，JS/TS/SQL/Python 走关键字表。
+- 新增 `config/markdown.php`（全局）与 `app/config/markdown.php`（覆盖）、`markdown($config = array())` 助手；`init_config()` 首次生成时同步产出该模板。
+- 新增博客示例 `Blog` 控制器 + `app/data/posts/*.md` + 列表/详情视图，`?pathInfo=blog` 可直接查看。
+
 **配置系统**
 
 - 改为 ThinkPHP 的目录约定：`config/`（站点根）每个文件管一段 —— `app` / `db` / `cache` / `view` / `access` / `captcha` / `upload` / `image`，对所有应用有效；应用 `<应用目录>/config/` 同名键覆盖全局。

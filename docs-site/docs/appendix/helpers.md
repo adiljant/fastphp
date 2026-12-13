@@ -33,6 +33,7 @@ sidebar_position: 70
 | `captcha($config = array())` | 验证码实例，`captcha()->img()` 一行出图 |
 | `upload($config = array())` | 上传实例，`upload()->one('file')` |
 | `image($src, $font = null)` | 图片处理实例，`image($src)->thumb(200)->save()` |
+| `markdown($config = array())` | Markdown 实例，`markdown()->parse($text)` / `->html()` / `->toc()` |
 
 ## 常量
 

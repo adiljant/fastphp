@@ -127,6 +127,7 @@ class Selftest extends Controller {
 		$this->testSecurity();
 		$this->testMedia();
 		$this->testConfigDir();
+		$this->testMarkdown();
 	}
 
 	/* ---------- 查询构造器 ---------- */
@@ -891,6 +892,43 @@ class Selftest extends Controller {
 			return config('image.quality') === sc('image', 'quality');
 		});
 
+	}
+
+	/* ---------- Markdown ---------- */
+
+	private function testMarkdown(){
+		$this->section('Markdown 解析');
+
+		$this->attempt('标题与 slug 锚点', function(){
+			$html = markdown()->parse('# 第一篇：安装');
+			return strpos($html, '<h1 id="第一篇-安装">') === 0;
+		});
+
+		$this->attempt('表格、代码块、任务列表', function(){
+			$md = markdown();
+			$tb = $md->parse("| a | b |\n| --- | --- |\n| 1 | 2 |");
+			$ck = $md->parse("```php\necho 1;\n```");
+			$tk = $md->parse("- [x] 完成");
+			return strpos($tb, '<thead>') !== false && strpos($ck, 'language-php') !== false && strpos($tk, 'checkbox') !== false;
+		});
+
+		$this->attempt('HTML 默认转义 + javascript 协议拦截', function(){
+			$md = markdown();
+			return strpos($md->parse('<script>x</script>'), '&lt;script&gt;') !== false
+				&& strpos($md->parse('[x](javascript:alert(1))'), 'href="#"') !== false;
+		});
+
+		$this->attempt('目录与摘要', function(){
+			$md = markdown();
+			$md->parse("# 一\n\n## 二");
+			$toc = $md->toc();
+			$ex  = $md->excerpt("# 标题\n\n**正文** 内容", 4);
+			return strpos($toc, 'href="#二"') !== false && mb_substr($ex, -1, 1, 'UTF-8') === '…';
+		});
+
+		$this->attempt('配置读 config/markdown.php', function(){
+			return config('markdown.headingId') === 'slug' && markdown()->option('allowHtml') === false;
+		});
 	}
 
 	private function testMedia(){

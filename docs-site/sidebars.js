@@ -33,6 +33,7 @@ const sidebars = {
         'basics/captcha',
         'basics/upload',
         'basics/image',
+        'basics/markdown',
         'basics/cache',
         'basics/pagination',
       ],

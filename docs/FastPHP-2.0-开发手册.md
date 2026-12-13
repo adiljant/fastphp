@@ -40,7 +40,7 @@
 
 14. [分页](#14-分页)
 
-15. [验证码 / 上传 / 图片](#15-验证码--上传--图片)
+15. [验证码 / 上传 / 图片 / Markdown](#15-验证码--上传--图片--markdown)
 
 16. [权限控制 Access](#16-权限控制-access)
 
@@ -386,6 +386,7 @@ php -S 127.0.0.1:8899
 │   ├── captcha.php           验证码
 │   ├── upload.php            上传
 │   ├── image.php             图片处理
+│   ├── markdown.php          Markdown 解析
 │   └── access.php            权限
 ├── admin/
 │   ├── index.php             入口二：后台
@@ -403,6 +404,7 @@ php -S 127.0.0.1:8899
 │   ├── controllers/          控制器
 │   ├── models/               模型（2.0 起优先从这里加载）
 │   ├── views/                模板
+│   ├── data/                 数据文件（博客示例文章）
 │   └── lang/                 语言包
 ├── fastphp/                  框架核心（升级时整体替换即可）
 │   ├── FastPHP.php           基类 + 常量 + 启动
@@ -640,7 +642,7 @@ return array(
 
 详见第 16 章。
 
-**验证码 / 上传 / 图片 `config/captcha.php` / `upload.php` / `image.php`**
+**验证码 / 上传 / 图片 / Markdown `config/captcha.php` / `upload.php` / `image.php` / `markdown.php`**
 
 ```php
 <?php
@@ -2855,7 +2857,7 @@ $r['total'];   // 分类数，正确
 
 ***
 
-## 15. 验证码 / 上传 / 图片
+## 15. 验证码 / 上传 / 图片 / Markdown
 
 三个类都在 `fastphp/tools/` 下，用 `FastPHP\tools\` 命名空间，随框架发行，只依赖 GD（PHP 默认编译进来）。
 
@@ -3145,6 +3147,7 @@ var_dump(function_exists('imagettftext'));
 | --- | --- |
 | `captcha($config = array())` | `new \FastPHP\tools\Captcha($config)` |
 | `upload($config = array())` | `new \FastPHP\tools\Upload($config)` |
+| `markdown($config = array())` | Markdown 实例：`parse` / `html` / `toc` / `excerpt` |
 | `image($src, $font = null)` | `new \FastPHP\tools\Image($src, $font)` |
 
 不带任何参数时全部走 `config/captcha.php` 等配置文件里的默认值，所以「生成一张默认验证码」就是 `captcha()->img()`。
@@ -3250,6 +3253,104 @@ class User extends Controller{
 
 `onclick` 里加随机数是为了绕开浏览器缓存，点一下就换一张。
 
+### 15.7 Markdown 解析
+
+`FastPHP\tools\Markdown` 把 Markdown 转成 HTML。纯原生 PHP，只依赖 `preg_*`、`mb_*`、`htmlspecialchars`，不引 Composer 包，博客正文、文档页、公告都能直接用。
+
+**一行接入**
+
+```php
+$this->assign('content', markdown()->html($post['content']));
+```
+
+`html()` 等于 `parse()` 外套 `<div class="md-body">`；要自己控制容器就只调 `parse()`。
+
+**支持的语法**
+
+| 语法 | 写法 | 说明 |
+| --- | --- | --- |
+| 标题 | `#` ～ `######`，或 `===` / `---` 下划线式 | 自动生成锚点 id |
+| 强调 | `**粗**` `*斜*` `_斜_` `~~删除~~` | `user_name` 不会被误判为斜体 |
+| 行内代码 | `` `code` `` | 内部不再解析其它语法 |
+| 代码块 | 三个反引号 / 三个波浪线，可带语言 | 输出 `language-xxx` |
+| 缩进代码 | 行首 4 空格或 Tab | 无语言名 |
+| 引用 | `>`，可嵌套 | 内部可放列表、代码 |
+| 列表 | `-` `+` `*` 与 `1.` `1)` | 可嵌套；`- [x]` 任务列表 |
+| 表格 | 竖线分隔，第二行 `:---` | 左 / 中 / 右对齐 |
+| 链接 / 图片 | `[文字](url "标题")`、`![alt](url)` | 协议会过滤 |
+| 自动链接 | `<https://a.com>`、裸 URL | `autoLink` 可关 |
+| 分割线 | `---` `***` `___` | |
+| 转义 | `\*`、`\_`、`\[` | 输出原字符 |
+| HTML | 默认全部转义 | `allowHtml` 才原样输出 |
+
+**目录**
+
+`toc()` 读的是上一次 `parse()` 收集到的标题，顺序不能反：
+
+```php
+$md   = markdown();
+$html = $md->parse($src);   // 先解析
+$toc  = $md->toc();         // 再取目录
+```
+
+输出嵌套的 `<ul class="md-toc">`。`headingId` 三选一：
+
+| 值 | 效果 |
+| --- | --- |
+| `slug`（默认） | 按标题文字生成，中文保留，重复加 `-2` |
+| `number` | `h-1`、`h-2`，按出现顺序 |
+| `none` | 不输出 id，`toc()` 同时为空 |
+
+`headingPrefix` 可再加前缀（如 `md-`）避开页面已有锚点。
+
+**摘要**
+
+```php
+markdown()->excerpt($src, 120);   // 去标记后的纯文本截断，列表页用
+markdown()->plain($src);          // 全文纯文本
+```
+
+**配置**
+
+默认值在 `config/markdown.php`，应用可用 `app/config/markdown.php` 覆盖；构造时传数组只影响这一次：
+
+| 配置项 | 默认 | 作用 |
+| --- | --- | --- |
+| `allowHtml` | `false` | 正文 HTML 是否原样输出 |
+| `breaks` | `true` | 单个换行转 `<br>`；标准 Markdown 用 `false` |
+| `headingId` | `slug` | 标题 id 策略 |
+| `headingPrefix` | `''` | 标题 id 前缀 |
+| `toc` | `true` | 是否收集标题 |
+| `autoLink` | `true` | 裸 URL 自动成链接 |
+| `highlight` | `false` | 代码块轻量着色 |
+| `xhtml` | `false` | 自闭合标签输出 `<br />` |
+
+**代码高亮**
+
+`highlight => true` 时：PHP 走 `token_get_all()`，注释 / 字符串 / 数字 / 变量 / 关键字分类准确；JS、TS、SQL、Python 走关键字表，只区分注释、字符串、关键字、数字。不引入前端库。
+
+配色用默认主题：
+
+```php
+<style><?php echo \FastPHP\tools\Markdown::css(); ?></style>
+```
+
+`css()` 返回纯 CSS 文本，不含 `<style>` 标签。
+
+**安全**
+
+默认把正文 HTML 全部转义；链接过滤 `javascript:`、`vbscript:`、`data:`（图片例外，允许 `data:image/...;base64`），数字实体伪装的协议同样拦下。`allowHtml => true` 会关掉这层保护，只对「作者自己写的内容」开启。
+
+**博客示例**
+
+仓库里带 `Blog` 示例控制器（发行包为最小骨架，示例在 Git 仓库中）：文章放在 `app/data/posts/*.md`，第一行 `#` 即标题。`?pathInfo=blog` 是列表，`?pathInfo=blog/show/welcome` 是详情，右侧目录由 `toc()` 生成。控制器只做读文件、解析、赋值三件事；换成读库时解析部分不用动。
+
+**四个注意点**
+
+1. `toc()` 必须在 `parse()` 之后调用。
+2. 表格第二行必须是 `| --- |`，否则整段按普通段落输出。
+3. `breaks` 默认 `true`：单换行就换行，与标准 Markdown 不同。
+4. 标题 id 保留中文，URL 里会是百分号编码；要纯 ASCII 用 `headingId => 'number'`。
 
 ## 16. 权限控制 Access
 

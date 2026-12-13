@@ -42,6 +42,8 @@ db('article')
 
 **验证器**：规则字符串（`require|max:25|unique:user`）、场景、批量验证、闭包规则、自定义消息与字段描述。
 
+**Markdown 解析**：`FastPHP\tools\Markdown` 纯原生实现，覆盖标题、表格、任务列表、引用、目录与摘要；默认转义 HTML、过滤 `javascript:` 协议，博客正文可以直接用。
+
 **权限控制**：`Access` 参考 Typecho 的权限设计，覆盖登录态、用户组权限（支持 `post.*` 通配）、CSRF token、IP 白黑名单、资源归属判断；权限表可写配置，也可直接读库。
 
 **其它**：文件 / Memcache / Redis 三种缓存驱动、分页 `page()` / `paginate()`、语言包、trace 调试面板、脚手架 `create_app()`（首次访问自动生成 app 目录）。

@@ -885,3 +885,16 @@ function upload($config = array()){
 function image($src, $font = null){
 	return new \FastPHP\tools\Image($src, $font);
 }
+
+/**
+ * Markdown 解析
+ * ------------------------------------------------------------------
+ * 模板里：<?php echo markdown()->parse($content); ?>
+ * 带容器：<?php echo markdown()->html($content); ?>
+ * 目录：  $md = markdown(); echo $md->parse($content); echo $md->toc();
+ * 摘要：  <?php echo markdown()->excerpt($content, 120); ?>
+ * 改配置：markdown(array('allowHtml' => true))
+ */
+function markdown($config = array()){
+	return new \FastPHP\tools\Markdown($config);
+}
