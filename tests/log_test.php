@@ -1,6 +1,7 @@
 <?php
 // 日志器自检：写入、级别、异常记录、单行格式、请求编号、过期清理
 define('FP_SHOWERROR', false);
+$fpRoot = dirname(__DIR__);
 define('FP_DEBUG', false);
 
 $tmp = sys_get_temp_dir() . '/fp_log_' . getmypid();
@@ -8,7 +9,7 @@ $tmp = sys_get_temp_dir() . '/fp_log_' . getmypid();
 @mkdir($tmp . '/app', 0777, true);
 file_put_contents($tmp . '/config/log.php', "<?php return array('enabled'=>true,'level'=>'debug','path'=>'storage/logs','keepDays'=>30);");
 
-define('FP_IN', 'D:/phpgrace/fastphp/');
+define('FP_IN', $fpRoot . '/fastphp/');
 define('FP_ROOT', $tmp);
 define('FP_DS', DIRECTORY_SEPARATOR);
 define('FP_PATH', $tmp . '/app');

@@ -33,6 +33,7 @@ jobs:
           for f in tests/*_test.php; do
             case "$f" in
               *slow_sql_test.php) echo "skip $f (needs MySQL)"; continue;;
+              *access_http_test.php) echo "skip $f (needs local 8088 site)"; continue;;
             esac
             echo "== $f"
             php "$f"

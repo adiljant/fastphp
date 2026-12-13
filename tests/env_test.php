@@ -1,6 +1,7 @@
 <?php
 // 运行环境自检：FP_ENV → FP_DEBUG / FP_SHOWERROR 推导，显式常量覆盖仍然有效
-$php = 'D:/phpstudy_pro/Extensions/php/php8.2.9nts/php.exe';
+$php = PHP_BINARY;
+$fpRoot = dirname(__DIR__);
 $tmp = sys_get_temp_dir() . '/fp_env_' . getmypid();
 @mkdir($tmp . '/app', 0777, true);
 
@@ -11,13 +12,14 @@ function t($name, $cond){
 }
 
 function env_probe($define, $tmp, $php){
+    global $fpRoot;
     $code = "<?php\n"
         . $define . "\n"
-        . "define('FP_IN', 'D:/phpgrace/fastphp/');\n"
+        . "define('FP_IN', " . var_export($fpRoot . '/fastphp/', true) . ");\n"
         . "define('FP_ROOT', '" . str_replace('\\', '/', $tmp) . "');\n"
         . "define('FP_DS', DIRECTORY_SEPARATOR);\n"
         . "define('FP_PATH', '" . str_replace('\\', '/', $tmp) . "/app');\n"
-        . "require 'D:/phpgrace/fastphp/functions.php';\n"
+        . "require " . var_export($fpRoot . '/fastphp/functions.php', true) . ";\n"
         . "echo json_encode(array('env'=>FP_ENV,'debug'=>FP_DEBUG,'show'=>FP_SHOWERROR,'dev'=>fp_env_is_dev()));\n";
     $file = $tmp . '/probe_' . md5($define) . '.php';
     file_put_contents($file, $code);

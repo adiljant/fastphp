@@ -2,12 +2,13 @@
 // 缓存并发回源 worker：两个进程同时 remember 同一个 key
 define('FP_SHOWERROR', false);
 define('FP_DEBUG', false);
-define('FP_IN', 'D:/phpgrace/fastphp/');
-define('FP_ROOT', 'D:/phpgrace');
+$fpRoot = dirname(__DIR__);
+define('FP_IN', $fpRoot . '/fastphp/');
+define('FP_ROOT', $fpRoot);
 define('FP_DS', DIRECTORY_SEPARATOR);
-define('FP_PATH', 'D:/phpgrace/app');
+define('FP_PATH', $fpRoot . '/app');
 
-require 'D:/phpgrace/fastphp/functions.php';
+require $fpRoot . '/fastphp/functions.php';
 
 $countFile = $argv[1];
 $key       = $argv[2];

@@ -2,12 +2,13 @@
 // 验证 config/ 目录三层合并（出厂 → 全局 config/ → 应用 app/config/）
 define('FP_SHOWERROR', false);
 define('FP_DEBUG', false);
-define('FP_IN', 'D:/phpgrace/fastphp/');
-define('FP_ROOT', 'D:/phpgrace');
+$fpRoot = dirname(__DIR__);
+define('FP_IN', $fpRoot . '/fastphp/');
+define('FP_ROOT', $fpRoot);
 define('FP_DS', DIRECTORY_SEPARATOR);
-define('FP_PATH', 'D:/phpgrace/app');
+define('FP_PATH', $fpRoot . '/app');
 
-require 'D:/phpgrace/fastphp/functions.php';
+require $fpRoot . '/fastphp/functions.php';
 
 $fail = 0;
 $pass = 0;
@@ -53,7 +54,7 @@ t('config(不存在) 返回 null', config('nope.nope') === null);
 t('config(顶层散键)', config('routeFallback') === false);
 
 // 目录缺失时安静返回空数组
-t('config_load 缺失目录返回空数组', config_load('D:/phpgrace/__none__') === array());
+t('config_load 缺失目录返回空数组', config_load($fpRoot . '/__none__') === array());
 
 echo "通过 $pass 项，失败 $fail 项\n";
 exit($fail ? 1 : 0);

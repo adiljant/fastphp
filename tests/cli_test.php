@@ -1,7 +1,7 @@
 <?php
 // CLI 入口自检：命令发现、参数透传、退出码、Web 入口拦截
-$php = 'D:/phpstudy_pro/Extensions/php/php8.2.9nts/php.exe';
-$cwd = 'D:/phpgrace';
+$php = PHP_BINARY;
+$cwd = dirname(__DIR__);
 
 $pass = 0; $fail = 0;
 function t($name, $cond){
@@ -10,10 +10,13 @@ function t($name, $cond){
 }
 
 function run_cli($args, $php, $cwd){
-    $out = array();
-    $cmd = 'cd /d ' . escapeshellarg(str_replace('/', '\\', $cwd)) . ' && "' . $php . '" ' . $args . ' 2>&1';
-    exec($cmd, $out, $code);
-    return array(implode("\n", $out), $code);
+    $desc = array(1 => array('pipe', 'w'), 2 => array('pipe', 'w'));
+    $cmd  = escapeshellarg($php) . ' ' . $args;
+    $proc = proc_open($cmd, $desc, $pipes, $cwd);
+    if (!is_resource($proc)) { return array('', -1); }
+    $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    fclose($pipes[1]); fclose($pipes[2]);
+    return array($out, proc_close($proc));
 }
 
 // 1. 命令列表

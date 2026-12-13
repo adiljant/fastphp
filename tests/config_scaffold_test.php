@@ -1,5 +1,6 @@
 <?php
 // 验证脚手架：新项目首次运行会生成 config/ 与 app/config/
+$fpRoot = dirname(__DIR__);
 define('FP_SHOWERROR', false);
 define('FP_DEBUG', false);
 $tmpRoot = sys_get_temp_dir() . '/fp_root_' . getmypid();
@@ -7,7 +8,7 @@ $tmpApp  = sys_get_temp_dir() . '/fp_app_' . getmypid();
 @mkdir($tmpRoot, 0777, true);
 @mkdir($tmpApp, 0777, true);
 
-define('FP_IN', 'D:/phpgrace/fastphp/');
+define('FP_IN', $fpRoot . '/fastphp/');
 define('FP_ROOT', $tmpRoot);
 define('FP_PATH', $tmpApp);
 define('FP_DS', DIRECTORY_SEPARATOR);
@@ -20,7 +21,7 @@ define('FP_CONF', 'config.php');
 define('FP_CONF_DIR', 'config');
 define('FP_VIEW_TYPE', 'dir');
 
-require 'D:/phpgrace/fastphp/functions.php';
+require $fpRoot . '/fastphp/functions.php';
 
 $pass = 0;
 $fail = 0;
@@ -36,7 +37,7 @@ t('init_config 生成全局 config 目录', is_dir($confDir));
 t('生成 db.php', is_file($confDir . '/db.php'));
 t('生成 app.php', is_file($confDir . '/app.php'));
 t('生成 captcha.php', is_file($confDir . '/captcha.php'));
-t('生成文件数 = 模板数', count(glob($confDir . '/*.php')) === count(glob('D:/phpgrace/fastphp/templates/config/*.php')));
+t('生成文件数 = 模板数', count(glob($confDir . '/*.php')) === count(glob($fpRoot . '/fastphp/templates/config/*.php')));
 t('生成 log.php', is_file($confDir . '/log.php'));
 
 $md = include $confDir . '/markdown.php';
@@ -46,8 +47,8 @@ $appGen = include $confDir . '/app.php';
 t('app.php 含 middleware.global 段', isset($appGen['middleware']['global']));
 
 $drift = array();
-foreach (glob('D:/phpgrace/config/*.php') as $cf) {
-    $tpl = 'D:/phpgrace/fastphp/templates/config/' . basename($cf);
+foreach (glob($fpRoot . '/config/*.php') as $cf) {
+    $tpl = $fpRoot . '/fastphp/templates/config/' . basename($cf);
     if (!is_file($tpl)) { $drift[] = basename($cf); continue; }
     $ka = array_keys((array)include $cf);
     $kb = array_keys((array)include $tpl);
@@ -63,7 +64,7 @@ $db = include $confDir . '/db.php';
 t('已存在的配置不被重复生成覆盖', isset($db['host']) && $db['host'] === 'myhost');
 
 // create_app：应用配置目录
-require 'D:/phpgrace/fastphp/create.php';
+require $fpRoot . '/fastphp/create.php';
 create_app();
 t('create_app 生成 app/config 目录', is_dir($tmpApp . '/config'));
 t('create_app 生成 app/config/app.php', is_file($tmpApp . '/config/app.php'));

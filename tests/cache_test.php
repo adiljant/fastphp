@@ -2,12 +2,13 @@
 // 缓存门面与 remember 防击穿自检
 define('FP_SHOWERROR', false);
 define('FP_DEBUG', false);
-define('FP_IN', 'D:/phpgrace/fastphp/');
-define('FP_ROOT', 'D:/phpgrace');
+$fpRoot = dirname(__DIR__);
+define('FP_IN', $fpRoot . '/fastphp/');
+define('FP_ROOT', $fpRoot);
 define('FP_DS', DIRECTORY_SEPARATOR);
-define('FP_PATH', 'D:/phpgrace/app');
+define('FP_PATH', $fpRoot . '/app');
 
-require 'D:/phpgrace/fastphp/functions.php';
+require $fpRoot . '/fastphp/functions.php';
 
 use fast\Cache;
 
@@ -52,9 +53,10 @@ t('null 不落缓存', $v3 === null && Cache::has('rk2') === false);
 
 // 7. 并发回源：两个进程同时 remember 同一个 key，回调只应执行一次
 Cache::delete('rk_concurrent');
-$countFile = 'D:/phpgrace/build/cache_worker_count.txt';
-$out1File  = 'D:/phpgrace/build/cache_worker_out1.txt';
-$out2File  = 'D:/phpgrace/build/cache_worker_out2.txt';
+@mkdir($fpRoot . '/build', 0777, true);
+$countFile = $fpRoot . '/build/cache_worker_count.txt';
+$out1File  = $fpRoot . '/build/cache_worker_out1.txt';
+$out2File  = $fpRoot . '/build/cache_worker_out2.txt';
 @unlink($countFile); @unlink($out1File); @unlink($out2File);
 $php    = PHP_BINARY;                       // 与主进程同版本，CI 矩阵下行为一致
 $worker = __DIR__ . '/_cache_worker.php';

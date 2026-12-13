@@ -2,12 +2,13 @@
 // 中间件管道自检：顺序、短路、闭包、对象、缺失类、路由级配置
 define('FP_SHOWERROR', false);
 define('FP_DEBUG', false);
-define('FP_IN', 'D:/phpgrace/fastphp/');
-define('FP_ROOT', 'D:/phpgrace');
+$fpRoot = dirname(__DIR__);
+define('FP_IN', $fpRoot . '/fastphp/');
+define('FP_ROOT', $fpRoot);
 define('FP_DS', DIRECTORY_SEPARATOR);
-define('FP_PATH', 'D:/phpgrace/app');
+define('FP_PATH', $fpRoot . '/app');
 
-require 'D:/phpgrace/fastphp/functions.php';
+require $fpRoot . '/fastphp/functions.php';
 
 $pass = 0; $fail = 0;
 function t($name, $cond){

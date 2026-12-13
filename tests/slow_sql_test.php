@@ -2,12 +2,13 @@
 // 慢 SQL 日志自检（需要 MySQL 3307 测试实例）
 define('FP_SHOWERROR', false);
 define('FP_DEBUG', false);
-define('FP_IN', 'D:/phpgrace/fastphp/');
-define('FP_ROOT', 'D:/phpgrace');
+$fpRoot = dirname(__DIR__);
+define('FP_IN', $fpRoot . '/fastphp/');
+define('FP_ROOT', $fpRoot);
 define('FP_DS', DIRECTORY_SEPARATOR);
-define('FP_PATH', 'D:/phpgrace/app');
+define('FP_PATH', $fpRoot . '/app');
 
-require 'D:/phpgrace/fastphp/functions.php';
+require $fpRoot . '/fastphp/functions.php';
 
 $pass = 0; $fail = 0;
 function t($name, $cond){
@@ -15,7 +16,7 @@ function t($name, $cond){
     if($cond){echo "[ OK ] $name\n";$pass++;}else{echo "[FAIL] $name\n";$fail++;}
 }
 
-$logFile = 'D:/phpgrace/storage/logs/slow.log';
+$logFile = $fpRoot . '/storage/logs/slow.log';
 @unlink($logFile);
 $dir = dirname($logFile);
 if(!is_dir($dir)){mkdir($dir, 0777, true);}
