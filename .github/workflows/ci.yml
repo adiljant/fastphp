@@ -27,7 +27,7 @@ jobs:
           find fastphp app config -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
           echo "syntax ok"
 
-      - name: 单元测试（不含需要真实 MySQL 的 slow_sql_test）
+      - name: 单元测试（不含需要真实 MySQL 与本地站点的用例）
         run: |
           set -e
           for f in tests/*_test.php; do
@@ -36,5 +36,10 @@ jobs:
               *access_http_test.php) echo "skip $f (needs local 8088 site)"; continue;;
             esac
             echo "== $f"
-            php "$f"
+            if ! out=$(php "$f" 2>&1); then
+              echo "$out"
+              echo "::error title=FAIL $f::$(printf '%s' "$out" | tail -c 1200 | tr '\n' ' ')"
+              exit 1
+            fi
+            echo "$out" | tail -n 2
           done
