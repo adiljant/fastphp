@@ -141,6 +141,17 @@ t('未知键返回 null', lang('__NOPE__') === null);
 t('validate() 回落到 common/validate', resolve_validator('User') instanceof \fast\tools\Validate);
 t('model() 回落到 common/model', model('Share') instanceof \common\model\Share);
 
+/* 应用同名优先：临时放一个 app 模型，model() 应先命中应用，不再取公共的 */
+@mkdir($tmpApp.'/model', 0777, true);
+file_put_contents($tmpApp.'/model/Share.php', '<?php
+namespace app\model;
+class Share extends \fast\Model {
+    protected $table = \'share_app\';
+}
+');
+t('model() 应用优先于 common', model('Share') instanceof \app\model\Share);
+t('应用模型表名生效', model('Share')->getTableName() === 'share_app');
+
 /* 清理夹具 */
 function rm_tree($dir){
     if(!is_dir($dir)){return;}

@@ -44,11 +44,10 @@ use fast\Controller;
 
 class Base extends Controller {
 
-	// 三个应用共用的登录检查
+	// 三个应用共用的登录检查（redirect 内部已 exit）
 	protected function requireLogin(){
 		if(!get_session('uid')){
-			$this->redirect(u('login', 'index'))->send();
-			exit;
+			$this->redirect(u('login', 'index'));
 		}
 	}
 }
@@ -122,7 +121,7 @@ class User extends Validate {
 }
 ```
 
-`validate('User')` 与控制器里的 `$this->validate('User')` 都会**先找 `app/validate/`，找不到再回落 `common/validate/`**，所以公共验证规则写一份，三个应用都能用。
+`validate('User')` 与控制器里的 `$this->validate($data, 'User')` 都会**先找 `app/validate/`，找不到再回落 `common/validate/`**，所以公共验证规则写一份，三个应用都能用。
 
 ## 公共函数
 

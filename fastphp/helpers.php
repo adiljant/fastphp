@@ -77,13 +77,11 @@ function model($modelName){
 	if($file){require_once $file;}
 	$ns = 'app\\model\\'.$class;
 	if(class_exists($ns, false)){return new $ns();}
-	// 应用里没有时回落到公共模型 common/model
-	if(defined('FP_COMMON')){
-		$cdir = FP_COMMON.'/'.(defined('FP_MODEL') ? FP_MODEL : 'model');
-		if(!$file){
-			$cfile = find_file($cdir, $class);
-			if($cfile){require_once $cfile;}
-		}
+	// 应用里没有时回落到公共模型 common/model（应用有同名文件时一律以应用为准）
+	if(defined('FP_COMMON') && !$file){
+		$cdir  = FP_COMMON.'/'.(defined('FP_MODEL') ? FP_MODEL : 'model');
+		$cfile = find_file($cdir, $class);
+		if($cfile){require_once $cfile;}
 		$cns = 'common\\model\\'.$class;
 		if(class_exists($cns, false)){return new $cns();}
 	}

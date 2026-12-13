@@ -102,11 +102,12 @@ function resolve_validator($name){
 	if(!$file){return null;}
 
 	static $mode = array();          // 文件 → 'class' | 'return'，避免重复 include 触发类重复声明
+	// 只认「当前解析到的那个目录」命名空间，避免应用文件是返回写法时误取同名的公共类
+	$isCommon = defined('FP_COMMON') && strpos($file, FP_COMMON) === 0;
+	$prefix   = $isCommon ? 'common\\validate\\' : 'app\\validate\\';
 	$cands = array(
-		'app\\validate\\'.$base,
-		'app\\validate\\'.$short,
-		'common\\validate\\'.$base,
-		'common\\validate\\'.$short,
+		$prefix.$base,
+		$prefix.$short,
 		$base,
 		$short
 	);
@@ -168,7 +169,7 @@ function autoload_class($className){
 	//   common\command\Backup   → common/command/Backup.php
 	//   common\Service          → common/Service.php
 	if(stripos($className, 'common\\') === 0){
-		$base = defined('FP_COMMON') ? FP_COMMON : dirname(FP_IN).'/common';
+		$base = defined('FP_COMMON') ? FP_COMMON : (defined('FP_IN') ? dirname(FP_IN).'/common' : 'common');
 		$rest = substr($className, 7);
 		$pos  = strpos($rest, '\\');
 		if($pos !== false){
