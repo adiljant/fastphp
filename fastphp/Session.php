@@ -29,6 +29,12 @@ class Session {
 			$defaults = array(
 				'prefix'    => '',
 				'autostart' => (defined('FP_SESSION_START') && FP_SESSION_START),
+				'lifetime'  => 0,
+				'path'      => '/',
+				'domain'    => '',
+				'secure'    => false,
+				'httponly'  => true,
+				'samesite'  => 'Lax'
 			);
 			self::$conf = array_merge($defaults, $config);
 		}
@@ -37,11 +43,43 @@ class Session {
 
 	protected static function ensure(){
 		if(session_status() === PHP_SESSION_NONE && !headers_sent()){
+			self::cookieParams();
 			if(self::conf()['autostart'] && function_exists('start_session')){
 				\start_session();
 			}else{
 				session_start();
 			}
+		}
+	}
+
+	/**
+	 * 启动前设置 session cookie 属性：HttpOnly / SameSite / Secure
+	 * 配置见 config/session.php；HTTPS 请求下 secure 自动为 true
+	 */
+	protected static function cookieParams(){
+		static $done = false;
+		if($done){return;}
+		$done = true;
+		if(headers_sent()){return;}
+		$conf   = self::conf();
+		$params = session_get_cookie_params();
+		$life   = isset($conf['lifetime']) ? (int)$conf['lifetime'] : $params['lifetime'];
+		$path   = (isset($conf['path']) && $conf['path'] !== '') ? $conf['path'] : $params['path'];
+		$domain = isset($conf['domain']) ? $conf['domain'] : $params['domain'];
+		$secure = !empty($conf['secure']) || (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off');
+		$http   = array_key_exists('httponly', $conf) ? (bool)$conf['httponly'] : true;
+		$same   = (isset($conf['samesite']) && $conf['samesite'] !== '') ? $conf['samesite'] : 'Lax';
+		if(PHP_VERSION_ID >= 70300){
+			session_set_cookie_params(array(
+				'lifetime' => $life,
+				'path'     => $path,
+				'domain'   => $domain,
+				'secure'   => $secure,
+				'httponly' => $http,
+				'samesite' => $same
+			));
+		}else{
+			session_set_cookie_params($life, $path, $domain, $secure, $http);
 		}
 	}
 

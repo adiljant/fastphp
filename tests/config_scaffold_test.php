@@ -12,6 +12,7 @@ define('FP_ROOT', $tmpRoot);
 define('FP_PATH', $tmpApp);
 define('FP_DS', DIRECTORY_SEPARATOR);
 define('FP_CONTROLLER', 'controller');
+define('FP_MODEL', 'model');
 define('FP_VALIDATOR', 'validate');
 define('FP_VIEW', 'views');
 define('FP_LANG_PACKAGE', 'lang');

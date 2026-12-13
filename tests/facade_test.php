@@ -33,6 +33,11 @@ t('Session delete', \fast\Session::has('uid') === false);
 \fast\Session::clear();
 t('Session clear', \fast\Session::all() === array());
 
+$cookie = session_get_cookie_params();
+t('Session cookie HttpOnly', !empty($cookie['httponly']));
+t('Session cookie SameSite=Lax', isset($cookie['samesite']) && $cookie['samesite'] === 'Lax');
+t('Session cookie path=/', isset($cookie['path']) && $cookie['path'] === '/');
+
 // ---------- Cookie ----------
 $_COOKIE = array();
 \fast\Cookie::set('token', 'abc');
@@ -80,5 +85,6 @@ t('fast\Response 可用', class_exists('fast\Response'));
 t('fast\View 可用', class_exists('fast\View'));
 t('fast\Image 可用', class_exists('fast\Image'));
 
+\fast\Cache::clear();          // 清掉本次测试写入的缓存文件，避免污染仓库
 echo "通过 $pass 项，失败 $fail 项\n";
 exit($fail ? 1 : 0);

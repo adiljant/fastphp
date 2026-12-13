@@ -198,8 +198,21 @@ try{
 	$controller->gets = $router;
 	define('FP_URL', implode('/', $router));
 	$GLOBALS['sql_log'] = array();
-	call_user_func(array($controller, '__init'));
-	call_user_func(array($controller, $methodName));
-	if(FP_AUTO_DISPLAY){call_user_func(array($controller, 'display'));}
-	if($controller->trace && FP_AUTO_DISPLAY){trace();}
+	// 中间件：全局 → 分组 → 路由 → router.php 第三项，最后才是控制器本身
+	$middlewares = middleware_resolve($controllerName, $methodName, $router);
+	$core = function() use ($controller, $methodName){
+		call_user_func(array($controller, '__init'));
+		call_user_func(array($controller, $methodName));
+	};
+	$middlewareResult = middleware_pipeline($middlewares, request(), $core);
+	$middlewareSent   = false;
+	if($middlewareResult instanceof \fast\tools\Response){
+		$middlewareResult->send();
+		$middlewareSent = true;
+	}elseif(is_string($middlewareResult) && $middlewareResult !== ''){
+		echo $middlewareResult;
+		$middlewareSent = true;
+	}
+	if(FP_AUTO_DISPLAY && !$middlewareSent){call_user_func(array($controller, 'display'));}
+	if($controller->trace && FP_AUTO_DISPLAY && !$middlewareSent){trace();}
 }catch(FastException $e){$e->showBug();}

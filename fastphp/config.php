@@ -111,7 +111,13 @@ return array(
 	// session 设置（对应 fast\Session 门面）
 	'session'           => array(
 		'prefix'    => '',      // 键名前缀，多应用共用一个 session 时用它隔离
-		'autostart' => false    // 首次读写时是否自动 session_start（常量 FP_SESSION_START 也能开启）
+		'autostart' => false,   // 首次读写时是否自动 session_start（常量 FP_SESSION_START 也能开启）
+		'lifetime'  => 0,       // Cookie 有效期（秒），0 表示关闭浏览器即失效
+		'path'      => '/',     // Cookie 作用路径
+		'domain'    => '',      // Cookie 作用域，空表示当前域名
+		'secure'    => false,   // true 只走 HTTPS；留 false 时框架会在 HTTPS 请求下自动置 true
+		'httponly'  => true,    // 禁止 JS 读取 session cookie（防 XSS 窃取）
+		'samesite'  => 'Lax'    // Lax / Strict / None（None 必须同时 secure=true）
 	),
 	// cookie 设置（对应 fast\Cookie 门面）
 	'cookie'            => array(

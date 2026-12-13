@@ -10,6 +10,30 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
+## 2.1.0 — 未发布（2026-12-13 开发）
+
+生产硬化版本：不新增语法糖，只补上「上线前必须有的东西」。
+
+### 新增
+
+- **中间件**：`middleware_pipeline()` / `middleware_resolve()`，支持全局、按控制器分组、按「控制器/方法」、`router.php` 第三项四种注册位置；中间件可返回 `Response` 或字符串直接短路，控制器与视图不再执行。
+- **示例中间件** `app\middleware\Debug`：给响应加 `X-FastPHP-Time` 头，已在全局配置注册。
+- **慢 SQL 日志**：`config/db.php` 的 `slowSql`（毫秒）超过阈值写 `storage/logs/slow.log`，含耗时、状态、SQL 与错误信息。
+- **Composer 互操作**：三个入口文件在进入框架前按需加载 `vendor/autoload.php`，与框架自带 autoload 共存。
+- **CI**：`.github/workflows/ci.yml`，PHP 7.4 / 8.0 / 8.2 矩阵，语法检查 + 全部单元测试。
+
+### 变更
+
+- `Cache::remember()` 增加防击穿锁：同一键同时只有一个进程回源，其余请求短等后复用结果，等待超时降级为阻塞抢锁（第 4 个参数 `$wait`，默认 2 秒）。
+- `tests/config_scaffold_test.php` 补齐 `FP_MODEL` 常量断言；`tests/middleware_test.php`、`tests/cache_test.php`、`tests/slow_sql_test.php` 新增。
+
+### 修复
+
+- `public/upload/` 目录补 `.htaccess` 与 `index.html`：禁止上传目录里的 PHP 等脚本被执行，禁止目录列举（Nginx 等价配置写在文件注释里）。
+- `fastphp/Session.php` 启动会话前设置 Cookie 安全属性：`HttpOnly`、`SameSite=Lax`（可配）、`path=/`、`secure`（HTTPS 下自动开启），配置项在 `config/session.php`。
+- `functions.php` 的 autoload 与 `create.php` 的目录常量改为按需回退，CLI 或精简测试环境下不再因 `Undefined constant` 直接 500。
+- `.gitignore` 不再跟踪 `app/caches/` 与 `public/upload/` 的运行时产物（保留两个防护文件），测试结束自动清空缓存目录。
+
 ## 2.0.0 — 2026-12-12
 
 FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的传统宗旨与风格（纯原生 PHP、零依赖、无 Composer、单文件入口），在此之上重建数据层、视图层与安全层。

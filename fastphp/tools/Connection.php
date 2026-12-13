@@ -215,11 +215,25 @@ class Connection {
 		if(!isset($GLOBALS['sql_log']) || !is_array($GLOBALS['sql_log'])){
 			$GLOBALS['sql_log'] = array();
 		}
+		$ms = round((microtime(true) - $startTime) * 1000, 2);
 		$GLOBALS['sql_log'][] = array(
 			$ok ? '执行成功' : '执行失败',
 			$sql,
-			round((microtime(true) - $startTime) * 1000, 2),
+			$ms,
 			$error,
 		);
+		$this->slowLog($sql, $ms, $ok, $error);
+	}
+
+	/**
+	 * 慢 SQL 落盘：耗时超过 config/db.php 的 slowSql（毫秒）时写 storage/logs/slow.log
+	 */
+	protected function slowLog($sql, $ms, $ok, $error){
+		$limit = isset($this->config['slowSql']) ? (int)$this->config['slowSql'] : 0;
+		if($limit <= 0 || $ms < $limit){return;}
+		$dir = defined('FP_ROOT') ? FP_ROOT.'/storage/logs' : dirname(dirname(dirname(__FILE__))).'/storage/logs';
+		if(!is_dir($dir)){@mkdir($dir, 0777, true);}
+		$line = '['.date('Y-m-d H:i:s').'] '.$ms.'ms '.($ok ? 'OK' : 'FAIL').' '.$sql.($error ? ' | '.$error : '')."\n";
+		@file_put_contents($dir.'/slow.log', $line, FILE_APPEND | LOCK_EX);
 	}
 }

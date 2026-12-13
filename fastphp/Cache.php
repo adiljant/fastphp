@@ -82,12 +82,42 @@ class Cache {
 
 	/**
 	 * 有缓存则取，没有则执行回调并写入
+	 *
+	 * 防击穿：同一个 key 同时只有一个进程去回源，其余进程短暂等待后直接复用结果；
+	 * 等待超过 wait 秒仍未就绪时降级为阻塞抢锁，保证任何情况下回源次数最少、请求不空转。
 	 */
-	public static function remember($name, \Closure $callback, $expire = null){
+	public static function remember($name, \Closure $callback, $expire = null, $wait = 2.0){
 		$value = self::get($name, null);
 		if($value !== null){return $value;}
-		$value = $callback();
-		if($value !== null && $value !== false){self::set($name, $value, $expire);}
-		return $value;
+		$fp = @fopen(self::lockFile($name), 'c');
+		$locked = $fp ? @flock($fp, LOCK_EX | LOCK_NB) : false;
+		if($fp && !$locked){
+			$deadline = microtime(true) + (float)$wait;
+			while(microtime(true) < $deadline){
+				usleep(20000);
+				$value = self::get($name, null);
+				if($value !== null){@fclose($fp); return $value;}
+			}
+			// 等超时：阻塞拿锁，拿到后重新读一次缓存，仍没有才由本次回源
+			@flock($fp, LOCK_EX);
+			$value = self::get($name, null);
+			if($value !== null){@flock($fp, LOCK_UN); @fclose($fp); return $value;}
+		}
+		try{
+			$value = $callback();
+			if($value !== null && $value !== false){self::set($name, $value, $expire);}
+			return $value;
+		}finally{
+			if($fp){@flock($fp, LOCK_UN); @fclose($fp);}
+		}
+	}
+
+	/**
+	 * 锁文件路径：与文件缓存同目录，跨驱动统一用文件锁
+	 */
+	protected static function lockFile($name){
+		$dir = defined('FP_CACHE_DIR') ? FP_CACHE_DIR : (defined('FP_PATH') ? FP_PATH.'/caches/' : sys_get_temp_dir().'/');
+		if(!is_dir($dir)){@mkdir($dir, 0777, true);}
+		return rtrim($dir, '/\\').'/'.'lock_'.md5((string)$name).'.lock';
 	}
 }

@@ -1,0 +1,18 @@
+# 上传目录：只提供静态文件，禁止任何脚本被解析或执行（Apache）
+# Nginx 站点请参考 docs 部署章节的等价配置：
+#   location ~* ^/public/upload/.*\.(php|phtml|phar)$ { deny all; }
+<IfModule mod_php.c>
+	php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+	php_flag engine off
+</IfModule>
+<IfModule mod_php5.c>
+	php_flag engine off
+</IfModule>
+
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|php8|phps|phar|pl|py|cgi|sh|asp|aspx|jsp)$">
+	Require all denied
+</FilesMatch>
+
+Options -Indexes

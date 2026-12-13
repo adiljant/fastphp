@@ -39,6 +39,7 @@ sidebar_position: 14
 │   │   └── Base.php          app\controller\Base extends fast\Controller
 │   ├── model/                app\model\*，模型
 │   ├── validate/             app\validate\*，验证器
+│   ├── middleware/           app\middleware\*，中间件
 │   ├── views/                模板
 │   ├── data/                 数据文件（博客示例文章）
 │   └── lang/                 语言包
@@ -69,6 +70,7 @@ sidebar_position: 14
 | `app\controller\Base` | `app/controller/Base.php` | 控制器父类，`extends fast\Controller` |
 | `app\model\Article` | `app/model/article.php` | 模型，`extends fast\Model` |
 | `app\validate\User` | `app/validate/user.php` | 验证器，`extends fast\Validate` |
+| `app\middleware\Auth` | `app/middleware/auth.php` | 中间件，`handle($request, $next)` |
 | `fast\Controller` | `fastphp/Controller.php` | 控制器基类 |
 | `fast\Model` | `fastphp/Model.php` | 模型基类 |
 | `fast\Session` `fast\Cookie` `fast\Db` `fast\Cache` | `fastphp/*.php` | 门面类，读 `config/` 下同名配置 |

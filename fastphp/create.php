@@ -8,6 +8,19 @@
  * @version   1.1 Beta
  */
 function create_app(){
+	// 目录常量按需回退：CLI 或精简测试里没有定义也不会 Undefined constant
+	$defaults = array(
+		'FP_CONTROLLER'   => 'controller',
+		'FP_MODEL'        => 'model',
+		'FP_VALIDATOR'    => 'validate',
+		'FP_VIEW'         => 'views',
+		'FP_LANG_PACKAGE' => 'lang',
+		'FP_CONF_DIR'     => 'config',
+		'FP_VIEW_TYPE'    => 'dir'
+	);
+	foreach($defaults as $k => $v){
+		if(!defined($k)){define($k, $v);}
+	}
 	//创建外层目录
 	mkdir(FP_PATH, 0777, true);
 	create_app_index_html(FP_PATH);

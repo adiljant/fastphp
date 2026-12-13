@@ -43,7 +43,7 @@ const sidebars = {
       type: 'category',
       label: '进阶',
       collapsed: false,
-      items: ['advanced/access', 'advanced/performance'],
+      items: ['advanced/access', 'advanced/middleware', 'advanced/performance'],
     },
     {
       type: 'category',

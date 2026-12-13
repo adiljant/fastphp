@@ -230,6 +230,7 @@ function autoload_class($className){
 				'model'       => (defined('FP_MODEL') ? FP_PATH.'/'.FP_MODEL : FP_PATH.'/model'),
 				'models'      => FP_PATH.'/models',
 				'validate'    => (defined('FP_VALIDATOR') ? FP_PATH.'/'.FP_VALIDATOR : FP_PATH.'/validate'),
+				'middleware'  => FP_PATH.'/middleware',
 				'validators'  => FP_PATH.'/validators'
 			);
 			if(isset($map[$group])){
@@ -246,8 +247,8 @@ function autoload_class($className){
 	if(strpos($className, '\\') === false){
 		$dirs = array(
 			FP_PATH.'/model', FP_PATH.'/models',
-			FP_PATH.'/'.FP_CONTROLLER, FP_PATH.'/controllers',
-			FP_PATH.'/'.FP_VALIDATOR, FP_PATH.'/validators'
+			FP_PATH.'/'.(defined('FP_CONTROLLER') ? FP_CONTROLLER : 'controller'), FP_PATH.'/controllers',
+			FP_PATH.'/'.(defined('FP_VALIDATOR') ? FP_VALIDATOR : 'validate'), FP_PATH.'/validators'
 		);
 		foreach($dirs as $dir){
 			$fileUri = find_file($dir, $className);
@@ -922,4 +923,59 @@ function image($src, $font = null){
  */
 function markdown($config = array()){
 	return new \fast\tools\Markdown($config);
+}
+
+/**
+ * 中间件管道
+ * ------------------------------------------------------------------
+ * 中间件约定一个方法：handle($request, \Closure $next)，返回 null 继续，
+ * 返回 Response 或字符串则直接作为最终输出（管道短路）。
+ * $middlewares 支持三种元素：类名、对象、闭包（闭包签名同上）。
+ */
+function middleware_pipeline($middlewares, $request, \Closure $core){
+	if(empty($middlewares)){return $core();}
+	$next = $core;
+	foreach(array_reverse($middlewares) as $mw){
+		$prev = $next;
+		$next = function() use ($mw, $request, $prev){
+			if($mw instanceof \Closure){
+				return $mw($request, $prev);
+			}
+			if(is_string($mw)){
+				if(!class_exists($mw)){throw new \FastException('中间件不存在：'.$mw);}
+				$mw = new $mw();
+			}
+			if(is_object($mw) && method_exists($mw, 'handle')){
+				return $mw->handle($request, $prev);
+			}
+			throw new \FastException('中间件必须实现 handle($request, \Closure $next)');
+		};
+	}
+	return $next();
+}
+
+/**
+ * 收集本次请求要执行的中间件
+ * 顺序：全局 → 分组（按控制器名）→ 路由（controller/method）→ router.php 第三项 middleware
+ */
+function middleware_resolve($controller, $method, $router = array()){
+	$conf = function_exists('sc') ? sc('middleware') : null;
+	if(!is_array($conf)){$conf = array();}
+	$list = array();
+	$isList = (count($conf) > 0 && array_keys($conf) === range(0, count($conf) - 1));
+	if($isList){
+		$list = array_merge($list, $conf);
+	}elseif(!empty($conf['global'])){
+		$list = array_merge($list, (array)$conf['global']);
+	}
+	if(!empty($conf['group'][$controller])){
+		$list = array_merge($list, (array)$conf['group'][$controller]);
+	}
+	if(!empty($conf['route'][$controller.'/'.$method])){
+		$list = array_merge($list, (array)$conf['route'][$controller.'/'.$method]);
+	}
+	if(is_array($router) && isset($router['middleware'])){
+		$list = array_merge($list, (array)$router['middleware']);
+	}
+	return $list;
 }

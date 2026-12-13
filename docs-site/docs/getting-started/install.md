@@ -118,3 +118,14 @@ php -S 127.0.0.1:8899
 
 
 ***
+
+## 可选：与 Composer 共存
+
+框架本身零依赖，不需要 Composer。如果项目里要引第三方包（比如支付 SDK），入口文件会在进入框架之前自动加载它：
+
+```php
+if(is_file(__DIR__.'/vendor/autoload.php')){require_once __DIR__.'/vendor/autoload.php';}
+include 'fastphp/FastPHP.php';
+```
+
+`index.php`、`admin/index.php`、`api/index.php` 三个入口都已内置这段判断：没有 `vendor/` 就跳过，有就加载，两套 autoload 互不干扰。

@@ -88,3 +88,24 @@ define('FP_CLOSE_CACHE', true);
 
 
 ***
+
+## 防缓存击穿：remember
+
+高并发下最容易出事的是「缓存刚好过期，几百个请求同时回源查库」。`Cache::remember()` 用文件锁保证同一个键只有一次回源，其余请求短暂等待后直接复用结果：
+
+```php
+use fast\Cache;
+
+$hot = Cache::remember('home_hot', function(){
+	return db('article')->where('status', 1)->order('id', 'desc')->limit(10)->select();
+}, 600);
+```
+
+签名：`remember($name, \Closure $callback, $expire = null, $wait = 2.0)`
+
+- 命中直接返回，不执行回调；
+- 未命中时抢锁，抢到的进程执行回调并写缓存；
+- 没抢到的进程每 20 毫秒重试一次读缓存，最多等 `$wait` 秒；
+- 等待超时则阻塞抢锁，拿到锁后先再读一次缓存，确实没有才由自己回源（避免请求挂死）。
+
+回调返回 `null` 或 `false` 时不写缓存，适合「查不到就是查不到」的场景。

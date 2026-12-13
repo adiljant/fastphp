@@ -13,4 +13,5 @@ return array(
 	'dbname'       => 'test',       // 库名
 	'charset'      => 'utf8',       // 字符集
 	'pre'          => '',           // 表前缀：pre 为 fp_ 时 db('article') 查 fp_article
+	'slowSql'      => 500,          // 慢 SQL 阈值（毫秒），超过写 storage/logs/slow.log；0 关闭
 );

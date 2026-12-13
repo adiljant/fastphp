@@ -11,13 +11,13 @@ sidebar_position: 11
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
-| [FastPHP-2.0.0-framework.zip](/download/FastPHP-2.0.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 149.8 KB / 86 个文件 |
-| [FastPHP-2.0.0-docs.zip](/download/FastPHP-2.0.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 约 345.5 KB |
+| [FastPHP-2.0.0-framework.zip](/download/FastPHP-2.0.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 153.1 KB / 87 个文件 |
+| [FastPHP-2.0.0-docs.zip](/download/FastPHP-2.0.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 约 350.1 KB |
 
 校验值（SHA256）：
 
 ```text
-2e6a162e5584aaa4468516cb52d1a5c7efc9b117cd8878f552cfc3febb7ea67b
+0e19490ff1b44c93b8d693187ee842fb0a275a2b50f84167b80642495429b4fb
 ```
 
 下载后核对：
@@ -36,10 +36,10 @@ shasum -a 256 FastPHP-2.0.0-framework.zip
 你的站点/
 ├── index.php        入口
 ├── .htaccess        Apache 重写规则
-├── composer.json
-├── fastphp/         框架核心（35 个文件）
-├── app/             应用目录：config.php、controllers、views（含 layouts / partials）、lang
-└── statics/         静态资源
+├── fastphp/         框架核心（命名空间 fast\*）
+├── config/          全局配置（db / app / cache / view / session …）
+├── app/             应用目录：controller / model / validate / middleware / views / config
+└── public/upload/   上传目录（含禁执行防护文件）
 ```
 
 把站点根目录指到这个文件夹，访问 `/?pathInfo=index` 就能看到欢迎页。

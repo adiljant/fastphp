@@ -16,8 +16,13 @@ build/
 app/config.php
 app/config/
 
-# ---- 上传落盘目录（运行时产物，不入库）----
-public/upload/
+# ---- 上传落盘目录（运行时产物，不入库；保留防护文件）----
+public/upload/*
+!public/upload/.htaccess
+!public/upload/index.html
+
+# ---- 应用运行时缓存（测试与业务产物，不入库）----
+app/caches/
 
 # ---- 运行时 ----
 sessions/
@@ -39,3 +44,4 @@ FastPHP-2.0.0-docs/
 Thumbs.db
 .DS_Store
 desktop.ini
+vendor/

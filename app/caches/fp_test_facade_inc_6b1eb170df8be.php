@@ -1,1 +1,0 @@
-<?php if(!defined("FP_PATH")){exit;} return unserialize(base64_decode("YToyOntzOjQ6ImRhdGEiO2k6MTtzOjY6ImV4cGlyZSI7aToxNzk3MTc3MjE2O30="));

@@ -199,3 +199,24 @@ print_r($GLOBALS['sql_log']);
 
 
 ***
+
+## 慢 SQL 日志
+
+`config/db.php` 里加一个阈值（毫秒），超过就写 `storage/logs/slow.log`：
+
+```php
+return array(
+	// ...
+	'slowSql' => 500,   // 0 表示关闭
+);
+```
+
+日志每行一条，格式为「时间 + 耗时 + 状态 + SQL」：
+
+```
+[2026-12-13 15:20:31] 523.4ms OK SELECT * FROM fp_article WHERE status = 1 ORDER BY id DESC
+```
+
+应用级可以在 `<应用目录>/config/db.php` 单独覆盖，比如后台应用设 200、前台设 1000。
+
+慢 SQL 只写文件，不影响响应；文件目录不存在时框架自动创建。生产环境建议把它接进日志采集，配合 `EXPLAIN` 定位索引问题。
