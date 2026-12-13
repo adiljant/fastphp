@@ -81,7 +81,7 @@ image('a.jpg')->option('quality');  // 90
 | `picmark($markimg, $point = 1, $opacity = 100)` | 图片水印 |
 | `markLocation($outerbox, $innerbox, $point, $angle = 0, $padding = 20)` | 九宫格坐标计算，返回 `array('x','y')` |
 | `output($quality = 90)` | 直接输出到浏览器 |
-| `save($path = null, $quality = 90)` | 保存；`$path` 为空时存到 `public/upload/` |
+| `save($path = null, $quality = 90)` | 保存；`$path` 为空时存到 `public/upload/`（项目根下） |
 | `saveTo($path = null, $quality = 90)` | 保存并返回路径 |
 | `toString($quality = 90)` | 返回图片二进制字符串 |
 | `destroy()` | 释放资源，析构时自动调用 |

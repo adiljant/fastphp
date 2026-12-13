@@ -49,7 +49,7 @@
 	</div>
 </div>
 <div class="fp-trace-small" onclick="showTrace()">
-	<img src="/statics/imgs/trace.png"/>
+	<img src="/static/imgs/trace.png"/>
 	<div class="fp-trace-small-msg">
 		运行耗时 : <?php echo $cost[0];?> 毫秒<br />
 		内存消耗 : <?php echo $cost[1];?> k

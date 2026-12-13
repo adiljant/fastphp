@@ -15,19 +15,23 @@ sidebar_position: 13
 
 ## 三步跑起来
 
-**第一步**，把框架包解压到站点根目录，结构如下：
-
-
+**第一步**，把框架包解压到**项目根**（不是站点根，站点根是里面的 `public/`），结构如下：
 
 ```text
-你的站点/
-├── index.php
-├── .htaccess
-├── fastphp/
-└── app/            ← 第一次访问会自动创建
+项目根/
+├── public/           ← Web 服务器站点根指到这里
+│   ├── index.php     入口
+│   ├── admin/        后台入口
+│   ├── api/          接口入口
+│   ├── static/       静态资源
+│   └── upload/       上传落盘
+├── fastphp/          框架核心
+├── config/           全局配置
+├── cli.php           命令行入口
+└── app/              ← 第一次访问会自动创建
 ```
 
-**第二步**，改 `index.php`（一般不用改，只确认路径）：
+**第二步**，改 `public/index.php`（一般不用改，只确认路径）：
 
 
 
@@ -35,10 +39,10 @@ sidebar_position: 13
 <?php
 define('FP_ENV',       'development');  // 开发期；上线改 'production'
 define('FP_VIEW_TYPE', 'dir');  // 模板用目录形式：views/控制器/方法.php
-include 'fastphp/FastPHP.php';
+include __DIR__.'/../fastphp/FastPHP.php';
 ```
 
-**第三步**，浏览器访问站点根目录。框架检测到没有 `app/` 会自动生成骨架，然后看到 FastPHP 欢迎页。
+**第三步**，把站点根指到 `public/`，浏览器访问站点地址。框架检测到没有 `app/` 会自动生成骨架，然后看到 FastPHP 欢迎页。
 
 接着填数据库。全局默认在 `config/db.php`，只改本站就写 `app/config/db.php`：
 
@@ -107,12 +111,12 @@ class Index extends Controller {
 
 
 ```bash
-cd /path/to/site
-php -S 127.0.0.1:8899
+cd /path/to/项目根
+php -S 127.0.0.1:8899 -t public
 # 访问 http://127.0.0.1:8899/index.php?pathInfo=index/index
 ```
 
-内置服务器不读 `.htaccess`，所以要带上 `?pathInfo=`。想用「干净 URL」，见[部署上线](/docs/deploy)的伪静态一节。
+`-t public` 让内置服务器以 `public/` 为站点根，和线上行为一致。内置服务器不读 `.htaccess`，所以要带上 `?pathInfo=`。想用「干净 URL」，见[部署上线](/docs/deploy)的伪静态一节。
 
 
 
@@ -123,8 +127,8 @@ php -S 127.0.0.1:8899
 框架本身零依赖，不需要 Composer。如果项目里要引第三方包（比如支付 SDK），入口文件会在进入框架之前自动加载它：
 
 ```php
-if(is_file(__DIR__.'/vendor/autoload.php')){require_once __DIR__.'/vendor/autoload.php';}
-include 'fastphp/FastPHP.php';
+if(is_file(__DIR__.'/../vendor/autoload.php')){require_once __DIR__.'/../vendor/autoload.php';}
+include __DIR__.'/../fastphp/FastPHP.php';
 ```
 
-`index.php`、`admin/index.php`、`api/index.php` 三个入口都已内置这段判断：没有 `vendor/` 就跳过，有就加载，两套 autoload 互不干扰。
+`public/index.php`、`public/admin/index.php`、`public/api/index.php` 三个入口都已内置这段判断：没有 `vendor/` 就跳过，有就加载，两套 autoload 互不干扰。

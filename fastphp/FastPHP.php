@@ -5,7 +5,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.1.2
+ * @version   2.2.0
  */
 
 // 内存及运行时间起始记录
@@ -16,11 +16,16 @@ define('FP_INDEX_FILE_NAME' , 'index.php');
 // 页面后缀
 if(!defined('FP_SUFFIX')){define('FP_SUFFIX' , false);}
 // 框架版本
-define('FP_VERSION'         ,  '2.1.2');
+define('FP_VERSION'         ,  '2.2.0');
 // 系统分隔符
 define('FP_DS'              ,  DIRECTORY_SEPARATOR);
 // 框架核心目录所在位置
 define('FP_IN'              ,  dirname(__FILE__).FP_DS);
+// 站点根目录 = 框架目录的上级，与入口放在哪个子目录无关。
+// 全局配置、日志、session、上传目录都以它为基准，多入口（public/admin、public/api）共用同一份站点级配置。
+if(!defined('FP_ROOT')){
+	define('FP_ROOT', dirname(FP_IN));
+}
 // 视图文件路径形式
 // file : 文件形式     例 : 视图文件夹/控制器.方法.php
 // dir  : 文件夹形式 例 : 视图文件夹/控制器/方法.php
@@ -42,8 +47,8 @@ if(!defined('FP_ROUTE')){define('FP_ROUTE' , false);}
 if(!defined('FP_POST_FILTER')){define('FP_POST_FILTER' , false);}
 // 全局关闭缓存 [ 调试时可以开启此项来观察数据变化 ]
 if(!defined('FP_CLOSE_CACHE')){define('FP_CLOSE_CACHE' , false);}
-// 文件型 sessions 文件存放路径
-if(!defined('FP_SESSION_DIR')){define('FP_SESSION_DIR' , './sessions');}
+// 文件型 sessions 文件存放路径（放在站点根的 storage/ 下，不能落在 Web 根里）
+if(!defined('FP_SESSION_DIR')){define('FP_SESSION_DIR' , FP_ROOT.FP_DS.'storage'.FP_DS.'sessions');}
 // session 存储类型  [file, memcache, redis]
 if(!defined('FP_SESSION_TYPE')){define('FP_SESSION_TYPE' , 'file');}
 // 是否全应用启动 session
@@ -51,16 +56,29 @@ if(!defined('FP_SESSION_START')){define('FP_SESSION_START' , false);}
 //session 类似为 memcache 或 redis 时，对应的主机地址 [memcache 11211 redis 6379]
 if(!defined('FP_SESSION_HOST')){define('FP_SESSION_HOST' , 'tcp://127.0.0.1:11211');}
 
-// 应用所在目录（默认取入口文件同级的 app 目录，多入口 admin/api 各自独立）
-if(!defined('FP_PATH')){
-	$entryDir = isset($_SERVER['SCRIPT_FILENAME']) ? dirname($_SERVER['SCRIPT_FILENAME']) : getcwd();
-	define('FP_PATH'  , $entryDir.FP_DS.'app');
-}
-// 站点根目录 = 框架目录的上级，与入口放在哪个子目录无关。
-// 全局配置、日志、session、上传目录都以它为基准，所以 admin/、api/ 这类子目录入口也共用同一份站点级配置；
-// 若放到入口目录来推导，每个子应用都会各自生成一套 config/，配置就分裂了。
-if(!defined('FP_ROOT')){
-	define('FP_ROOT', dirname(FP_IN));
+// Web 根目录与应用目录
+// 推荐布局：public 作为站点根，入口之外的文件都落在 Web 根之外，不会被直接访问。
+//   public/index.php          主应用      -> 应用目录 <根>/app
+//   public/admin/index.php    admin 应用  -> 应用目录 <根>/admin/app
+//   public/api/index.php      api 应用    -> 应用目录 <根>/api/app
+// 入口仍放在项目根（旧布局）时，应用目录取与入口同级的 app/，行为不变。
+if(!defined('FP_WEB_ROOT') || !defined('FP_PATH') || !defined('FP_APP_NAME')){
+	$entryFile = isset($_SERVER['SCRIPT_FILENAME']) ? $_SERVER['SCRIPT_FILENAME'] : __FILE__;
+	$entryDir  = dirname($entryFile);
+	$appName   = 'app';
+	if(basename($entryDir) === 'public'){
+		$webRoot = $entryDir;
+	}elseif(basename(dirname($entryDir)) === 'public'){
+		$appName = basename($entryDir);
+		$webRoot = dirname($entryDir);
+	}else{
+		$webRoot = FP_ROOT;
+	}
+	if(!defined('FP_APP_NAME')){define('FP_APP_NAME', $appName);}
+	if(!defined('FP_WEB_ROOT')){define('FP_WEB_ROOT', $webRoot);}
+	if(!defined('FP_PATH')){
+		define('FP_PATH', $appName === 'app' ? FP_ROOT.FP_DS.'app' : FP_ROOT.FP_DS.$appName.FP_DS.'app');
+	}
 }
 // 控制器目录（单数，与 ThinkPHP 一致）
 define('FP_CONTROLLER'  , 'controller');

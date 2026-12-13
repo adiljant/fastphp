@@ -64,7 +64,7 @@ Linux crontab：
 0 1 * * * cd /www/wwwroot/example.com && php cli.php report >> storage/logs/cron.log 2>&1
 ```
 
-Windows 计划任务：程序填 `php.exe` 的完整路径，参数填 `cli.php report`，起始目录填站点根目录。
+Windows 计划任务：程序填 `php.exe` 的完整路径，参数填 `cli.php report`，起始目录填项目根（`cli.php` 所在目录）。
 
 ## 约定与注意
 

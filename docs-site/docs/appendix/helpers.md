@@ -41,7 +41,7 @@ sidebar_position: 70
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.1.2`       | 框架版本                          |
+| `FP_VERSION`       | `2.2.0`       | 框架版本                          |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
 | `FP_SHOWERROR`     | 由 `FP_ENV` 推导 | 是否显示错误详情，显式 define 可覆盖 |
@@ -52,9 +52,12 @@ sidebar_position: 70
 | `FP_CLOSE_CACHE`   | `false`       | 是否停用缓存                        |
 | `FP_SESSION_START` | `false`       | 是否自动 `session_start()`        |
 | `FP_SESSION_TYPE`  | `file`        | `file` / `memcache` / `redis` |
-| `FP_SESSION_DIR`   | `./sessions`  | 文件型 session 目录                |
-| `FP_PATH`          | 入口同级 `app`    | 应用目录                          |
-| `FP_CONTROLLER`    | `controllers` | 控制器目录名                        |
+| `FP_SESSION_DIR`   | `storage/sessions` | 文件型 session 目录（相对项目根）        |
+| `FP_ROOT`          | 框架目录的上级      | 项目根，日志 / session / 全局配置的基准     |
+| `FP_WEB_ROOT`      | 项目根的 `public/` | Web 根目录（站点根）                   |
+| `FP_APP_NAME`      | `app`         | 当前应用名：`app` / `admin` / `api`   |
+| `FP_PATH`          | `<根>/<应用名>/app` | 应用目录（按入口所在位置推导）               |
+| `FP_CONTROLLER`    | `controller`  | 控制器目录名                        |
 | `FP_VIEW`          | `views`       | 模板目录名                         |
 | `FP_PAGE`          | 路由解析          | 当前页码                          |
 | `FP_C`             | 路由解析          | 当前控制器名                        |
@@ -109,4 +112,4 @@ sidebar_position: 70
 
 ***
 
-**版本 2.1.2・保持轻量，不保持停滞。**
+**版本 2.2.0・保持轻量，不保持停滞。**

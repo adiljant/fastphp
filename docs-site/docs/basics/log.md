@@ -54,7 +54,7 @@ try {
 return array(
     'enabled'  => true,            // 总开关
     'level'    => 'debug',         // 最低记录级别
-    'path'     => 'storage/logs',  // 相对路径按站点根目录解析
+    'path'     => 'storage/logs',  // 相对路径按项目根解析
     'file'     => '',              // 留空按日期分文件；填 app.log 则写单文件
     'keepDays' => 30,              // 保留天数，0 表示不清理
 );

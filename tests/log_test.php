@@ -4,7 +4,7 @@ define('FP_SHOWERROR', false);
 $fpRoot = dirname(__DIR__);
 define('FP_DEBUG', false);
 
-$tmp = sys_get_temp_dir() . '/fp_log_' . getmypid();
+$tmp = sys_get_temp_dir() . '/fp_log_' . getmypid() . '_' . mt_rand(1000, 9999);
 @mkdir($tmp . '/config', 0777, true);
 @mkdir($tmp . '/app', 0777, true);
 file_put_contents($tmp . '/config/log.php', "<?php return array('enabled'=>true,'level'=>'debug','path'=>'storage/logs','keepDays'=>30);");

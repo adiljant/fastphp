@@ -24,7 +24,7 @@ jobs:
 
       - name: 语法检查
         run: |
-          find fastphp app config admin api -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          find fastphp app config admin api public -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
           echo "syntax ok"
 
       - name: 单元测试（不含需要真实 MySQL 与本地站点的用例）

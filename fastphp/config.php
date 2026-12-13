@@ -6,7 +6,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.1.2
+ * @version   2.2.0
  */
 return array(
 	//数据库配置
@@ -47,12 +47,12 @@ return array(
 		'ttl'           => 300            // 有效期（秒）
 	),
 	// 文件上传（fast\tools\Upload 的默认值；构造时传数组只覆盖对应键）
-	// savePath 相对站点根，写绝对路径也认；urlPath 是对外访问前缀
+	// savePath 相对项目根（Web 根 public/ 的上一级），写绝对路径也认；urlPath 是对外访问前缀
 	'upload'            => array(
 		'maxSize'       => 2097152,       // 2M，0 表示不限
 		'exts'          => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
 		'savePath'      => 'public/upload',
-		'urlPath'       => '/public/upload',
+		'urlPath'       => '/upload',
 		'autoSub'       => true,           // 按 年/月/日 分目录
 		'autoName'      => true,           // 随机文件名
 		'replace'       => true,           // 同名覆盖

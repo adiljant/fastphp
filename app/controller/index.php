@@ -1,7 +1,7 @@
 <?php
 namespace app\controller;
 /*
-FastPHP.com 轻快的实力派！
+FastPHP 轻快的实力派！
 
 控制器命名：
   - 文件：app/controller/index.php

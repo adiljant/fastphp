@@ -15,9 +15,11 @@ sidebar_position: 51
 
 * [ ] 确认 `routeFallback`：生产环境已自动关闭，错误 URL 返回真 404
 
-* [ ] 上传目录、`sessions` 目录可写，且禁止执行 PHP
+* [ ] Web 服务器站点根指向**项目根的 `public/`**（不是项目根，也不是 `public/` 的上一层）
 
-* [ ] `fastphp/` 目录不能被直接访问（框架目录里有 `.htaccess` 兜底，Nginx 需自己加规则）
+* [ ] `public/upload`、`storage/` 可写；上传目录的 `.htaccess` / Nginx `deny` 已在包里
+
+* [ ] 框架目录、配置、应用目录都在 `public/` 之外，天然访问不到；不需要额外的 deny 规则
 
 * [ ] 开了 OPcache
 
@@ -27,7 +29,7 @@ sidebar_position: 51
 
 * [ ] `storage/logs` 可写，`config/log.php` 的 `level` 按需调到 `warning`
 
-* [ ] `cli.php` 只放在站点根目录，确认 Web 无法直接执行（`.php` 会被解析，但入口本身不做业务，无需暴露）
+* [ ] `cli.php` 放在项目根（`public/` 之外），Web 访问不到它
 
 ## 环境切换
 
@@ -61,12 +63,14 @@ define('FP_ENV', 'production');   // 开发用 development
 server {
     listen       80;
     server_name  example.com;
-    root         /www/wwwroot/example.com;
+    root         /www/wwwroot/example.com/public;   # 站点根 = 项目根的 public/
     index        index.php index.html;
-    # 干净 URL
+    # 干净 URL：先分流后台和接口，剩下的交给主入口
     location / {
         if (!-e $request_filename){
-            rewrite ^(.*)$ /index.php?pathInfo=$1 last;
+            rewrite ^/admin/(.*)$ /admin/index.php?pathInfo=$1 last;
+            rewrite ^/api/(.*)$   /api/index.php?pathInfo=$1 last;
+            rewrite ^(.*)$        /index.php?pathInfo=$1 last;
         }
     }
     location ~ .php(.*)$ {
@@ -78,11 +82,8 @@ server {
         fastcgi_param  PATH_TRANSLATED  $document_root$fastcgi_path_info;
         include        fastcgi_params;
     }
-    # 框架目录、备份目录、测试目录一律禁止访问
-    location ~* ^/(FastPHP|legacy_1.2.2|tests|docs)/ { deny all; }
-    location ~ /.(?!well-known) { deny all; }
     # 上传目录禁止执行脚本
-    location ^~ /uploads/ {
+    location ^~ /upload/ {
         location ~ .php$ { deny all; }
     }
 }
@@ -90,13 +91,20 @@ server {
 
 ## Apache
 
-根目录 `.htaccess`（框架包里已经带了）：
+`public/.htaccess`（框架包里已经带了）：
 
 
 
 ```text
 <IfModule mod_rewrite.c>
 RewriteEngine on
+# 后台：/admin/xxx -> admin/index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^admin/(.*)$ admin/index.php?pathInfo=$1 [QSA,PT,L]
+# 接口：/api/xxx -> api/index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^api/(.*)$ api/index.php?pathInfo=$1 [QSA,PT,L]
+# 主应用
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
@@ -111,7 +119,7 @@ RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
 
 1. 把站点放到 `D:\phpstudy_pro\WWW\你的目录`
 
-2. 面板「网站」→ 创建网站，根目录指过去，PHP 版本选 7.3 以上
+2. 面板「网站」→ 创建网站：根目录选 **`D:\phpstudy_pro\WWW\你的目录\public`**，PHP 版本选 7.3 以上
 
 3. 面板「网站」→「管理」→「伪静态」，填：
 
@@ -119,7 +127,9 @@ RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
 
 ```nginx
 if (!-e $request_filename){
-    rewrite ^(.*)$ /index.php?pathInfo=$1 last;
+    rewrite ^/admin/(.*)$ /admin/index.php?pathInfo=$1 last;
+    rewrite ^/api/(.*)$   /api/index.php?pathInfo=$1 last;
+    rewrite ^(.*)$        /index.php?pathInfo=$1 last;
 }
 ```
 
@@ -127,7 +137,7 @@ if (!-e $request_filename){
 
 1. 确认 `php.ini` 里 `extension=pdo_mysql` 已开启（phpStudy 有时给的是空 php.ini，这就是「明明装了 MySQL 却说 driver not found」的根因）
 
-2. 访问 `http://localhost/你的目录/`
+2. 访问 `http://localhost/你的目录/`，后台是 `/你的目录/admin/`，接口是 `/你的目录/api/`
 
 如果不想占用 80 端口做隔离，可以为测试站点单独起一套 Nginx 配置（独立端口 + 独立 vhost 目录），不影响已有站点。
 
@@ -145,9 +155,9 @@ php cli.php hello World         # 执行示例命令
 
 ## 多入口部署
 
-`admin/` 和 `api/` 是独立目录，Nginx 里不需要额外配置 —— 它们通过 `/admin/index.php`、`/api/index.php` 访问，各自用自己的 `app/`。
+三个入口都在 `public/` 里：`public/index.php`（前台）、`public/admin/index.php`（后台）、`public/api/index.php`（接口）。伪静态规则（上面的 Nginx 段与包内的 `.htaccess`）已经把 `/admin/*`、`/api/*` 分流好，不需要再建 vhost；各自的应用目录是 `<根>/admin/app`、`<根>/api/app`。
 
-想给后台绑独立域名：
+想给后台绑独立域名，站点根仍指 `public/`，只把入口限定到 admin：
 
 
 
@@ -155,8 +165,13 @@ php cli.php hello World         # 执行示例命令
 server {
     listen 80;
     server_name admin.example.com;
-    root /www/wwwroot/example.com/admin;
-    # 其余同上
+    root /www/wwwroot/example.com/public;
+    location / {
+        if (!-e $request_filename){
+            rewrite ^(.*)$ /admin/index.php?pathInfo=$1 last;
+        }
+    }
+    # static、php 的 location 同主站
 }
 ```
 

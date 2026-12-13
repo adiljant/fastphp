@@ -510,7 +510,7 @@ class Access {
 		if(session_status() === PHP_SESSION_ACTIVE){$this->sessionReady = true; return;}
 		if(headers_sent()){$this->sessionReady = true; return;}
 
-		$dir = defined('FP_SESSION_DIR') ? FP_SESSION_DIR : './sessions';
+		$dir = defined('FP_SESSION_DIR') ? FP_SESSION_DIR : (defined('FP_ROOT') ? FP_ROOT.FP_DS.'storage'.FP_DS.'sessions' : './sessions');
 		// 相对路径按入口文件所在目录解析，避免受 php-cgi 工作目录影响
 		if(!preg_match('/^([A-Za-z]:[\\\\\/]|[\\\\\/])/', $dir)){
 			$root = isset($_SERVER['SCRIPT_FILENAME']) ? dirname($_SERVER['SCRIPT_FILENAME']) : getcwd();

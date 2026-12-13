@@ -241,7 +241,7 @@ ok('Captcha 旧写法沿用配置的 session', (new Captcha(4, 300, 80))->option
 ok('Upload 默认值来自配置文件（savePath）', upload()->config('savePath') === 'public/upload');
 ok('Upload 默认值来自配置文件（maxSize 2M）', upload()->config('maxSize') === 2097152);
 ok('Upload 实时传参覆盖配置', upload(array('savePath' => 'public/up2'))->config('savePath') === 'public/up2');
-ok('Upload 实时传参不影响其它项', upload(array('savePath' => 'public/up2'))->config('urlPath') === '/public/upload');
+ok('Upload 实时传参不影响其它项', upload(array('savePath' => 'public/up2'))->config('urlPath') === '/upload');
 ok('Upload 未配置的键回落兜底', upload()->config('autoSub') === true);
 
 ok('Image quality 来自配置文件', (new Image($src))->option('quality') === 90);

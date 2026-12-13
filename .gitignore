@@ -27,7 +27,7 @@ app/caches/
 # ---- 运行时 ----
 sessions/
 tests/sessions/
-storage/logs/
+storage/
 # 多应用入口各自的运行时目录（admin/ api 的日志、缓存）
 admin/storage/
 api/storage/

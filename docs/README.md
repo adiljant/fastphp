@@ -46,10 +46,10 @@ db('article')
 
 ## 快速开始
 
-1. 把包内文件放到站点根目录（`index.php` 与 `fastphp/` 同级）。
-2. 配好 Web 服务器：Nginx 用 `try_files $uri $uri/ /index.php?pathInfo=$uri&$args;`，Apache 用包内 `.htaccess`。
-3. 浏览器访问站点根目录。首次访问会自动生成 `app/` 骨架并显示欢迎页。
-4. 需要数据库时，改 `app/config.php` 里的 `db` 段即可。
+1. 把包解压到**项目根**，Web 服务器的站点根指到里面的 `public/`（框架、配置、应用目录在它之外，浏览器访问不到）。
+2. 配好伪静态：Apache 用包内 `public/.htaccess`；Nginx 站点根指向 `public/` 后，把 `/admin/*`、`/api/*` 分流到各自入口，再兜底到 `index.php`。
+3. 浏览器访问站点。首次访问会自动生成 `app/` 骨架并显示欢迎页；后台 `/admin/`，接口 `/api/`。
+4. 需要数据库时，改 `config/db.php`（全局），只改本站写 `app/config/db.php`。
 
 ```php
 // app/config.php
@@ -74,8 +74,14 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 ## 目录结构
 
 ```text
-├── index.php                  入口文件
-├── .htaccess                  Apache 伪静态
+├── public/                    Web 根目录：站点只指到这里
+│   ├── index.php              入口文件
+│   ├── .htaccess              Apache 伪静态（/admin、/api 分流）
+│   ├── admin/index.php        后台入口（应用目录 admin/app/）
+│   ├── api/index.php          接口入口（应用目录 api/app/）
+│   ├── static/                静态资源
+│   └── upload/                上传落盘
+├── cli.php                    命令行入口
 ├── fastphp/                  框架核心
 │   ├── FastPHP.php           引导、路由、Controller 基类
 │   ├── functions.php     助手函数与自动加载
@@ -93,11 +99,11 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 │   └── lang/                  语言包
 ├── docs/                      四份文档（开发手册 / API / 变更记录 / 升级计划）
 ├── docs-site/                 Docusaurus 文档站源码
-├── statics/                   trace 面板静态资源
-└── tests/                     自检脚本
+├── tests/                     自检脚本
+└── storage/                   运行时目录（日志、session）
 ```
 
-`app/` 之外的 `admin/`、`api/` 是同一套框架的其它入口，各自有独立的 `app` 目录与配置，互不影响。
+`admin/app/`、`api/app/` 是同一套框架的其它应用，各自有独立的 `app` 目录与配置，互不影响。
 
 ---
 

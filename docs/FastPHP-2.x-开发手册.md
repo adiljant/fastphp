@@ -301,19 +301,25 @@ composer require fastphp/fastphp
 
 ### 2.3 三步跑起来
 
-**第一步**，把框架包解压到站点根目录，结构如下：
+**第一步**，把框架包解压到**项目根**（Web 站点根是它里面的 `public/`），结构如下：
 
 
 
 ```text
-你的站点/
-├── index.php
-├── .htaccess
+项目根/
+├── public/         ← Web 站点根指到这里
+│   ├── index.php   入口
+│   ├── admin/      后台入口
+│   ├── api/        接口入口
+│   ├── static/     静态资源
+│   └── upload/     上传落盘
 ├── fastphp/
+├── config/
+├── cli.php
 └── app/            ← 第一次访问会自动创建
 ```
 
-**第二步**，改 `index.php`（一般不用改，只确认路径）：
+**第二步**，改 `public/index.php`（一般不用改，只确认路径）：
 
 
 
@@ -321,10 +327,10 @@ composer require fastphp/fastphp
 <?php
 define('FP_ENV',       'development');  // 开发期；上线改 'production'
 define('FP_VIEW_TYPE', 'dir');  // 模板用目录形式：views/控制器/方法.php
-include 'fastphp/FastPHP.php';
+include __DIR__.'/../fastphp/FastPHP.php';
 ```
 
-**第三步**，浏览器访问站点根目录。框架检测到没有 `app/` 会自动生成骨架，然后看到 FastPHP 欢迎页。
+**第三步**，把站点根指到 `public/`，浏览器访问站点地址。框架检测到没有 `app/` 会自动生成骨架，然后看到 FastPHP 欢迎页。
 
 接着填数据库。全局默认在 `config/db.php`，只改本站就写 `app/config/db.php`：
 
@@ -412,8 +418,15 @@ php -S 127.0.0.1:8899
 
 
 ```text
-站点根目录/
-├── index.php                 入口一：前台
+项目根/
+├── public/                   Web 根目录：站点只指到这里
+│   ├── index.php             入口一：前台（应用目录 app/）
+│   ├── .htaccess             Apache 伪静态（/admin、/api 分流）
+│   ├── admin/index.php       入口二：后台（应用目录 admin/app/）
+│   ├── api/index.php         入口三：接口（应用目录 api/app/）
+│   ├── static/               静态资源
+│   └── upload/               上传落盘
+├── cli.php                   命令行入口
 ├── config/                   全局配置：所有应用共用（一个文件管一段）
 │   ├── app.php               routeFallback、allowCacheType
 │   ├── db.php                数据库
@@ -424,14 +437,15 @@ php -S 127.0.0.1:8899
 │   ├── image.php             图片处理
 │   ├── markdown.php          Markdown 解析
 │   └── access.php            权限
-├── admin/
-│   ├── index.php             入口二：后台
-│   └── app/                  入口二自己的应用目录
-│       └── config/           后台配置（覆盖 config/）
-├── api/
-│   ├── index.php             入口三：接口
-│   └── app/
-│       └── config/
+├── admin/app/                入口二的应用目录
+│   ├── controller/           控制器（Admin.php 后台基类 / index.php 入口）
+│   ├── views/                模板
+│   ├── lang/                 语言包
+│   └── config/               后台配置（覆盖 config/）
+├── api/app/                  入口三的应用目录
+│   ├── controller/           控制器（返回 JSON）
+│   ├── lang/
+│   └── config/
 ├── app/                      入口一的应用目录
 │   ├── config/               本入口配置（覆盖全局 config/）
 │   │   ├── app.php
@@ -450,43 +464,36 @@ php -S 127.0.0.1:8899
 │   ├── templates/            骨架模板（含 config/ 模板）
 │   ├── model/               框架自带模型目录
 │   └── tools/                2.0 工具层
-├── statics/                  静态资源
-└── sessions/                 session 文件（开启后自动创建）
+└── storage/                  运行时目录（日志、session，首次运行自动创建）
 ```
 
 ### 3.2 三个入口为什么能各用一套库
 
-2.0 里 `FP_PATH` 不再写死 `./app`，而是按**当前入口文件所在目录**推导：
-
-
-
-```php
-define('FP_PATH', dirname($_SERVER['SCRIPT_FILENAME']).DIRECTORY_SEPARATOR.'app');
-```
+入口都在 `public/` 下，`FP_PATH` 按**入口所在目录**推导：入口目录是 `public` 就是主应用（`<根>/app`），入口目录的上一级是 `public` 就是多应用（`<根>/<应用名>/app`）。
 
 于是：
 
 
 
-| 访问的入口              | 使用的应用目录      | 使用的配置                   |
-| ------------------ | ------------ | ----------------------- |
-| `/index.php`       | `/app`       | `/app/config/`       |
-| `/admin/index.php` | `/admin/app` | `/admin/app/config/` |
-| `/api/index.php`   | `/api/app`   | `/api/app/config/`   |
+| 入口文件                 | 访问地址    | 使用的应用目录      | 使用的配置                   |
+| -------------------- | ------- | ------------ | ----------------------- |
+| `public/index.php`   | `/`     | `<根>/app`   | `app/config/`     |
+| `public/admin/index.php` | `/admin/` | `<根>/admin/app` | `admin/app/config/` |
+| `public/api/index.php`   | `/api/`   | `<根>/api/app`   | `api/app/config/`   |
 
-应用配置以 `array_replace_recursive` 的方式**覆盖**全局 `config/`，所以三个入口可以分别连主库、日志库、只读库，互不干扰。
+应用配置以 `array_replace_recursive` 的方式**覆盖**全局 `config/`，所以三个入口可以分别连主库、日志库、只读库，互不干扰。日志、session、全局配置一律以 `FP_ROOT`（项目根）为基准，三个入口共用。
 
 需要特殊路径时照样能手动指定：
 
 
 
 ```php
-define('FP_PATH', __DIR__.'/app');   // 入口里先定义就优先生效
+define('FP_PATH', __DIR__.'/../app');   // 入口里先定义就优先生效
 ```
 
 ### 3.3 api 入口的典型写法
 
-`api/index.php`：
+`public/api/index.php`：
 
 
 
@@ -494,7 +501,7 @@ define('FP_PATH', __DIR__.'/app');   // 入口里先定义就优先生效
 <?php
 define('FP_ENV',          'production');
 define('FP_AUTO_DISPLAY', false);   // 不找模板，方法里直接输出 JSON
-include '../fastphp/FastPHP.php';
+include __DIR__.'/../../fastphp/FastPHP.php';
 ```
 
 之后控制器里 `$this->json(...)`、`$this->success(...)` 都是纯 JSON，不会再多渲染一次模板。
@@ -580,9 +587,9 @@ return array(
 
 | 入口 | 应用目录 | 应用配置 |
 | --- | --- | --- |
-| `index.php` | `app/` | `app/config/` |
-| `admin/index.php` | `admin/app/` | `admin/app/config/` |
-| `api/index.php` | `api/app/` | `api/app/config/` |
+| `public/index.php` | `<根>/app` | `app/config/` |
+| `public/admin/index.php` | `<根>/admin/app` | `admin/app/config/` |
+| `public/api/index.php` | `<根>/api/app` | `api/app/config/` |
 
 全局 `config/` 三个入口共用。分不清当前读哪份，打印 `p(FP_PATH)`。
 
@@ -4300,7 +4307,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.1.2`       | 框架版本                          |
+| `FP_VERSION`       | `2.2.0`       | 框架版本                          |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
 | `FP_SHOWERROR`     | 由 `FP_ENV` 推导 | 是否显示错误详情，显式 define 可覆盖 |
@@ -4311,9 +4318,12 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `FP_CLOSE_CACHE`   | `false`       | 是否停用缓存                        |
 | `FP_SESSION_START` | `false`       | 是否自动 `session_start()`        |
 | `FP_SESSION_TYPE`  | `file`        | `file` / `memcache` / `redis` |
-| `FP_SESSION_DIR`   | `./sessions`  | 文件型 session 目录                |
-| `FP_PATH`          | 入口同级 `app`    | 应用目录                          |
-| `FP_CONTROLLER`    | `controllers` | 控制器目录名                        |
+| `FP_SESSION_DIR`   | `storage/sessions` | 文件型 session 目录（相对项目根）        |
+| `FP_ROOT`          | 框架目录的上级      | 项目根，日志 / session / 全局配置的基准     |
+| `FP_WEB_ROOT`      | 项目根的 `public/` | Web 根目录（站点根）                   |
+| `FP_APP_NAME`      | `app`         | 当前应用名：`app` / `admin` / `api`   |
+| `FP_PATH`          | `<根>/<应用名>/app` | 应用目录（按入口所在位置推导）               |
+| `FP_CONTROLLER`    | `controller`  | 控制器目录名                        |
 | `FP_VIEW`          | `views`       | 模板目录名                         |
 | `FP_PAGE`          | 路由解析          | 当前页码                          |
 | `FP_C`             | 路由解析          | 当前控制器名                        |

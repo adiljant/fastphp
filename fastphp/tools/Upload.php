@@ -2,7 +2,7 @@
 /**
  * 文件上传
  * ------------------------------------------------------------------
- * 只处理 $_FILES，不依赖任何第三方组件。默认落在 public/upload 下，
+ * 只处理 $_FILES，不依赖任何第三方组件。默认落在 <项目根>/public/upload 下，
  * 按 年/月/日 自动分目录，随机文件名，返回可直接入库的结果数组。
  *
  * 用法：
@@ -20,7 +20,7 @@
  *   $up = new Upload(array(
  *       'maxSize'  => 5 * 1024 * 1024,
  *       'exts'     => array('jpg', 'png', 'pdf'),
- *       'savePath' => 'public/upload/attach',   // 相对站点根，也可写绝对路径
+ *       'savePath' => 'public/upload/attach',   // 相对项目根（Web 根 public/ 的上一级），也可写绝对路径
  *       'urlPath'  => '/upload/attach',
  *       'autoSub'  => true,                     // 年/月/日 子目录
  *       'autoName' => true,                     // 随机名；false 用原文件名
@@ -39,7 +39,7 @@ class Upload{
 		'maxSize'   => 2097152,                                  // 2M
 		'exts'      => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
 		'savePath'  => 'public/upload',
-		'urlPath'   => '/public/upload',
+		'urlPath'   => '/upload',
 		'autoSub'   => true,
 		'autoName'  => true,
 		'replace'   => true,

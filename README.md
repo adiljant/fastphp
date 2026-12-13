@@ -6,7 +6,7 @@
 
 FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即路由 / 函数式助手 / 轻量」这些传统风格的前提下，按 ThinkPHP 的现代工程实践重写的一版。它不是 1.x 的补丁包，API 命名与基类都对齐了 ThinkPHP，旧别名一律不再提供。
 
-- 版本：2.1.2
+- 版本：2.2.0
 - 环境：PHP 7.3+（推荐 8.1+），只需 PDO 与对应数据库驱动，不需要 Composer
 - 官网：<https://fastphp.hawaskar.com>
 - GitHub：<https://github.com/adiljant/fastphp>
@@ -56,9 +56,9 @@ db('article')
 
 ## 快速开始
 
-1. 把包内文件放到站点根目录（`index.php` 与 `fastphp/` 同级）。
-2. 配好 Web 服务器：Nginx 用 `try_files $uri $uri/ /index.php?pathInfo=$uri&$args;`，Apache 用包内 `.htaccess`。
-3. 浏览器访问站点根目录。首次访问会自动生成 `app/` 骨架、`config/` 全局配置并显示欢迎页。
+1. 把包解压到**项目根**，Web 服务器的站点根指到里面的 `public/`（框架、配置、应用目录都在它之外，浏览器访问不到）。
+2. 配好伪静态：Apache 用包内 `public/.htaccess`；Nginx 在站点根指向 `public/` 的前提下，把 `/admin/*`、`/api/*` 分流到各自入口再兜底到 `index.php`（完整配置见文档「部署上线」）。
+3. 浏览器访问站点地址。首次访问会自动生成 `app/` 骨架、`config/` 全局配置并显示欢迎页；后台在 `/admin/`，接口在 `/api/`。
 4. 需要数据库时，改 `config/db.php`（全局）；只想改本站就写 `app/config/db.php`。
 5. 入口文件里写 `define('FP_ENV', 'development')`，上线时改成 `'production'`；定时任务用 `php cli.php <命令>`，日志在 `storage/logs/`。
 
@@ -89,9 +89,15 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 ## 目录结构
 
 ```text
-├── index.php                  入口文件
-├── .htaccess                  Apache 伪静态
-├── fastphp/                  框架核心
+├── public/                    Web 根目录：站点只指到这里
+│   ├── index.php              入口（前台，应用目录 app/）
+│   ├── .htaccess              Apache 伪静态（/admin、/api 分流）
+│   ├── admin/index.php        后台入口（应用目录 admin/app/）
+│   ├── api/index.php          接口入口（应用目录 api/app/）
+│   ├── static/                静态资源
+│   └── upload/                上传落盘（含禁执行防护）
+├── cli.php                    命令行入口
+├── fastphp/                   框架核心
 │   ├── FastPHP.php           引导、路由分发
 │   ├── Controller.php        fast\Controller 控制器基类
 │   ├── Model.php             fast\Model 模型基类
@@ -117,11 +123,11 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 │   └── lang/                  语言包
 ├── docs/                      五份文档（开发手册 / API / 更新日志 / 变更记录 / 升级计划）
 ├── docs-site/                 Docusaurus 文档站源码
-├── statics/                   trace 面板静态资源
-└── tests/                     自检脚本
+├── tests/                     自检脚本
+└── storage/                   运行时目录（日志、session，首次运行自动创建）
 ```
 
-`app/` 之外的 `admin/`、`api/` 是同一套框架的其它入口，各自有独立的 `app` 目录与 `app/config/`，互不影响；全局 `config/` 三者共用。
+`admin/app/`、`api/app/` 是同一套框架的其它应用，各自有独立的 `app` 目录与 `app/config/`，互不影响；全局 `config/` 与 `storage/` 三者共用。
 
 ---
 

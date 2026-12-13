@@ -38,8 +38,8 @@ return array('upload' => array('savePath' => 'uploads', 'urlPath' => '/uploads')
 | --- | --- | --- |
 | `maxSize` | `2097152`（2M） | 单文件上限，`0` 不限 |
 | `exts` | `jpg jpeg png gif webp` | 允许的扩展名，大小写不敏感，写 `'JPG'` 也行 |
-| `savePath` | `public/upload` | 保存目录，相对站点根；也可写绝对路径 |
-| `urlPath` | `/public/upload` | 返回 url 的对应前缀 |
+| `savePath` | `public/upload` | 保存目录，相对项目根（`public/` 的上一级）；也可写绝对路径 |
+| `urlPath` | `/upload` | 返回 url 的前缀，相对于站点根 `public/` |
 | `autoSub` | `true` | 按 年/月/日 分子目录 |
 | `autoName` | `true` | 随机文件名（时间 + md5 前 6 位） |
 | `replace` | `true` | 同名文件是否覆盖 |
@@ -49,7 +49,7 @@ return array('upload' => array('savePath' => 'uploads', 'urlPath' => '/uploads')
 
 ```php
 <?php
-upload()->config('savePath');                 // 'public/upload'，读当前生效值
+upload()->config('savePath');                 // 'public/upload'（相对项目根），读当前生效值
 upload()->config();                           // 全部配置
 
 upload(array('maxSize' => 5242880))->one('file');   // 这一次放宽到 5M
@@ -63,9 +63,9 @@ upload(array('maxSize' => 5242880))->one('file');   // 这一次放宽到 5M
 array(
 	'result'    => true,
 	'error'     => '',
-	'path'      => 'public/upload/2026/12/13/20261213000754aac75f.png',  // 相对站点根
+	'path'      => 'public/upload/2026/12/13/20261213000754aac75f.png',  // 相对项目根
 	'absolute'  => '/www/wwwroot/site/public/upload/...png',              // 绝对路径
-	'url'       => '/public/upload/2026/12/13/20261213000754aac75f.png',  // 存这个
+	'url'       => '/upload/2026/12/13/20261213000754aac75f.png',  // 存这个
 	'file_path' => '/public/upload/...png',                                // 与 url 相同，兼容旧字段
 	'name'      => '20261213000754aac75f.png',
 	'ext'       => 'png',

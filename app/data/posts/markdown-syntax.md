@@ -49,8 +49,8 @@ echo $md->html($post['content']);
 
 ## 链接与图片
 
-[FastPHP 文档](https://fastphp.com) 这种写法会生成 `<a>`；
-图片写 `![alt](url)`。裸链接 https://fastphp.com 会自动识别。
+[FastPHP 文档](https://fastphp.hawaskar.com) 这种写法会生成 `<a>`；
+图片写 `![alt](url)`。裸链接 https://fastphp.hawaskar.com 会自动识别。
 
 相对链接 `[上一篇](/post/1)`、锚点 `[回到顶部](#markdown-语法速查)` 都照常可用。
 

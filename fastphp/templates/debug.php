@@ -25,7 +25,7 @@ a{color:#3688ff;}
 		<span>错误信息 : </span><?php echo $this->getMessage();?><br />
 	</div>
 	<div class="fp-copy-right">
-		<a href="http://www.FastPHP.com" target="_blank">power by FastPHP.com</a> <sup><?php echo FP_VERSION;?></sup>
+		<a href="https://fastphp.hawaskar.com" target="_blank">power by FastPHP</a> <sup><?php echo FP_VERSION;?></sup>
 	</div>
 </div>
 </body>

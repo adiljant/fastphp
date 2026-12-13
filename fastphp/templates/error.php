@@ -29,7 +29,7 @@ a{color:#3688ff;}
 		<span>错误位置 : </span><?php echo $errors[3];?>行<br />
 	</div>
 	<div class="fp-copy-right">
-		<a href="http://www.FastPHP.com" target="_blank">power by www.FastPHP.com</a>
+		<a href="https://fastphp.hawaskar.com" target="_blank">power by FastPHP</a>
 	</div>
 </div>
 </body>

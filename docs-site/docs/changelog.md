@@ -10,6 +10,34 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
+## 2.2.0 — 2026-12-14
+
+Web 根目录改为 `public/`：入口、静态资源、上传目录全部收进去，框架、配置、应用目录移到 Web 根之外，浏览器访问不到。业务代码不用改，部署时把站点根指到 `public/` 即可。
+
+### 变更（破坏性）
+
+- **站点根改为 `public/`**：`index.php` → `public/index.php`，`admin/index.php` → `public/admin/index.php`，`api/index.php` → `public/api/index.php`；根 `.htaccess`、`favicon.ico` 一并移入。
+- **`statics/` → `public/static/`**：模板里 `/statics/...` 的引用改成 `/static/...`，trace 面板已同步。
+- **上传 URL 前缀**：`config/upload.php` 默认 `urlPath` 由 `/public/upload` 改为 `/upload`（文件仍落在 `<根>/public/upload`，`savePath` 仍是相对项目根的 `public/upload`）。
+- **session 目录**：默认从 `./sessions` 改为 `<根>/storage/sessions`，不再落在 Web 根里。
+- 入口里的 `include` 改为 `__DIR__.'/../fastphp/FastPHP.php'`，不再依赖当前工作目录。
+- 三个入口的伪静态规则：`public/.htaccess` 先把 `/admin/*`、`/api/*` 分流到各自入口，再兜底到 `index.php`。
+
+### 新增
+
+- 常量 `FP_WEB_ROOT`（Web 根）、`FP_APP_NAME`（当前应用名）；`FP_ROOT` 提前到 `FP_IN` 之后定义，session 默认路径依赖它。
+- 应用目录推导规则：`public/index.php` → `<根>/app`；`public/<应用名>/index.php` → `<根>/<应用名>/app`；入口仍在项目根的旧布局继续按入口同级 `app/` 处理。
+
+### 修复
+
+- 根入口注释里的版本还是 `2.0.0`、`@link` 还是 `http://www.FastPHP.com`；调试页与错误页的 "power by FastPHP.com" 链接改为官网。
+- 常量表里 `FP_CONTROLLER` 的默认值误写成 `controllers`（实际是 `controller`）。
+- 入口用相对路径 `include '../fastphp/FastPHP.php'`，换工作目录就失效。
+
+### 清理
+
+- 删除历史版本备份与运行产物：`legacy_1.2.2/`、`FastPHP-2.0.0-docs/`、`FastPHP-2.0.0-framework/`、旧版 zip、`sessions/`、`storage/`、`storage_php_server.*`。
+
 ## 2.1.2 — 2026-12-14
 
 复核补丁：修掉多入口（`admin/`、`api/`）与错误页里残留的老问题，业务代码同样不需要改。

@@ -11,17 +11,24 @@ if (!function_exists('curl_init')) {
     echo "SKIP：缺少 curl 扩展，跳过 HTTP 端到端测试\n";
     exit(0);
 }
-$probe = @curl_init($base . 'index');
-if ($probe === false) {
-    echo "SKIP：curl 初始化失败，跳过 HTTP 端到端测试\n";
-    exit(0);
+// 8088 站点的根目录应该指向项目根的 public/；旧配置指向项目根时，前面补 public/ 也能用
+$probeOk = false;
+foreach (array('http://127.0.0.1:8088/index.php?pathInfo=',
+               'http://127.0.0.1:8088/public/index.php?pathInfo=') as $cand) {
+    $probe = @curl_init($cand . 'index');
+    if ($probe === false) { continue; }
+    curl_setopt($probe, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($probe, CURLOPT_TIMEOUT, 3);
+    $body = @curl_exec($probe);
+    curl_close($probe);
+    if ($body !== false && strpos((string)$body, 'FastPHP') !== false) {
+        $base    = $cand;
+        $probeOk = true;
+        break;
+    }
 }
-curl_setopt($probe, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($probe, CURLOPT_TIMEOUT, 3);
-$probeOk = @curl_exec($probe) !== false;
-curl_close($probe);
 if (!$probeOk) {
-    echo "SKIP：未检测到 127.0.0.1:8088 站点，跳过 HTTP 端到端测试\n";
+    echo "SKIP：8088 站点未以 public/ 为站点根（或未启动），跳过 HTTP 端到端测试\n";
     exit(0);
 }
 $pass    = 0;

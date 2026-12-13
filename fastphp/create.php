@@ -5,7 +5,7 @@
  * @copyright Copyright (c) 2010-2018 FastPHP.
  * @license   https://fastphp.hawaskar.com/license
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.1.2 Beta
+ * @version   2.2.0 Beta
  */
 function create_app(){
 	// 目录常量按需回退：CLI 或精简测试里没有定义也不会 Undefined constant
@@ -70,7 +70,7 @@ function create_app_index_controller(){
 namespace app\controller;
 
 /*
-FastPHP.com 轻快的实力派！
+FastPHP 轻快的实力派！
 
 控制器命名：文件 app/controller/index.php，类 class Index extends Base
 */
@@ -118,7 +118,7 @@ function create_app_index_view(){
 <body>
 	<div style="font-size:22px; line-height:1.8em; font-family:微软雅黑; padding:100px;">
 		<span style="font-size:60px; font-family:微软雅黑;">(: </span><br />
-		Welcome to FastPHP ! <a href="http://www.fastphp.com" target="_blank">访问官网</a>
+		Welcome to FastPHP ! <a href="https://fastphp.hawaskar.com" target="_blank">访问官网</a>
 	</div>
 </body>
 </html>';

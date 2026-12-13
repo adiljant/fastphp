@@ -69,10 +69,14 @@ class Index extends Base{
 ## 2. 目录与入口
 
 ```text
-站点根/
-├── index.php              入口一（PC 站点）
-├── admin/index.php        入口二（后台）
-├── api/index.php          入口三（接口，FP_AUTO_DISPLAY = false）
+项目根/
+├── public/                Web 根目录（站点只指到这里）
+│   ├── index.php          入口一（PC 站点）
+│   ├── admin/index.php    入口二（后台，应用目录 admin/app/）
+│   ├── api/index.php      入口三（接口，FP_AUTO_DISPLAY = false）
+│   ├── static/            静态资源
+│   └── upload/            上传落盘
+├── cli.php                命令行入口
 ├── config/                全局配置（TP 风格：一个文件管一段）
 │   ├── app.php            routeFallback / allowCacheType
 │   ├── db.php             数据库
@@ -98,8 +102,8 @@ class Index extends Base{
 │   ├── Db.php             fast\Db
 │   ├── Cache.php          fast\Cache
 │   └── tools/             fast\tools\*（Connection / Query / Model / Validate / Request / Response / View / Image / Captcha / Upload / Markdown …）
-├── statics/               静态资源
-└── tests/                 离线测试脚本
+├── tests/                 离线测试脚本
+└── storage/               运行时目录（日志、session）
 ```
 
 **命名空间**
@@ -116,13 +120,13 @@ class Index extends Base{
 
 `fast\Validate`、`fast\Request`、`fast\Response`、`fast\View`、`fast\Image` 等顶层别名由自动加载回退到 `fast\tools\Xxx` 并注册，无需额外文件；旧 `FastPHP\tools\Xxx` 前缀已在 2.1 移除，必须写 `fast\tools\Xxx` 或顶层别名 `fast\Xxx`。
 
-**FP_PATH 的变化（重要）**：1.x 里 `FP_PATH` 默认是 `'./app'`，依赖 `chdir`；2.0 改为按**入口文件所在目录**推导：
+**FP_PATH 的推导（重要）**：入口都在 `public/` 下，应用目录按下面的规则定：
 
-```php
-dirname($_SERVER['SCRIPT_FILENAME']).FP_DS.'app'
-```
+- 入口目录是 `public`（`public/index.php`）→ `<根>/app`
+- 入口目录的上一级是 `public`（`public/admin/index.php`）→ `<根>/admin/app`，应用名取目录名
+- 都不是（入口直接放在项目根，旧布局）→ 入口同级的 `app/`
 
-于是 `admin/index.php` 自动找 `admin/app`，`api/index.php` 自动找 `api/app`，三个入口互不干扰。CLI 下回退 `getcwd()`。已有项目仍然可以在入口文件里手动 `define('FP_PATH', './app');` 覆盖。
+`FP_ROOT`（项目根）、`FP_WEB_ROOT`（`public/`）、`FP_APP_NAME`（应用名）由同一条规则定好，日志、session、全局配置都以 `FP_ROOT` 为基准。已有项目仍然可以在入口文件里手动 `define('FP_PATH', ...);` 覆盖。
 
 每个入口可以有自己的 `app/config.php`，因此「同一个框架、三套应用、三套库配置」是原生支持的。
 
@@ -1161,7 +1165,7 @@ define('FP_VIEW_TYPE', 'dir');   // views/article/detail.php      （推荐，�
 
 ### 14.5 关闭自动渲染
 
-API 入口通常在 `api/index.php` 里：
+API 入口通常在 `public/api/index.php` 里：
 
 ```php
 define('FP_AUTO_DISPLAY', false);
