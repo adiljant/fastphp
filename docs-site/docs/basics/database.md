@@ -162,7 +162,7 @@ db('article')->truncate();                                           // 危险�
 
 ```php
 // 闭包式：异常自动回滚，正常自动提交
-\FastPHP\tools\Database::transaction(function($conn){
+\fast\tools\Database::transaction(function($conn){
 	db('account')->where('id', 1)->decrement('money', 100);
 	db('account')->where('id', 2)->increment('money', 100);
 });

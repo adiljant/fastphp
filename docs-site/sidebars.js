@@ -35,6 +35,7 @@ const sidebars = {
         'basics/image',
         'basics/markdown',
         'basics/cache',
+        'basics/facade',
         'basics/pagination',
       ],
     },

@@ -3,7 +3,7 @@ title: 权限控制 Access
 sidebar_position: 40
 ---
 
-`FastPHP\tools\Access`，全局别名 `Access`。
+`fast\tools\Access`，全局别名 `Access`。
 
 它管四件事：谁登录了、这个用户能不能做这件事、表单是不是本站发的、这个 IP 让不让进。设计上参考了 Typecho 的 `Typecho_Access`，但实现是独立的，没有引入任何依赖。
 

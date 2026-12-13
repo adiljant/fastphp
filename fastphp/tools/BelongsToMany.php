@@ -1,5 +1,5 @@
 <?php
-namespace FastPHP\tools;
+namespace fast\tools;
 
 /**
  * 多对多：通过中间表关联

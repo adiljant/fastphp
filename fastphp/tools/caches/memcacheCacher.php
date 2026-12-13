@@ -3,7 +3,7 @@
  * FastPHP 缓存类 [memcache]
  * 作者 : 刘海君 5213606@qq.com
  */
-namespace FastPHP\tools\caches;
+namespace fast\tools\caches;
 
 class MemcacheCacher {
 	

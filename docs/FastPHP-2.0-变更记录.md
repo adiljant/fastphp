@@ -34,7 +34,7 @@
 | 6 | `FastPHP.php` | 4 处函数签名「可选参数在必填参数之前」（原 184 / 275 / 315 / 328 行），PHP 8 报 Deprecated | 调整参数顺序并保持向后兼容（用 `func_num_args()` 判断） |
 | 7 | `FastPHP.php` | `getDefaultVal()` 未转义直接拼进 HTML，**存储型 XSS** | 字段名走 `[A-Za-z0-9_]` 白名单，值走 `JSON_HEX_*` 转义，空数据前置守卫 |
 | 8 | `tools/caches/redisCacher.php` | `$pre` 未声明，PHP 8.2 动态属性 Deprecated，且 `clearCache()` 用 `keys *` 阻塞 | 声明 `private $pre`，`clearCache()` 改 `scan` 迭代 + 批量 delete |
-| 9 | `FastPHP.php` + `functions.php` | `model()` 里把命名空间硬编码成 `FastPHP\models`，模型放在 `app/models` 下找不到 | 改为 `app/models` 优先、`fastphp/models` 回落，并支持传全限定类名 |
+| 9 | `FastPHP.php` + `functions.php` | `model()` 里把命名空间硬编码成 `FastPHP\models`，模型放在 `app/model` 下找不到 | 改为 `app/model` 优先、`fastphp/models` 回落，并支持传全限定类名 |
 
 ### 顺带修掉的隐患（P1）
 
@@ -54,7 +54,7 @@
 
 ### 3.1 数据库
 
-- 三层架构：`FastPHP\tools\Connection` / `Query` / `Database`（门面）。
+- 三层架构：`fast\tools\Connection` / `Query` / `Database`（门面）。
 - **数组条件 DSL**：
 
   ```php
@@ -110,23 +110,23 @@
 ### 3.4 基础设施
 
 - `functions.php` 新增助手：`request() / response() / validate() / collect() / e()`。
-- 自动加载扩展：`app\models\` → `FP_PATH/models/`，`app\` → `FP_PATH/`，其余仍走 `FP_IN`。
+- 自动加载扩展：`app\models\` → `FP_PATH/model/`，`app\` → `FP_PATH/`，其余仍走 `FP_IN`。
 - **FP_PATH 改为按入口文件目录推导**，`app/admin/api` 三个入口各自定位自己的 `app` 目录。
 - `tests/sql_compile_test.php`（12 项）与 `tests/unit_test.php`（40 项）可离线跑，不需要数据库。
 
 ### 3.5 基类命名对齐 ThinkPHP
 
 ```php
-```php
-class Controller {}                            // 控制器基类
-class Model extends \FastPHP\tools\Model {}    // 模型基类
-```text
+namespace fast;
+
+class Controller {}                           // 控制器基类
+class Model extends \fast\tools\Model {}     // 模型基类（fastphp/Model.php）
 ```
 
-- 路由校验用 `instanceof Controller`
+- 路由校验用 `instanceof \fast\Controller`
 - 控制器新增：`assign / fetch / redirect / success / error / renderResult / wantsJson / request / validate / isPost / isGet / isAjax`
 - `$baseMethods` 黑名单补齐上述方法，避免被 URL 当成动作调用
-- `create.php` 脚手架模板改为 `extends Controller`，并自动创建 `app/models` 目录
+- `create.php` 脚手架模板改为 `namespace app\controller; class Index extends Base`，并自动创建 `app/model`、`app/validate` 目录与 `Base.php`
 
 ### 3.6 路由兜底开关
 
@@ -145,10 +145,10 @@ class Model extends \FastPHP\tools\Model {}    // 模型基类
 |---|---|
 | 类名 | 统一改为驼峰首字母大写：`Controller` / `Model` / `CacheBase` / `FastException` / `Db` / `Page` / `DataChecker` / `FileCacher` / `RedisCacher` / `MemcacheCacher` / `Persons` |
 | 自动加载 | 新增 `find_file()`：类名转文件时依次尝试 `类名.php`、`首字母小写.php`、`全小写.php`，Linux 下大小写不再踩坑 |
-| 控制器加载 | 控制器分支增加长度守卫，避免基类 `Controller` 自身被当成短名去拼 `controllers/.php` |
-| `tool()` | 改用 `find_file()`，并自动解析 `FastPHP\tools\` 命名空间。`tool('Page')` 现在真能拿到 `FastPHP\tools\Page`——1.x 里这一步是坏的（只 include 文件，却 new 全局 `\Page`） |
+| 控制器加载 | 控制器分支增加长度守卫，避免基类 `Controller` 自身被当成短名去拼 `controller/.php` |
+| `tool()` | 改用 `find_file()`，并自动解析 `fast\tools\` 命名空间。`tool('Page')` 现在真能拿到 `fast\tools\Page`——1.x 里这一步是坏的（只 include 文件，却 new 全局 `\Page`） |
 | `model()` | 文件查找同样走 `find_file()`，`model('Article')` 大写也能命中 `article.php` |
-| 缓存工厂 | 改为 `'FastPHP\\tools\\caches\\'.ucfirst($type).'Cacher'`，`file` → `FileCacher`，`redis` → `RedisCacher` |
+| 缓存工厂 | 改为 `'fast\\tools\\caches\\'.ucfirst($type).'Cacher'`，`file` → `FileCacher`，`redis` → `RedisCacher` |
 | 函数 | 统一小写 + 下划线：`set_session` / `get_session` / `remove_session` / `set_cookie` / `get_cookie` / `remove_cookie` / `set_token` / `get_token` / `trim_all` / `is_selected` / `data_to_option` / `router` / `post` / `cache_name` / `find_file` / `init_config` / `error_handler` / `trace` / `halt` / `cost` / `start_session` |
 
 顺带修掉一个真缺陷：`Db::getInstance()` 之前返回 `new Query()`，导致本类为 1.x 准备的 `$db->pdo` / `$db->tableName` / `$db->conf` 三个兼容访问器永远拿不到值；现改为返回 `Db` 实例（仍是每次新建，链式状态不共享）。
@@ -159,17 +159,17 @@ class Model extends \FastPHP\tools\Model {}    // 模型基类
 
 | 项 | 改动 |
 |---|---|
-| 控制器 | `app/controllers/article.php` 里写 `class Article extends Controller`，URL 仍是 `?pathInfo=article/index`；bootstrap 先找 `Article`，找不到再回退 `ArticleController` |
-| 模型 | `app/models/article.php` 里写 `class Article extends Model`；`model('article')` 与 `model('Article')` 都命中 |
-| 验证器 | 新增 `app/validators/` 目录与 `FP_VALIDATOR` 常量，`validate('article')` / `validate('article','edit')` 直接按名加载 |
+| 控制器 | `app/controller/article.php` 里写 `namespace app\controller; class Article extends Base`，URL 仍是 `?pathInfo=article/index`；bootstrap 先找 `Article`，找不到再回退 `ArticleController` |
+| 模型 | `app/model/article.php` 里写 `namespace app\model; class Article extends \fast\Model`；`model('article')` 与 `model('Article')` 都命中 |
+| 验证器 | 新增 `app/validate/` 目录与 `FP_VALIDATOR` 常量，`validate('article')` / `validate('article','edit')` 直接按名加载 |
 | 新增函数 | `resolve_class($dir,$name,$suffix='')` 按目录解析类名并返回真实类名，自动处理带/不带后缀；`resolve_validator($name)` 同时支持「返回实例」与「声明类」两种验证器写法 |
-| 自动加载 | 全局类名分支改为 models → controllers → validators 顺序，且 `require_once` 之后必须 `class_exists($name,false)` 才算命中，避免同名文件挡住后面的目录 |
-| 脚手架 | `create.php` 生成 `class Index extends Controller`，并自动创建 `validators` 目录 |
+| 自动加载 | 全局类名分支改为 model → controller → validate 顺序，且 `require_once` 之后必须 `class_exists($name,false)` 才算命中，避免同名文件挡住后面的目录 |
+| 脚手架 | `create.php` 生成 `namespace app\controller; class Index extends Base`，并自动创建 `app/validate` 目录与 `app/controller/Base.php` |
 
 顺带修掉两个真缺陷：
 
 1. `Validate::__construct()` 会用空数组覆盖子类的 `protected $rule` / `$message`，导致「声明类」写法的验证器规则全丢 —— 改为仅在参数非空时覆盖。
-2. 验证器名与模型同名时，`validate('article')` 会误拿到模型对象再去调 `scene()` 报 `Call to undefined method ...::scene()` —— `resolve_validator()` 增加 `is_subclass_of(..., 'FastPHP\tools\Validate')` 过滤，模型类文件不再被当成验证器。
+2. 验证器名与模型同名时，`validate('article')` 会误拿到模型对象再去调 `scene()` 报 `Call to undefined method ...::scene()` —— `resolve_validator()` 增加 `is_subclass_of(..., 'fast\tools\Validate')` 过滤，模型类文件不再被当成验证器。
 
 验证：去后缀专项 11 项断言全绿，端到端 73/73、CLI 52 项、开箱冒烟 10 项复跑不变。
 
@@ -177,9 +177,9 @@ class Model extends \FastPHP\tools\Model {}    // 模型基类
 
 | 项 | 改动 |
 |---|---|
-| 规约 | 验证器类名 = 文件名（`app/validators/user.php` → `class User`），不再要求加 `Validate` 后缀 |
+| 规约 | 验证器类名 = 文件名（`app/validate/user.php` → `class User`），不再要求加 `Validate` 后缀 |
 | 命名空间 | 验证器文件支持 `namespace app\validators;`，解析为 `app\validators\User`，与模型 `User` 并存互不干扰 |
-| 全局别名 | 新增全局 `class Validate extends \FastPHP\tools\Validate`，文件里可直接 `extends Validate` |
+| 全局别名 | 新增全局 `class Validate extends \fast\tools\Validate`，文件里可直接 `extends Validate` |
 | 解析 | `resolve_validator()` 支持三种写法：命名空间类、全局类、`return` 实例或规则数组；入参 `user` / `User` / `app\validators\User` 都认 |
 | 自动加载 | `autoload_class()` 新增 `app\validators\` 分支；`app\models\` 分支改为大小写不敏感 |
 | 同名保护 | 文件没写 `namespace`、而项目里已有同名类或同名模型文件时，在 `include` 之前抛 `FastException` 并给出修复指引，避免「Cannot declare class」白屏 |
@@ -189,10 +189,10 @@ class Model extends \FastPHP\tools\Model {}    // 模型基类
 
 ```php
 <?php
-// app/validators/user.php
+// app/validate/user.php
 namespace app\validators;
 
-class User extends \FastPHP\tools\Validate{
+class User extends \fast\tools\Validate{
 	protected $rule = array(
 		'nickname' => 'require|length:2,20',
 		'email'    => 'email',
@@ -212,7 +212,7 @@ $v = $this->validate('user', 'edit');   // edit 场景
 
 | 项 | 说明 |
 |---|---|
-| 新增类 | `FastPHP\tools\Access`，全局别名 `Access`，助手函数 `access()` / `auth($rule)` |
+| 新增类 | `fast\tools\Access`，全局别名 `Access`，助手函数 `access()` / `auth($rule)` |
 | 登录态 | `login() / logout() / isLogin() / uid() / group() / user() / setUser()`，登录时重建 session id 防会话固定 |
 | 权限判断 | `can() / check() / rights() / isSuper()`；规则支持 `post.add`、`post.*`、`*`、`a\|b`、`a&b`、数组 |
 | 自动鉴权 | 控制器声明 `protected $authRules`，框架在 `__init()` 里执行，不用逐个方法写 check |
@@ -244,7 +244,7 @@ class Article extends Controller {
 
 1.x 的视图只有 `include`，没有布局概念，每个页面都要重复写 `<html><head>` 骨架，改一次头部要动几十个文件。2.0 补上布局与区块，仍然**不引入任何模板引擎**，只靠 `include` 与输出缓冲。
 
-- 新增 `fastphp/tools/View.php`（`FastPHP\tools\View`）：`render()` 捕获模板 → 按 `while` 逐层套布局，最多 10 层防死循环；`start()/stop()` 用 `ob_start` 捕获命名区块，同名区块自动追加；`part()` 引入片段；`locate()` 找不到视图时自动回落 `partials/` 目录。
+- 新增 `fastphp/tools/View.php`（`fast\tools\View`）：`render()` 捕获模板 → 按 `while` 逐层套布局，最多 10 层防死循环；`start()/stop()` 用 `ob_start` 捕获命名区块，同名区块自动追加；`part()` 引入片段；`locate()` 找不到视图时自动回落 `partials/` 目录。
 - 布局取上一层内容统一用 `<?php echo $content; ?>`，多层嵌套天然正确；`section('content')` 作为别名，在没有显式 `content` 区块时输出上一层内容。
 - 控制器接入：`public $layout = 'main';` 一次声明全局生效；`$this->layout('blank')` 可在方法里临时切换；`display()` 改走 `View::render()` 并输出；`fetch()` 增加第二参数 `$withLayout`，`false` 时不套布局，适合接口返回 HTML 片段。
 - 变量作用域：用 `Closure::bind` 让模板里的 `$this` 仍是控制器本身（`$this->title` 照旧可用），同时对控制器属性做 `extract`，裸变量 `$title` 也能直接取。
@@ -280,6 +280,31 @@ class Article extends Controller {
 
 ---
 
+### 3.12 命名空间重构（fast 根）与门面类
+
+2.0 的命名空间从 `FastPHP\tools\*` 收敛为 `fast\*`，应用目录同步单数化：
+
+| 侧 | 命名空间 | 文件 |
+| --- | --- | --- |
+| 框架 | `fast\Controller` | `fastphp/Controller.php` |
+| 框架 | `fast\Model` | `fastphp/Model.php`（`extends fast\tools\Model`） |
+| 框架 | `fast\Session` / `fast\Cookie` / `fast\Db` / `fast\Cache` | `fastphp/` 下的四个门面 |
+| 框架 | `fast\tools\*` | `fastphp/tools/*.php` |
+| 应用 | `app\controller\*` | `app/controller/*.php` |
+| 应用 | `app\controller\Base` | `app/controller/Base.php`（`extends fast\Controller`） |
+| 应用 | `app\model\*` | `app/model/*.php` |
+| 应用 | `app\validate\*` | `app/validate/*.php` |
+
+要点：
+
+1. 顶层别名：`fast\Validate`、`fast\Request`、`fast\Response`、`fast\View`、`fast\Image`、`fast\Captcha`、`fast\Markdown`、`fast\Upload` 不需要单独建文件，自动加载在顶层缺失时回退 `fast\tools\Xxx` 并 `class_alias`。
+2. `app\controller\Base` 让「控制器父类」可以放项目钩子（登录校验、统一返回格式），业务控制器统一 `extends Base`。
+3. 旧 `FastPHP\tools\Xxx` 前缀、旧复数目录 `controllers` / `models` / `validators` 在自动加载里保留映射，老代码可直接跑；新代码按新写法。
+4. 门面类四个：`fast\Session`（`config/session.php`）、`fast\Cookie`（`config/cookie.php`）、`fast\Cache`（`config/cache.php`）、`fast\Db`（`config/db.php`），静态调用、读 `sc()` 三层配置；`Session::flash()` 写入的数据在 `get()` 读到后自动清除。
+5. `create_app()` 生成全局配置模板 11 个（新增 `session.php`、`cookie.php`）；`config_scaffold_test` 断言同步为 11。
+
+验证：`facade_test` 31 项、`config_dir_test` 25 项、`config_scaffold_test` 11 个模板全绿；`selftest` 112 项 0 失败。
+
 ## 4. 不兼容变更（升级必读）
 
 只有 3 条，且都可以用一行配置回到旧行为。
@@ -293,11 +318,11 @@ class Article extends Controller {
 > 如果你的老项目依赖「入库前已被删引号」，在入口文件加：
 > `define('FP_POST_FILTER', true);`
 
-### ② `model()` 查找顺序改为 `app/models` 优先
+### ② `model()` 查找顺序改为 `app/model` 优先
 
-原来硬编码 `FastPHP\models`。现在先找 `app/models/x.php`，找不到再回落 `fastphp/models/x.php`。
+原来硬编码 `FastPHP\models`。现在先找 `app/model/x.php`，找不到再回落 `fastphp/model/x.php`。
 
-> 如果你的项目在**两个目录放了同名模型**且依赖旧的那个生效，把 `app/models` 里的同名文件改名或删除。
+> 如果你的项目在**两个目录放了同名模型**且依赖旧的那个生效，把 `app/model` 里的同名文件改名或删除。
 
 ### ③ `FP_PATH` 默认值改为入口同级 `app`
 
@@ -326,7 +351,7 @@ php tests/unit_test.php
 逐条检查：
 
 1. **入口文件**：确认 `FP_PATH`。若不是默认结构，显式 `define('FP_PATH', './app');`。
-2. **模型目录**：新模型建议放 `app/models/`；老模型留在 `fastphp/models/` 也能被找到。
+2. **模型目录**：新模型建议放 `app/model/`；老模型留在 `fastphp/model/` 也能被找到。
 3. **`limit()` 参数**：全局搜 `->limit(`，确认是不是「长度, 偏移」。
 4. **引号依赖**：搜一下有没有代码依赖「`$_POST` 里的引号已被删掉」。有就 `define('FP_POST_FILTER', true);`，或改用 `e()` 输出转义（更推荐）。
 5. **自定义缓存类**：如果你写过 `extends CacheBase` 的缓存类，检查 `cache($name, $queryMethod = null)` 的签名（2.0 把第二参默认值改为 `null`，内部抛异常；原来是字符串默认值，PHP 8 会报 Deprecated）。
@@ -350,7 +375,7 @@ php tests/unit_test.php
 
 环境：MySQL 5.7.26（独立实例，端口 **3307**，库 `fastphp_test`，前缀 `pg_`，InnoDB/utf8mb4）+ Nginx 1.15.11 + php-cgi 8.2.9（FastCGI 9001）+ PHP 8.2.9。
 
-测试站点：`app/controllers/selftest.php`，**73 个断言用例**，覆盖 11 组：
+测试站点：`app/controller/selftest.php`，**73 个断言用例**，覆盖 11 组：
 
 | 组 | 用例数 | 覆盖内容 |
 |---|---|---|
@@ -397,7 +422,7 @@ php tests/unit_test.php
 | # | 问题 | 修复 |
 |---|---|---|
 | 10 | `sc()` 只读框架 `fastphp/config.php`，导致「多入口各配一套库」实际不成立 | `sc()` 加载框架配置后合并 `FP_PATH/config.php`（`array_replace_recursive`），入口级配置真正生效 |
-| 11 | 全局类名模型（`belongsTo('User')`）无法自动加载 `app/models/` | `autoload_class` 增加全局类名分支：先 `FP_PATH/models/<name>.php`，再 `fastphp/models/` |
+| 11 | 全局类名模型（`belongsTo('User')`）无法自动加载 `app/model/` | `autoload_class` 增加全局类名分支：先 `FP_PATH/model/<name>.php`，再 `fastphp/model/` |
 | 12 | `count()` 在 `group` 场景拼 `SELECT 1` 触发字段白名单报错「非法的字段名：1」 | 改为直接拼 `SELECT 1 ... GROUP BY ...` 再包一层子查询统计 |
 | 13 | `Validate` 闭包规则返回错误字符串时被 `(bool)` 转成 true，校验永远通过 | 新增 `$closureError`，返回 `true` 通过 / 返回非空字符串记错误并 `addError()` 优先使用该消息 |
 | 14 | `Model::__get` 不认获取器定义的**虚拟字段**（库里没这列就返回 null） | 追加 `getXxxAttr` 检测分支 |
@@ -407,7 +432,7 @@ php tests/unit_test.php
 | 18 | 软删除 `restore()` 在 `delete_time NOT NULL DEFAULT 0` 的表上失败 | 文档明确要求列可空；`softWhere` 同时兼容 `IS NULL` 与 `= 0` |
 | 19 | `model()` 只认 `class article`（1.x 传统），文档示范的 `class Article` 反而不认；`belongsTo('User')` 找不到 `class user` | `model()` 与 `Model::newRelated()` 双向兼容：`article` ↔ `articleModel`、`user` ↔ `User` 互通；`autoload_class` 的全局类名分支增加「去掉 `Model` 后缀再试一次」 |
 
-**第 19 条是怎么暴露的**：把发行包解压到干净目录做冒烟，`app/models/article.php` 按文档写成 `class article extends Model`，访问就报「模型 article 不存在」。原因是 `model()` 只拼了 `app\models\<name>`、`<name>`、`FastPHP\models\<name>` 三种类名，`article` 永远匹配不到 `articleModel`。这类问题离线单测（都是 `class xxx`）和真实站点（也是 `class xxx`）都撞不出来，只有「文档示例 + 干净解压」这条路径能撞出来。
+**第 19 条是怎么暴露的**：把发行包解压到干净目录做冒烟，`app/model/article.php` 按文档写成 `class article extends Model`，访问就报「模型 article 不存在」。原因是 `model()` 只拼了 `app\models\<name>`、`<name>`、`FastPHP\models\<name>` 三种类名，`article` 永远匹配不到 `articleModel`。这类问题离线单测（都是 `class xxx`）和真实站点（也是 `class xxx`）都撞不出来，只有「文档示例 + 干净解压」这条路径能撞出来。
 
 ### 6.4 发行包开箱冒烟
 
@@ -478,9 +503,9 @@ tests/unit_test.php                40 项单元测试
 tests/fixtures/install_test.sql    端到端测试库建表 + 基线数据
 app/                               示例应用（随包发布，已剔除测试控制器）
   config.php                       测试库配置（3307）
-  controllers/selftest.php         73 用例自检
-  controllers/demo.php
-  models/article|user|comment|tag|stat.php
+  controller/selftest.php         73 用例自检
+  controller/demo.php
+  model/article|user|comment|tag|stat.php
 docs/FastPHP-2.0-升级计划.md       第一阶段：诊断 + 设计 + 路线图
 docs/FastPHP-2.0-API文档.md        接口逐条清单
 docs/FastPHP-2.0-开发手册.md        上手 / 业务 / 部署 / 迁移 / 排错

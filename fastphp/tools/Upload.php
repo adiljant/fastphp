@@ -31,7 +31,7 @@
  * 返回项：result / error / path / absolute / url / name / ext / size / mime / md5
  */
 
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Upload{
 	// 兜底默认值；框架配置文件 fastphp/config.php 的 upload 段会覆盖它们

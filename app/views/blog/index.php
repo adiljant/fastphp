@@ -22,7 +22,7 @@
 <body>
 <div class="wrap">
 	<h1>博客</h1>
-	<div class="sub">文章来自 <code>app/data/posts/*.md</code>，由 <code>FastPHP\tools\Markdown</code> 渲染。</div>
+	<div class="sub">文章来自 <code>app/data/posts/*.md</code>，由 <code>fast\tools\Markdown</code> 渲染。</div>
 	<?php if(empty($this->posts)){ ?>
 		<div class="post empty">还没有文章，往 app/data/posts 放一个 .md 文件即可。</div>
 	<?php } ?>

@@ -4,7 +4,7 @@
  * 运行：php tests\unit_test.php
  */
 define('FP_DS', DIRECTORY_SEPARATOR);
-$base = dirname(__DIR__).FP_DS.'FastPHP';
+$base = dirname(__DIR__).FP_DS.'fastphp';
 if(!class_exists('FastException')){
 	class FastException extends \Exception{}
 }
@@ -16,10 +16,10 @@ require $base.FP_DS.'tools'.FP_DS.'Validate.php';
 require $base.FP_DS.'tools'.FP_DS.'Request.php';
 require $base.FP_DS.'tools'.FP_DS.'Response.php';
 
-use FastPHP\tools\Collection;
-use FastPHP\tools\Validate;
-use FastPHP\tools\Request;
-use FastPHP\tools\Response;
+use fast\tools\Collection;
+use fast\tools\Validate;
+use fast\tools\Request;
+use fast\tools\Response;
 
 $pass = 0; $fail = 0;
 function ok($title, $cond, $extra = ''){
@@ -68,7 +68,7 @@ ok('验证器：confirm 一致', $v4->check(array('pwd' => '123456', 'pwd2' => '
 ok('验证器：confirm 不一致', !$v4->check(array('pwd' => '123456', 'pwd2' => '123')));
 
 /* ---------------- 模型 ---------------- */
-class User extends \FastPHP\tools\Model {
+class User extends \fast\tools\Model {
 	protected $table = 'user';
 	protected $pk    = 'id';
 	protected $autoWriteTimestamp = true;
@@ -88,7 +88,7 @@ class User extends \FastPHP\tools\Model {
 $m = new User();
 $m->setRawData(array(
 	'id' => 1,
-	'user_name' => 'FastPHP',
+	'user_name' => 'fastphp',
 	'password' => 'secret',
 	'age' => '18',
 	'score' => '9.5',
@@ -103,10 +103,10 @@ ok('模型：bool 转换', $m->status === true);
 ok('模型：json 字段', $m->tags === array('a', 'b'));
 ok('模型：JSON 字段 extra', $m->extra === array('k' => 'v'));
 ok('模型：获取器', $m->title === 'HELLO');
-ok('模型：字段映射读取', $m->name === 'FastPHP');
+ok('模型：字段映射读取', $m->name === 'fastphp');
 
 $arr = $m->toArray();
-ok('模型：toArray 使用别名', isset($arr['name']) && $arr['name'] === 'FastPHP');
+ok('模型：toArray 使用别名', isset($arr['name']) && $arr['name'] === 'fastphp');
 ok('模型：hidden 字段被隐藏', !isset($arr['password']));
 ok('模型：toArray 中获取器生效', $arr['title'] === 'HELLO');
 

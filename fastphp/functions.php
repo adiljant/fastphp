@@ -136,7 +136,7 @@ function has_namespace($file){
  * ------------------------------------------------------------------
  * 写法一（推荐）命名空间类：
  *   namespace app\validators;
- *   class User extends \FastPHP\tools\Validate{ ... }
+ *   class User extends \fast\tools\Validate{ ... }
  *   —— 模型也叫 User 时用这种写法，两个同名类靠命名空间隔离
  * 写法二（类）全局类：
  *   class User extends Validate{ ... }
@@ -145,7 +145,7 @@ function has_namespace($file){
  *   文件里 return 一个 Validate 实例或规则数组
  *
  * @param string $name 验证器名：user / User / app\validators\User 都可以
- * @return \FastPHP\tools\Validate|null
+ * @return \fast\tools\Validate|null
  */
 function resolve_validator($name){
 	$short = trim((string)$name, '\\');
@@ -161,8 +161,8 @@ function resolve_validator($name){
 
 	static $mode = array();          // 文件 → 'class' | 'return'，避免重复 include 触发类重复声明
 	$cands = array(
-		'app\\validators\\'.$base,
-		'app\\validators\\'.$short,
+		'app\\validate\\'.$base,
+		'app\\validate\\'.$short,
 		$base,
 		$short,
 		$base.'Validate',
@@ -172,7 +172,7 @@ function resolve_validator($name){
 	$newFromClass = function() use ($cands){
 		foreach($cands as $c){
 			// 必须确实是验证器子类：避免与同名模型撞车时误取模型对象
-			if(class_exists($c, false) && is_subclass_of($c, 'FastPHP\\tools\\Validate')){
+			if(class_exists($c, false) && is_subclass_of($c, 'fast\\tools\\Validate')){
 				return new $c();
 			}
 		}
@@ -184,8 +184,8 @@ function resolve_validator($name){
 	// 已知是「返回写法」：文件里没有类声明，可以安全地再次 include 取得新实例
 	if(isset($mode[$file]) && $mode[$file] === 'return'){
 		$ret = include $file;
-		if($ret instanceof \FastPHP\tools\Validate){return $ret;}
-		if(is_array($ret)){return \FastPHP\tools\Validate::make($ret);}
+		if($ret instanceof \fast\tools\Validate){return $ret;}
+		if(is_array($ret)){return \fast\tools\Validate::make($ret);}
 		return null;
 	}
 	// 首次：文件可能已被 autoload 加载过，先查类
@@ -194,21 +194,21 @@ function resolve_validator($name){
 
 	// include 之前的同名冲突预检：文件没写 namespace、而项目里已有同名类或同名模型文件时，include 会致命
 	if(!has_namespace($file)){
-		$clash = find_file(FP_PATH.'/models', $base) ? true : false;
+		$clash = find_file(FP_PATH.'/model', $base) ? true : false;
 		foreach(array($base, $short) as $c){
 			if(class_exists($c, false)){$clash = true; break;}
 		}
 		if($clash){
 			throw new \FastException(
 				'验证器 '.$short.' 与已有的类或模型同名：请在 '.$file.' 顶部加一行 '
-				.'namespace app\\validators; 并把继承写成 extends \\FastPHP\\tools\\Validate'
+				.'namespace app\\validators; 并把继承写成 extends \\fast\\tools\\Validate'
 			);
 		}
 	}
 
 	$ret = include $file;
-	if($ret instanceof \FastPHP\tools\Validate){$mode[$file] = 'return'; return $ret;}
-	if(is_array($ret)){$mode[$file] = 'return'; return \FastPHP\tools\Validate::make($ret);}
+	if($ret instanceof \fast\tools\Validate){$mode[$file] = 'return'; return $ret;}
+	if(is_array($ret)){$mode[$file] = 'return'; return \fast\tools\Validate::make($ret);}
 
 	$obj = $newFromClass();
 	if(!is_null($obj)){$mode[$file] = 'class'; return $obj;}
@@ -216,32 +216,43 @@ function resolve_validator($name){
 }
 
 function autoload_class($className){
-	// 应用模型目录 app/models
-	if(stripos($className, 'app\\models\\') === 0){
-		$short   = substr($className, strlen('app\\models\\'));
-		$fileUri = find_file(FP_PATH.'/models', $short);
-		if($fileUri){require_once $fileUri;}
-		return;
-	}
-	// 验证器命名空间 app\validators\Xxx（验证器与模型同名时用它隔离）
-	if(stripos($className, 'app\\validators\\') === 0){
-		$short   = substr($className, strlen('app\\validators\\'));
-		$fileUri = find_file(FP_PATH.'/'.FP_VALIDATOR, $short);
-		if($fileUri){require_once $fileUri;}
-		return;
+	// 应用命名空间：2.0 用单数目录（app\controller / app\model / app\validate），旧复数目录保留兼容
+	// 目录常量按需读取：CLI 或精简测试里可能没有定义 FP_CONTROLLER 等常量
+	if(stripos($className, 'app\\') === 0){
+		$rest = substr($className, 4);
+		$pos  = strpos($rest, '\\');
+		if($pos !== false){
+			$group = substr($rest, 0, $pos);
+			$short = substr($rest, $pos + 1);
+			$map   = array(
+				'controller'  => (defined('FP_CONTROLLER') ? FP_PATH.'/'.FP_CONTROLLER : FP_PATH.'/controller'),
+				'controllers' => FP_PATH.'/controllers',
+				'model'       => (defined('FP_MODEL') ? FP_PATH.'/'.FP_MODEL : FP_PATH.'/model'),
+				'models'      => FP_PATH.'/models',
+				'validate'    => (defined('FP_VALIDATOR') ? FP_PATH.'/'.FP_VALIDATOR : FP_PATH.'/validate'),
+				'validators'  => FP_PATH.'/validators'
+			);
+			if(isset($map[$group])){
+				$fileUri = find_file($map[$group], $short);
+				if($fileUri){require_once $fileUri;}
+				return;
+			}
+		}
 	}
 	// 全局类名（无命名空间）：控制器 / 模型 / 验证器都支持「不带后缀」的写法
-	// 查找顺序 models → controllers → validators，命中「且类已声明」才算成功
-	//   class Article extends Model           → models/article.php
-	//   class Index extends Controller        → controllers/index.php
-	//   class Article extends Validate        → validators/article.php
+	//   class Index extends Controller  → controller/index.php
+	//   class User extends Model        → model/user.php
+	//   class User extends Validate     → validate/user.php
 	if(strpos($className, '\\') === false){
-		$dirs = array(FP_PATH.'/models', FP_PATH.'/'.FP_CONTROLLER, FP_PATH.'/'.FP_VALIDATOR);
+		$dirs = array(
+			FP_PATH.'/model', FP_PATH.'/models',
+			FP_PATH.'/'.FP_CONTROLLER, FP_PATH.'/controllers',
+			FP_PATH.'/'.FP_VALIDATOR, FP_PATH.'/validators'
+		);
 		foreach($dirs as $dir){
 			$fileUri = find_file($dir, $className);
 			if($fileUri){
 				require_once $fileUri;
-				// 同名文件存在但里面不是这个类（例如验证器文件与模型同名）时继续找下一个目录
 				if(class_exists($className, false)){return;}
 			}
 		}
@@ -254,11 +265,25 @@ function autoload_class($className){
 		if($fileUri){require_once $fileUri;}
 		return;
 	}
-	// 框架命名空间 FastPHP\tools\Xxx
-	if(strpos($className, 'FastPHP\\') === 0){
-		$short   = substr($className, strlen('FastPHP\\'));
+	// 框架命名空间 fast\...
+	//   fast\tools\Xxx → fastphp/tools/Xxx.php
+	//   fast\Xxx        → fastphp/Xxx.php（顶层门面）；没有门面文件时用 tools 下同名类做别名
+	// 旧命名空间 FastPHP\... 自动重定向并注册别名，旧代码无需改动
+	$legacy = stripos($className, 'FastPHP\\') === 0;
+	if(stripos($className, 'fast\\') === 0 || $legacy){
+		$short   = $legacy ? substr($className, strlen('FastPHP\\')) : substr($className, strlen('fast\\'));
 		$fileUri = find_file(FP_IN, $short);
-		if($fileUri){require_once $fileUri;}
+		$newName = 'fast\\'.$short;
+		if(!$fileUri && strpos($short, 'tools') !== 0){
+			$fileUri = find_file(FP_IN.'/tools', $short);
+			$newName = 'fast\\tools\\'.$short;
+		}
+		if($fileUri){
+			require_once $fileUri;
+			if(class_exists($newName, false) && $newName !== $className && !class_exists($className, false)){
+				class_alias($newName, $className);
+			}
+		}
 	}
 }
 spl_autoload_register('autoload_class');
@@ -293,7 +318,7 @@ function p($var, $type = false){
 function db($tableName, $configName = 'db'){
 	$conf = sc($configName);
 	if(empty($conf)){throw new FastException("数据库配置 {$configName} 不存在");}
-	return FastPHP\tools\Db::getInstance($conf, $tableName, $configName);
+	return fast\tools\Db::getInstance($conf, $tableName, $configName);
 }
 
 /**
@@ -308,9 +333,9 @@ function model($modelName){
 		if(!class_exists($class)){throw new FastException("模型 {$class} 不存在");}
 		return new $class();
 	}
-	$file = find_file(FP_PATH.'/models', $class);
+	$file = find_file(FP_PATH.'/model', $class);
 	if($file){require_once $file;}
-	$ns = 'app\\models\\'.$class;
+	$ns = 'app\\model\\'.$class;
 	if(class_exists($ns, false)){return new $ns();}
 	if(class_exists($class, false)){return new $class();}
 	$file = find_file(FP_IN.'models', $class);
@@ -318,27 +343,27 @@ function model($modelName){
 	$ns = 'FastPHP\\models\\'.$class;
 	if(class_exists($ns, false)){return new $ns();}
 	if(class_exists($class, false)){return new $class();}
-	throw new FastException("模型 {$class} 不存在，请放在 app/models 目录下");
+	throw new FastException("模型 {$class} 不存在，请放在 app/model 目录下");
 }
 
 /**
  * 功能 : 获取请求对象
  */
 function request(){
-	return \FastPHP\tools\Request::instance();
+	return \fast\tools\Request::instance();
 }
 
 /**
  * 功能 : 构造响应对象
  * @param mixed  $data
  * @param int    $code
- * @return \FastPHP\tools\Response
+ * @return \fast\tools\Response
  */
 function response($data = '', $code = 200){
 	if(is_array($data) || is_object($data)){
-		return \FastPHP\tools\Response::json($data, $code);
+		return \fast\tools\Response::json($data, $code);
 	}
-	return \FastPHP\tools\Response::make($data, $code);
+	return \fast\tools\Response::make($data, $code);
 }
 
 /**
@@ -346,7 +371,7 @@ function response($data = '', $code = 200){
  * validate(array('name' => 'require'))  —— 直接给规则
  * validate('article')                  —— 加载 app/validators/article.php 的 class Article
  * validate('Article', 'edit')          —— 加载并进入 edit 场景
- * @return \FastPHP\tools\Validate
+ * @return \fast\tools\Validate
  */
 /**
  * 解析验证器描述，支持「验证器名.场景」
@@ -354,7 +379,7 @@ function response($data = '', $code = 200){
  * 'User'     -> class User，全部规则
  *
  * @param string $spec
- * @return \FastPHP\tools\Validate|null
+ * @return \fast\tools\Validate|null
  */
 function resolve_validator_full($spec){
 	$spec  = trim((string)$spec, '\\ ');
@@ -381,7 +406,7 @@ function validate($rules = array(), $messages = array()){
 		if(is_string($messages) && $messages !== ''){$validator->scene($messages);}
 		return $validator;
 	}
-	return \FastPHP\tools\Validate::make($rules, is_array($messages) ? $messages : array());
+	return \fast\tools\Validate::make($rules, is_array($messages) ? $messages : array());
 }
 
 /**
@@ -420,17 +445,17 @@ function token_field($name = '__token__'){
  * 功能 : 数据集
  */
 function collect($items = array()){
-	return new \FastPHP\tools\Collection($items);
+	return new \fast\tools\Collection($items);
 }
 
 /**
  * 功能 : 权限对象（单例）
  * access()->check('post.add')
  * access()->login($user)
- * @return \FastPHP\tools\Access
+ * @return \fast\tools\Access
  */
 function access(){
-	return \FastPHP\tools\Access::instance();
+	return \fast\tools\Access::instance();
 }
 
 /**
@@ -440,7 +465,7 @@ function access(){
  * @return bool
  */
 function auth($rule){
-	return \FastPHP\tools\Access::instance()->can($rule);
+	return \fast\tools\Access::instance()->can($rule);
 }
 
 /**
@@ -465,11 +490,11 @@ function tool($args){
 		require_once $fileUri;
 		$staticTools[$short] = 1;
 	}
-	/* 2.0：工具类可能声明在 FastPHP\tools 命名空间下（如 Page、Db），
-	   这里把短名自动解析成真实类名：tool('Page') 与 new \FastPHP\tools\Page 等价 */
+	/* 2.0：工具类可能声明在 fast\tools 命名空间下（如 Page、Db），
+	   这里把短名自动解析成真实类名：tool('Page') 与 new \fast\tools\Page 等价 */
 	$realName = '\\'.$short;
 	if(!class_exists($realName, false)){
-		$nsName = 'FastPHP\\tools\\'.$short;
+		$nsName = 'fast\\tools\\'.$short;
 		if(class_exists($nsName, false)){$realName = '\\'.$nsName;}
 	}
 	switch(count($arguments)){
@@ -864,7 +889,7 @@ function cache_name($name, $parameter = '', $isSuper = true){
  * 自定义：captcha(array('length' => 4, 'width' => 100, 'height' => 36))
  */
 function captcha($config = array()){
-	return new \FastPHP\tools\Captcha($config);
+	return new \fast\tools\Captcha($config);
 }
 
 /**
@@ -874,7 +899,7 @@ function captcha($config = array()){
  * $res = upload(array('maxSize' => 5242880, 'exts' => array('jpg', 'pdf')))->upload();
  */
 function upload($config = array()){
-	return new \FastPHP\tools\Upload($config);
+	return new \fast\tools\Upload($config);
 }
 
 /**
@@ -883,7 +908,7 @@ function upload($config = array()){
  * image('public/upload/a.jpg')->thumb(600, 600)->save('public/upload/b.jpg');
  */
 function image($src, $font = null){
-	return new \FastPHP\tools\Image($src, $font);
+	return new \fast\tools\Image($src, $font);
 }
 
 /**
@@ -896,5 +921,5 @@ function image($src, $font = null){
  * 改配置：markdown(array('allowHtml' => true))
  */
 function markdown($config = array()){
-	return new \FastPHP\tools\Markdown($config);
+	return new \fast\tools\Markdown($config);
 }

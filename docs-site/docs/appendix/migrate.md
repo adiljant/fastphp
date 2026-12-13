@@ -29,7 +29,7 @@ sidebar_position: 72
 | ------------------------------ | ------------------------------------------------- | -------------------------------------------- |
 | `FP_POST_FILTER` 默认 `false`    | 提交数据里的引号不再被删                                      | 依赖旧行为的项目在入口 `define('FP_POST_FILTER', true)` |
 | `limit($length, $offset)` 长度在前 | 1.x 是 `limit($offset, $length)`                   | 全项目搜 `limit(`，改参数顺序                          |
-| `model()` 优先找 `app/models`     | 如果你在 `fastphp/models` 和 `app/models` 都有同名模型，行为会变 | 删掉重复的那个                                      |
+| `model()` 优先找 `app/model`     | 如果你在 `fastphp/models` 和 `app/model` 都有同名模型，行为会变 | 删掉重复的那个                                      |
 | `page(2, 15)` 返回行数组            | 双参形态不再返回 `array(数据, 分页)`                          | 按新语义取值（返回行数组）         |
 | 分组 `count()` 结果变准              | 原来算错的数字会变                                         | 如果代码依赖错误值做判断，需要复核                            |
 | 找不到控制器返回 404（需手动开）             | 默认仍是回落首页                                          | 想开就设 `routeFallback = false`                 |

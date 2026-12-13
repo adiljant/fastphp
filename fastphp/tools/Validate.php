@@ -20,7 +20,7 @@
  * 支持：验证规则（字符串/数组/闭包/自定义扩展）、错误信息（字段.规则 / 字段级）、
  *      验证场景、动态 only/remove/append、批量验证、表单令牌 token。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Validate {
 
@@ -209,7 +209,7 @@ class Validate {
 	/* ---------------- 规则与字段解析 ---------------- */
 
 	protected function toArrayData($data){
-		if($data instanceof \FastPHP\tools\Model){return $data->getData();}
+		if($data instanceof \fast\tools\Model){return $data->getData();}
 		if($data instanceof \ArrayAccess){return $data->toArray();}
 		return $data;
 	}

@@ -5,7 +5,7 @@
  * 运行：php tests\sql_compile_test.php
  */
 define('FP_DS', DIRECTORY_SEPARATOR);
-$base = dirname(__DIR__).FP_DS.'FastPHP';
+$base = dirname(__DIR__).FP_DS.'fastphp';
 // 框架运行时由 functions.php 提供，这里为离线测试补一个同名异常
 if(!class_exists('FastException')){
 	class FastException extends \Exception{}
@@ -13,7 +13,7 @@ if(!class_exists('FastException')){
 require $base.FP_DS.'tools'.FP_DS.'Connection.php';
 require $base.FP_DS.'tools'.FP_DS.'Query.php';
 
-use FastPHP\tools\Query;
+use fast\tools\Query;
 
 $pass = 0; $fail = 0;
 function check($title, $sql, $expect, $bind = null, $expectBind = null){

@@ -8,7 +8,7 @@
  * 2. where() 支持三种写法：数组条件、字段/运算符/值、原生 SQL + 绑定；
  * 3. 取数统一用 find() / select()，条件支持数组 DSL、三参与原生占位符。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Query {
 

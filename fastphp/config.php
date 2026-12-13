@@ -31,7 +31,7 @@ return array(
 	'view'              => array(
 		'layout'        => null,
 	),
-	// 验证码（FastPHP\tools\Captcha 的默认值；构造时传数组只覆盖对应键）
+	// 验证码（fast\tools\Captcha 的默认值；构造时传数组只覆盖对应键）
 	// font 为 null 时用随框架的 fastphp/tools/fonts/auxin.otf
 	'captcha'           => array(
 		'length'        => 4,             // 字符个数
@@ -46,7 +46,7 @@ return array(
 		'session'       => 'fp_captcha',  // session 键名
 		'ttl'           => 300            // 有效期（秒）
 	),
-	// 文件上传（FastPHP\tools\Upload 的默认值；构造时传数组只覆盖对应键）
+	// 文件上传（fast\tools\Upload 的默认值；构造时传数组只覆盖对应键）
 	// savePath 相对站点根，写绝对路径也认；urlPath 是对外访问前缀
 	'upload'            => array(
 		'maxSize'       => 2097152,       // 2M，0 表示不限
@@ -58,13 +58,13 @@ return array(
 		'replace'       => true,           // 同名覆盖
 		'checkMime'     => true            // 校验真实 MIME
 	),
-	// 图片处理（FastPHP\tools\Image 的默认值）
+	// 图片处理（fast\tools\Image 的默认值）
 	// quality 小于 100 时 jpg/webp 按质量压缩，png 换算成压缩级别
 	'image'             => array(
 		'quality'       => 90,
 		'font'          => null            // 水印字体，null 用框架自带
 	),
-	// Markdown 解析（FastPHP\tools\Markdown 的默认值；config/markdown.php 可覆盖）
+	// Markdown 解析（fast\tools\Markdown 的默认值；config/markdown.php 可覆盖）
 	// allowHtml 打开后正文 HTML 原样输出，只对「作者自己写的内容」开启
 	'markdown'          => array(
 		'allowHtml'     => false,   // 是否允许正文 HTML 原样输出
@@ -84,7 +84,7 @@ return array(
 		'port'          => '6379', // 对应服务的端口
 		'pre'           => 'fastphp_'
 	),
-	// 权限控制（对应 FastPHP\tools\Access，详见开发手册「权限控制」一章）
+	// 权限控制（对应 fast\tools\Access，详见开发手册「权限控制」一章）
 	// 不配置时权限类照常可用，只是没有任何权限来源，check() 一律不通过
 	'access'            => array(
 		'session'   => 'user',      // 登录用户保存在 session 里的键名
@@ -107,5 +107,19 @@ return array(
 		'tokenOnce' => true,        // token 是否一次性
 		'ipAllow'   => array(),     // IP 白名单，支持 192.168.* 与 10.0.0.0/8
 		'ipDeny'    => array()      // IP 黑名单
+	),
+	// session 设置（对应 fast\Session 门面）
+	'session'           => array(
+		'prefix'    => '',      // 键名前缀，多应用共用一个 session 时用它隔离
+		'autostart' => false    // 首次读写时是否自动 session_start（常量 FP_SESSION_START 也能开启）
+	),
+	// cookie 设置（对应 fast\Cookie 门面）
+	'cookie'            => array(
+		'prefix'   => '',       // 键名前缀
+		'expire'   => 0,        // 0 表示会话级，其它值为秒数
+		'path'     => '/',
+		'domain'   => '',
+		'secure'   => false,    // 仅 https 传输
+		'httponly' => true      // 禁止 JS 读取
 	)
 );

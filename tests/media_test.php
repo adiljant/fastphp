@@ -14,9 +14,9 @@ require $base.FP_DS.'tools'.FP_DS.'Captcha.php';
 require $base.FP_DS.'tools'.FP_DS.'Upload.php';
 require $base.FP_DS.'tools'.FP_DS.'Image.php';
 
-use FastPHP\tools\Captcha;
-use FastPHP\tools\Upload;
-use FastPHP\tools\Image;
+use fast\tools\Captcha;
+use fast\tools\Upload;
+use fast\tools\Image;
 
 $pass = 0; $fail = 0;
 function ok($title, $cond, $extra = ''){
@@ -124,7 +124,7 @@ ok('指定圆角半径仍输出正方形', $r->width() === 300);
 ok('圆角半径较小处保留内容', ((imagecolorat($img10->resource(), 2, 150) >> 24) & 0x7F) <= 5);
 
 $img11 = new Image($src);
-ok('文字水印返回实例', $img11->textmark('FastPHP') instanceof Image);
+ok('文字水印返回实例', $img11->textmark('fastphp') instanceof Image);
 $mini = imagecreatetruecolor(60, 20);
 imagepng($mini, $tmp.FP_DS.'small.png');
 imagedestroy($mini);
@@ -211,7 +211,7 @@ $_FILES = array();
 ok('没有上传字段返回空数组', (new Upload())->upload() === array());
 ok('one 无字段返回错误', (new Upload())->one('none')['result'] === false);
 
-$safe = (new ReflectionClass('FastPHP\tools\Upload'))->getMethod('safeName');
+$safe = (new ReflectionClass('fast\tools\Upload'))->getMethod('safeName');
 $safe->setAccessible(true);
 $u = new Upload();
 ok('文件名去掉路径分隔符', strpos($safe->invoke($u, '../../shell.php.jpg', 'jpg'), '/') === false);
@@ -219,7 +219,7 @@ ok('文件名去掉危险符号', strpos($safe->invoke($u, 'a<b>c|d.png', 'png')
 ok('文件名保留中文', strpos($safe->invoke($u, '头像.png', 'png'), '头像') !== false);
 ok('文件名保留扩展名', substr($safe->invoke($u, 'x.png', 'png'), -4) === '.png');
 
-$mime = (new ReflectionClass('FastPHP\tools\Upload'))->getMethod('mime');
+$mime = (new ReflectionClass('fast\tools\Upload'))->getMethod('mime');
 $mime->setAccessible(true);
 ok('识别 PNG MIME', $mime->invoke($u, $src) === 'image/png');
 

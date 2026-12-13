@@ -5,7 +5,7 @@
  *
  * 统一 Content-Type、状态码、JSON 编码选项，避免每个接口手写 header + exit。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Response {
 

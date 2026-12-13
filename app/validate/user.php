@@ -5,9 +5,11 @@
  * 类名：app\validators\User
  * 用法：$this->validate($data, 'User.edit');
  */
-namespace app\validators;
+namespace app\validate;
 
-class User extends \FastPHP\tools\Validate{
+use fast\Validate;
+
+class User extends Validate{
 
 	// 验证规则
 	protected $rule = array(

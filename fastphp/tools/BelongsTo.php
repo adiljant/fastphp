@@ -1,5 +1,5 @@
 <?php
-namespace FastPHP\tools;
+namespace fast\tools;
 
 /**
  * 从属：主模型属于某个关联数据

@@ -108,8 +108,8 @@
 
 
 ```text
-类 Index          →  controllers/index.php   （首字母小写）
-类 Article          →  models/article.php     （全小写）
+类 Index          →  controller/index.php   （首字母小写）
+类 Article          →  model/article.php     （全小写）
 类 Db               →  tools/db.php           （全小写）
 ```
 
@@ -144,25 +144,25 @@
 
 | 类型  | 文件                            | 类名                                                   | 取用方式                                    |
 | --- | ----------------------------- | ---------------------------------------------------- | --------------------------------------- |
-| 控制器 | `app/controllers/article.php` | `class Article extends Controller`                   | URL `?pathInfo=article/index`           |
-| 模型  | `app/models/article.php`      | `class Article extends Model`                        | `model('article')` / `model('Article')` |
-| 验证器 | `app/validators/article.php`  | `class Article extends Validate`（同名模型时加 `namespace`） | `$this->validate('article')`            |
+| 控制器 | `app/controller/article.php` | `class Article extends Controller`                   | URL `?pathInfo=article/index`           |
+| 模型  | `app/model/article.php`      | `class Article extends Model`                        | `model('article')` / `model('Article')` |
+| 验证器 | `app/validate/article.php`  | `class Article extends Validate`（同名模型时加 `namespace`） | `$this->validate('article')`            |
 
 路由按「文件名 → 类名驼峰」解析，取模型只写 `model('article')`，类名上不带后缀。
 
 **验证器：`class User extends Validate`，与模型同名时加 `namespace`**
 
-验证器的类名同样等于文件名（`app/validators/user.php` → `class User`），有三种组织方式，按项目情况选一种。
+验证器的类名同样等于文件名（`app/validate/user.php` → `class User`），有三种组织方式，按项目情况选一种。
 
-**写法一（推荐；项目里有同名模型时必须用）**：文件顶部写 `namespace app\validators;`
+**写法一（推荐；项目里有同名模型时必须用）**：文件顶部写 `namespace app\validate;`
 
 
 
 ```php
 <?php
-// app/validators/user.php
-namespace app\validators;
-class User extends \FastPHP\tools\Validate{
+// app/validate/user.php
+namespace app\validate;
+class User extends \fast\tools\Validate{
     protected $rule = array(
         'nickname' => 'require|length:2,20',
         'email'    => 'email',
@@ -172,7 +172,7 @@ class User extends \FastPHP\tools\Validate{
 }
 ```
 
-`namespace` 让 `app\validators\User` 和模型 `User` 变成两个不同的类，互不干扰 —— ThinkPHP 的 `app\validate\User` 就是这么做的。
+`namespace` 让 `app\validate\User` 和模型 `User` 变成两个不同的类，互不干扰 —— ThinkPHP 的 `app\validate\User` 就是这么做的。
 
 **写法二（项目里没有同名模型时）**：直接用全局类名，继承框架提供的全局别名 `Validate`
 
@@ -180,7 +180,7 @@ class User extends \FastPHP\tools\Validate{
 
 ```php
 <?php
-// app/validators/goods.php
+// app/validate/goods.php
 class Goods extends Validate{
     protected $rule = array('name' => 'require|length:2,30');
 }
@@ -192,8 +192,8 @@ class Goods extends Validate{
 
 ```php
 <?php
-// app/validators/article.php
-$v = new \FastPHP\tools\Validate(array(
+// app/validate/article.php
+$v = new \fast\tools\Validate(array(
     'title' => 'require|max:100',
 ));
 $v->scene('edit', array('title'));
@@ -207,23 +207,60 @@ return $v;
 ```php
 $v = $this->validate('user');             // 全部规则
 $v = $this->validate('user', 'edit');      // edit 场景
-$v = validate('app\validators\User');    // 传全名也可以
+$v = validate('app\validate\User');    // 传全名也可以
 if(!$v->check($data)){ echo $v->getError(); }
 ```
 
-**同名保护**：如果验证器文件写了全局类名（没 `namespace`）而项目里已有同名模型，框架会在 `include` 之前抛 `FastException`，提示加 `namespace app\validators;`，不会出现白屏的「Cannot declare class」。
+**同名保护**：如果验证器文件写了全局类名（没 `namespace`）而项目里已有同名模型，框架会在 `include` 之前抛 `FastException`，提示加 `namespace app\validate;`，不会出现白屏的「Cannot declare class」。
 
 **新写代码的建议**
 
 
 
-1. 控制器：文件 `app/controllers/article.php`，类 `class Article extends Controller`。
+**命名空间规范（2.0 起固定）**
 
-2. 模型：文件 `app/models/article.php`，类 `class Article extends Model`。
+| 位置 | 文件 | 命名空间与类 |
+| --- | --- | --- |
+| 入口控制器 | `app/controller/article.php` | `namespace app\controller; class Article extends Base` |
+| 控制器基类 | `app/controller/base.php` | `namespace app\controller; class Base extends \fast\Controller` |
+| 模型 | `app/model/article.php` | `namespace app\model; class Article extends \fast\Model` |
+| 验证器 | `app/validate/user.php` | `namespace app\validate; class User extends \fast\Validate` |
+| 工具类 | `fastphp/tools/foo.php` | `namespace fast\tools; class Foo` |
 
-3. 工具类：文件 `fastphp/tools/foo.php`，类 `class Foo`，`tool('Foo')` 或 `new \FastPHP\tools\Foo()` 都能拿到。
+写法示例：
 
-4. 不要用 `class article_model`（下划线类名）—— 能跑，但不符合规范，且容易和表名混淆。
+```php
+<?php
+namespace app\controller;
+
+class Article extends Base{
+	public function index(){
+		$list = model('article')->where('status', 1)->select();
+		return $this->fetch('article/index');
+	}
+}
+```
+
+控制器、模型、验证器都可以直接 `use fast\Xxx`，例如：
+
+```php
+use fast\Validate;
+use fast\Model;
+use fast\Controller;
+use fast\Request;
+use fast\Response;
+use fast\Session;
+use fast\Cookie;
+use fast\Db;
+use fast\Cache;
+use fast\tools\Image;
+use app\controller\Base;
+use app\model\User;
+```
+
+`fast\Validate` / `fast\Request` / `fast\Response` / `fast\View` 这类顶层别名，自动加载在顶层找不到文件时会回退 `fast\tools\Xxx` 并注册别名，不需要自己写门面文件。
+
+旧的 `FastPHP\tools\Xxx` 前缀仍然兼容，但新代码不要再写；`class article_model` 这种下划线类名同样不建议。
 
 
 
@@ -312,7 +349,7 @@ return array(
 
 ### 2.4 写第一个控制器
 
-`app/controllers/index.php`：
+`app/controller/index.php`：
 
 
 
@@ -401,8 +438,8 @@ php -S 127.0.0.1:8899
 │   │   ├── app.php
 │   │   └── db.php
 │   ├── router.php            自定义路由（FP_ROUTE = true 时生效）
-│   ├── controllers/          控制器
-│   ├── models/               模型（2.0 起优先从这里加载）
+│   ├── controller/          控制器
+│   ├── model/               模型（2.0 起优先从这里加载）
 │   ├── views/                模板
 │   ├── data/                 数据文件（博客示例文章）
 │   └── lang/                 语言包
@@ -412,7 +449,7 @@ php -S 127.0.0.1:8899
 │   ├── create.php            应用骨架生成器
 │   ├── config.php            框架出厂默认（别改）
 │   ├── templates/            骨架模板（含 config/ 模板）
-│   ├── models/               框架自带模型目录
+│   ├── model/               框架自带模型目录
 │   └── tools/                2.0 工具层
 ├── statics/                  静态资源
 └── sessions/                 session 文件（开启后自动创建）
@@ -829,7 +866,7 @@ class Article extends Controller {
 ```text
 入口 index.php
   → router() 解析 pathInfo
-  → require app/controllers/xxx.php
+  → require app/controller/xxx.php
   → new Index()
   → __init()              公共初始化（登录校验、公共变量）
   → 目标方法()
@@ -1141,7 +1178,7 @@ db('article')->truncate();                                           // 危险�
 
 ```php
 // 闭包式：异常自动回滚，正常自动提交
-\FastPHP\tools\Database::transaction(function($conn){
+\fast\tools\Database::transaction(function($conn){
 	db('account')->where('id', 1)->decrement('money', 100);
 	db('account')->where('id', 2)->increment('money', 100);
 });
@@ -1183,7 +1220,7 @@ print_r($GLOBALS['sql_log']);
 
 ### 9.1 定义
 
-`app/models/article.php`：
+`app/model/article.php`：
 
 
 
@@ -1205,17 +1242,17 @@ $row = model('article')->find(1);    // 模型对象 | null
 $row = Article::find(1);             // 静态调用
 ```
 
-`model()` 的加载顺序：`app/models/article.php` → `fastphp/models/article.php`。2.0 改成 app 优先，这样升级框架不会覆盖你的模型。
+`model()` 的加载顺序：`app/model/article.php` → `fastphp/model/article.php`。2.0 改成 app 优先，这样升级框架不会覆盖你的模型。
 
 模型类名就是文件名（驼峰首字母大写）：
 
 ```php
-class Article extends Model {}      // app/models/article.php
+class Article extends Model {}      // app/model/article.php
 ```
 
 取模型写短名：`model('article')` 与 `model('Article')` 等价。
 
-关联同理：`belongsTo('user')` 直接命中 `app/models/user.php` 里的 `class User`。
+关联同理：`belongsTo('user')` 直接命中 `app/model/user.php` 里的 `class User`。
 
 定义项一览（按需覆盖，不用全写）：
 
@@ -1544,7 +1581,7 @@ $m = model('article')->find(1);
 $m->views = $m->views + 1;
 $m->lazySave();     // 进队列
 // 请求结束时自动 flush；也可以手动
-\FastPHP\tools\Model::flushLazy();
+\fast\tools\Model::flushLazy();
 ```
 
 同一主键多次入队只保留最后一次，最终只写一条 SQL。失败会 `error_log`，不影响主流程。
@@ -1728,7 +1765,7 @@ class Article extends Model {
 ```php
 try{
 	Article::create(array('title' => '', 'content' => '正文'));
-}catch(\FastPHP\tools\ValidateException $e){
+}catch(\fast\tools\ValidateException $e){
 	$e->getErrors();   // array('title' => '标题不能为空')
 }
 ```
@@ -1745,7 +1782,7 @@ $m->save($data);
 
 ```php
 $m = model('article');
-if(!$m->validate('Article.add')){   // 复用 app/validators/article.php
+if(!$m->validate('Article.add')){   // 复用 app/validate/article.php
 	echo $m->error;
 }
 
@@ -1859,7 +1896,7 @@ class Article extends Model {
 }
 ```
 
-`belongsTo('User', ...)` 里的 `User` 就是 `app/models/user.php` 中 `class User` 的类名；类名与文件名一致，不带 `Model` 后缀。
+`belongsTo('User', ...)` 里的 `User` 就是 `app/model/user.php` 中 `class User` 的类名；类名与文件名一致，不带 `Model` 后缀。
 
 框架只认这一种写法：写 `belongsTo('userModel')` 会直接抛「关联模型不存在」，不会有后缀回退。
 
@@ -2208,14 +2245,14 @@ $this->json(array('html' => $html));
 
 ### 定义验证器
 
-一个文件一个类，文件名与类名一致（小写文件名、首字母大写类名），放在 `app/validators/`：
+一个文件一个类，文件名与类名一致（小写文件名、首字母大写类名），放在 `app/validate/`：
 
 ```php
 <?php
-// 文件：app/validators/user.php
-namespace app\validators;
+// 文件：app/validate/user.php
+namespace app\validate;
 
-class User extends \FastPHP\tools\Validate
+class User extends \fast\tools\Validate
 {
     // 验证规则
     protected $rule = array(
@@ -2299,7 +2336,7 @@ $validate = validate(array('title' => 'require')); // 返回实例
 ### 捕获验证异常
 
 ```php
-use FastPHP\tools\ValidateException;
+use fast\tools\ValidateException;
 
 try {
     $data = $this->validate($post, 'User.add');
@@ -2363,7 +2400,7 @@ $validate->append('title', 'unique:article,title'); // 追加规则
 ### 自定义规则
 
 ```php
-\FastPHP\tools\Validate::extend('evennum', function ($value, $param, $data, $field) {
+\fast\tools\Validate::extend('evennum', function ($value, $param, $data, $field) {
     return ((int)$value % 2 === 0) ? true : $field.' 必须是偶数';
 });
 ```
@@ -2472,8 +2509,8 @@ protected $scene = array(
 字段完全不同的两块业务，拆成两个验证器更清楚：
 
 ```text
-app/validators/user.php        用户资料
-app/validators/user_auth.php   登录、改密码、绑定手机
+app/validate/user.php        用户资料
+app/validate/user_auth.php   登录、改密码、绑定手机
 ```
 
 调用时按名字区分：
@@ -2644,7 +2681,7 @@ protected $rule = array(
 
 ```php
 <?php
-// 文件：app/controllers/article.php
+// 文件：app/controller/article.php
 class Article extends Controller
 {
     public function add()
@@ -2655,7 +2692,7 @@ class Article extends Controller
 
         try {
             $data = $this->validate($this->request()->post(), 'Article.add', array(), true);
-        } catch (\FastPHP\tools\ValidateException $e) {
+        } catch (\fast\tools\ValidateException $e) {
             return $this->error(implode('；', $e->getErrors()));
         }
 
@@ -2667,10 +2704,10 @@ class Article extends Controller
 
 ```php
 <?php
-// 文件：app/validators/article.php
-namespace app\validators;
+// 文件：app/validate/article.php
+namespace app\validate;
 
-class Article extends \FastPHP\tools\Validate
+class Article extends \fast\tools\Validate
 {
     protected $rule = array(
         'title'     => 'require|length:2,80',
@@ -2789,6 +2826,38 @@ define('FP_CLOSE_CACHE', true);
 
 所有 `cache()` 调用退化成直接执行取数方法，方便观察数据变化。
 
+### 13.6 门面类：fast\Session / fast\Cookie / fast\Cache / fast\Db
+
+工具层统一在 `fast\tools\*`，日常高频的四件事另外提供了顶层门面，静态调用、自动读配置：
+
+```php
+use fast\Session;
+use fast\Cookie;
+use fast\Cache;
+use fast\Db;
+
+Session::set('uid', 7);
+Cookie::forever('remember', 'yes');
+Cache::remember('hot', function(){ return db('article')->limit(10)->select(); }, 600);
+Db::name('article')->where('status', 1)->select();
+```
+
+| 门面 | 配置文件 | 常用方法 |
+| --- | --- | --- |
+| `fast\Session` | `config/session.php`（`prefix` / `autostart`） | `set` / `get` / `has` / `delete` / `pull` / `flash` / `all` / `clear` / `regenerate` / `destroy` / `start` / `started` |
+| `fast\Cookie` | `config/cookie.php`（`prefix` / `expire` / `path` / `domain` / `secure` / `httponly`） | `set` / `forever` / `get` / `has` / `delete` / `clear` |
+| `fast\Cache` | `config/cache.php`（`type` / `pre`） | `store` / `get` / `set` / `has` / `delete` / `clear` / `inc` / `dec` / `remember` |
+| `fast\Db` | `config/db.php` | `name` / `table` / `query` / `execute` / `fetchAll` / `fetchOne` / `transaction` / `startTrans` / `commit` / `rollback` / `lastInsertId` / `getConfig` / `getTablePrefix` |
+
+几个行为细节：
+
+- `Session::flash('msg', '保存成功')` 写入的一次性数据，`Session::get('msg')` **读到即删除**；`has()` 也能看到它。
+- `Cookie::set()` 的 `expire` 支持三种写法：`0` 会话级、大于 `time()` 视为时间戳、其余按秒数（`time() + 秒`）；`headers_sent()` 时跳过 `Set-Cookie` 但仍同步 `$_COOKIE`。
+- `Cache` 所有键名自动加 `cache.pre` 前缀；`Cache::store('redis')` 可临时切换驱动。
+- `Db` 其余方法由 `__callStatic` 透传到连接对象，如 `Db::pdo()`。
+
+原有助手函数 `set_session()` / `set_cookie()` / `cache()` / `db()` 都保留，门面只是更短的写法。
+
 
 
 ***
@@ -2859,7 +2928,7 @@ $r['total'];   // 分类数，正确
 
 ## 15. 验证码 / 上传 / 图片 / Markdown
 
-三个类都在 `fastphp/tools/` 下，用 `FastPHP\tools\` 命名空间，随框架发行，只依赖 GD（PHP 默认编译进来）。
+三个类都在 `fastphp/tools/` 下，用 `fast\tools\` 命名空间，随框架发行，只依赖 GD（PHP 默认编译进来）。
 
 | 类 | 文件 | 一句话 |
 | --- | --- | --- |
@@ -3145,10 +3214,10 @@ var_dump(function_exists('imagettftext'));
 
 | 函数 | 等价写法 |
 | --- | --- |
-| `captcha($config = array())` | `new \FastPHP\tools\Captcha($config)` |
-| `upload($config = array())` | `new \FastPHP\tools\Upload($config)` |
+| `captcha($config = array())` | `new \fast\tools\Captcha($config)` |
+| `upload($config = array())` | `new \fast\tools\Upload($config)` |
 | `markdown($config = array())` | Markdown 实例：`parse` / `html` / `toc` / `excerpt` |
-| `image($src, $font = null)` | `new \FastPHP\tools\Image($src, $font)` |
+| `image($src, $font = null)` | `new \fast\tools\Image($src, $font)` |
 
 不带任何参数时全部走 `config/captcha.php` 等配置文件里的默认值，所以「生成一张默认验证码」就是 `captcha()->img()`。
 
@@ -3255,7 +3324,7 @@ class User extends Controller{
 
 ### 15.7 Markdown 解析
 
-`FastPHP\tools\Markdown` 把 Markdown 转成 HTML。纯原生 PHP，只依赖 `preg_*`、`mb_*`、`htmlspecialchars`，不引 Composer 包，博客正文、文档页、公告都能直接用。
+`fast\tools\Markdown` 把 Markdown 转成 HTML。纯原生 PHP，只依赖 `preg_*`、`mb_*`、`htmlspecialchars`，不引 Composer 包，博客正文、文档页、公告都能直接用。
 
 **一行接入**
 
@@ -3332,7 +3401,7 @@ markdown()->plain($src);          // 全文纯文本
 配色用默认主题：
 
 ```php
-<style><?php echo \FastPHP\tools\Markdown::css(); ?></style>
+<style><?php echo \fast\tools\Markdown::css(); ?></style>
 ```
 
 `css()` 返回纯 CSS 文本，不含 `<style>` 标签。
@@ -3354,7 +3423,7 @@ markdown()->plain($src);          // 全文纯文本
 
 ## 16. 权限控制 Access
 
-`FastPHP\tools\Access`，全局别名 `Access`。
+`fast\tools\Access`，全局别名 `Access`。
 
 它管四件事：谁登录了、这个用户能不能做这件事、表单是不是本站发的、这个 IP 让不让进。设计上参考了 Typecho 的 `Typecho_Access`，但实现是独立的，没有引入任何依赖。
 
@@ -3966,7 +4035,7 @@ server {
 | ------------------------------ | ------------------------------------------------- | -------------------------------------------- |
 | `FP_POST_FILTER` 默认 `false`    | 提交数据里的引号不再被删                                      | 依赖旧行为的项目在入口 `define('FP_POST_FILTER', true)` |
 | `limit($length, $offset)` 长度在前 | 1.x 是 `limit($offset, $length)`                   | 全项目搜 `limit(`，改参数顺序                          |
-| `model()` 优先找 `app/models`     | 如果你在 `fastphp/models` 和 `app/models` 都有同名模型，行为会变 | 删掉重复的那个                                      |
+| `model()` 优先找 `app/model`     | 如果你在 `fastphp/models` 和 `app/model` 都有同名模型，行为会变 | 删掉重复的那个                                      |
 | `page(2, 15)` 返回行数组            | 双参形态不再返回 `array(数据, 分页)`                          | 按新语义取值（返回行数组）         |
 | 分组 `count()` 结果变准              | 原来算错的数字会变                                         | 如果代码依赖错误值做判断，需要复核                            |
 | 找不到控制器返回 404（需手动开）             | 默认仍是回落首页                                          | 想开就设 `routeFallback = false`                 |
@@ -4074,7 +4143,7 @@ sc('db');   // 打印最终生效的数据库配置
 
 * 文件名与类名大小写是否一致（Linux 敏感）
 
-* 类名与文件名一致：`controllers/index.php` → `class Index extends Controller`，不带 `Controller` 后缀
+* 类名与文件名一致：`controller/index.php` → `class Index extends Controller`，不带 `Controller` 后缀
 
 * 是否继承了 `Controller`
 
@@ -4145,7 +4214,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 关联方法必须返回 `Relation` 对象（`$this->belongsTo(...)` 的返回值），不要在里面 `->select()`
 
-* 模型类名要能被自动加载：`app/models/user.php` 里写 `class User`，类名与文件名一致
+* 模型类名要能被自动加载：`app/model/user.php` 里写 `class User`，类名与文件名一致
 
 ### 21.14 缓存不更新
 
@@ -4206,7 +4275,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 | 函数                                                     | 说明                                                       |
 | ------------------------------------------------------ | -------------------------------------------------------- |
 | `db($table, $conf = 'db')`                             | 取查询对象                                                    |
-| `model($name)`                                         | 取模型实例：`model('article')` → `app/models/article.php` 里的 `class Article` |
+| `model($name)`                                         | 取模型实例：`model('article')` → `app/model/article.php` 里的 `class Article` |
 | `request()`                                            | Request 单例                                               |
 | `response($data, $code)`                               | 新建 Response                                              |
 | `validate($rules, $messages)`                          | 新建 Validate                                              |
@@ -4258,19 +4327,19 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 类                                                                    | 作用                                                    |
 | -------------------------------------------------------------------- | ----------------------------------------------------- |
-| `\FastPHP\tools\Connection`                                         | PDO 连接池、事务、savepoint                                  |
-| `\FastPHP\tools\Query`                                              | 查询构造器                                                 |
-| `\FastPHP\tools\Database`                                           | 静态入口（`Database::table()` / `Database::transaction()`） |
-| `\FastPHP\tools\Model`                                              | 模型基类                                                  |
-| `\FastPHP\tools\Relation`                                           | 关联基类                                                  |
-| `\FastPHP\tools\HasOne` / `HasMany` / `BelongsTo` / `BelongsToMany` | 四种关联                                                  |
-| `\FastPHP\tools\Collection`                                         | 数据集                                                   |
-| `\FastPHP\tools\Request`                                            | 请求                                                    |
-| `\FastPHP\tools\Response`                                           | 响应                                                    |
-| `\FastPHP\tools\Validate`                                           | 验证器                                                   |
-| `\FastPHP\tools\page`                                               | 分页渲染                                                  |
-| `\FastPHP\tools\dataChecker`                                        | 1.x 表单检查器（保留）                                         |
-| `\FastPHP\tools\caches\*`                                           | file /redis/memcache 缓存                               |
+| `\fast\tools\Connection`                                         | PDO 连接池、事务、savepoint                                  |
+| `\fast\tools\Query`                                              | 查询构造器                                                 |
+| `\fast\tools\Database`                                           | 静态入口（`Database::table()` / `Database::transaction()`） |
+| `\fast\tools\Model`                                              | 模型基类                                                  |
+| `\fast\tools\Relation`                                           | 关联基类                                                  |
+| `\fast\tools\HasOne` / `HasMany` / `BelongsTo` / `BelongsToMany` | 四种关联                                                  |
+| `\fast\tools\Collection`                                         | 数据集                                                   |
+| `\fast\tools\Request`                                            | 请求                                                    |
+| `\fast\tools\Response`                                           | 响应                                                    |
+| `\fast\tools\Validate`                                           | 验证器                                                   |
+| `\fast\tools\page`                                               | 分页渲染                                                  |
+| `\fast\tools\dataChecker`                                        | 1.x 表单检查器（保留）                                         |
+| `\fast\tools\caches\*`                                           | file /redis/memcache 缓存                               |
 
 ### 22.4 代码风格建议
 
@@ -4278,7 +4347,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 
 
-* 控制器 `class Index extends Controller`（`controllers/index.php`）、模型 `class Article extends Model`（`models/article.php`）、验证器 `class User extends Validate`（`validators/user.php`）；类名与文件名一致，一律不加 `Controller` / `Model` / `Validate` 后缀
+* 控制器 `class Index extends Controller`（`controller/index.php`）、模型 `class Article extends Model`（`model/article.php`）、验证器 `class User extends Validate`（`validate/user.php`）；类名与文件名一致，一律不加 `Controller` / `Model` / `Validate` 后缀
 
 * 方法名小驼峰 `getList()`
 
@@ -4322,7 +4391,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 - 命名对齐 ThinkPHP；类名去 `Controller`/`Model`/`Validate` 后缀；常量前缀 `PG_` → `FP_`。
 - `c()` 与 `sc()` 统一读合并配置。
-- `FP_POST_FILTER` 默认关闭；`FP_PATH` 默认入口同级 `app`；`model()` 优先 `app/models`。
+- `FP_POST_FILTER` 默认关闭；`FP_PATH` 默认入口同级 `app`；`model()` 优先 `app/model`。
 
 **修复**
 

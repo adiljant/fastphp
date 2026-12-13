@@ -33,7 +33,7 @@ return array(
 		'port'          => '6379', // 对应服务的端口
 		'pre'           => 'fastphp_'
 	),
-	// 权限控制（对应 FastPHP\tools\Access，详见开发手册「权限控制」一章）
+	// 权限控制（对应 fast\tools\Access，详见开发手册「权限控制」一章）
 	// 不配置时权限类照常可用，只是没有任何权限来源，check() 一律不通过
 	'access'            => array(
 		'session'   => 'user',      // 登录用户保存在 session 里的键名

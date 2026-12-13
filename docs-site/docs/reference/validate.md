@@ -8,12 +8,12 @@ sidebar_position: 62
 | 入参 | 说明 |
 | --- | --- |
 | 数组规则 | `validate(array('title' => 'require'))`，最轻量 |
-| 验证器名 | `validate('article')`，加载 `app/validators/article.php` |
+| 验证器名 | `validate('article')`，加载 `app/validate/article.php` |
 | 验证器名 + 场景 | `validate('article', 'edit')`，只校验该场景内的字段 |
 
 验证器类名同样等于文件名、不带 `Validate` 后缀，三种写法：
 
-1. **命名空间类（推荐；与模型同名时必须用）**：`namespace app\validators; class User extends \FastPHP\tools\Validate`，两个同名类靠命名空间隔离 —— ThinkPHP 的 `app\validate\User` 也是这样；
+1. **命名空间类（推荐；与模型同名时必须用）**：`namespace app\validators; class User extends \fast\tools\Validate`，两个同名类靠命名空间隔离 —— ThinkPHP 的 `app\validate\User` 也是这样；
 2. **全局类**：`class Goods extends Validate`（继承框架提供的全局别名 `Validate`），要求项目里没有同名类或同名模型；
 3. **返回实例**：文件里 `return` 一个 Validate 实例或规则数组，不声明类。
 

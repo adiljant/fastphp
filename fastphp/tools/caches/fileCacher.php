@@ -6,7 +6,7 @@
  * 2.0 修复：原子写入（临时文件 + rename）、base64 承载数据（避免 heredoc 被内容截断）、
  * 过期文件自动清理。
  */
-namespace FastPHP\tools\caches;
+namespace fast\tools\caches;
 
 class FileCacher {
 

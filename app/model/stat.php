@@ -1,4 +1,7 @@
 <?php
+namespace app\model;
+
+use fast\Model;
 /**
  * 测试模型：虚拟模型（无数据表）
  */

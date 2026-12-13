@@ -3,7 +3,7 @@
  * 数据库入口（门面）
  * FastPHP 2.0
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Database {
 

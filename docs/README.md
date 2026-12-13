@@ -16,10 +16,10 @@ FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即�
 
 | 层 | 类 | 职责 |
 |---|---|---|
-| 连接 | `FastPHP\tools\Connection` | 建连、预处理、事务、断线重连 |
-| 构造 | `FastPHP\tools\Query` | 链式构造、条件 DSL、聚合、分页、`toSql()` |
-| 门面 | `FastPHP\tools\Db` | `db('article')` 的落地实现，自动绑定连接 |
-| 模型 | `FastPHP\tools\Model` | 业务语义：获取器、关联、软删除、事件…… |
+| 连接 | `fast\tools\Connection` | 建连、预处理、事务、断线重连 |
+| 构造 | `fast\tools\Query` | 链式构造、条件 DSL、聚合、分页、`toSql()` |
+| 门面 | `fast\tools\Db` | `db('article')` 的落地实现，自动绑定连接 |
+| 模型 | `fast\tools\Model` | 业务语义：获取器、关联、软删除、事件…… |
 
 条件支持关联数组与运算符 DSL 混写，字段名走白名单，值全部走 PDO 预处理：
 
@@ -86,9 +86,9 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 ├── app/                       应用目录（首次访问自动生成）
 │   ├── config.php             应用配置（覆盖框架默认值）
 │   ├── router.php             自定义路由
-│   ├── controllers/           控制器
-│   ├── models/                模型
-│   ├── validators/            验证器
+│   ├── controller/           控制器
+│   ├── model/                模型
+│   ├── validate/            验证器
 │   ├── views/                 视图
 │   └── lang/                  语言包
 ├── docs/                      四份文档（开发手册 / API / 变更记录 / 升级计划）
@@ -114,15 +114,15 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 **控制器 / 模型 / 验证器的类名与文件名严格一致，且都不带 `Controller` / `Model` / `Validate` 后缀**：
 
 ```php
-// app/controllers/article.php
+// app/controller/article.php
 class Article extends Controller { }
 
-// app/models/article.php
+// app/model/article.php
 class Article extends Model { }
 
-// app/validators/article.php  —— 与模型同名时用命名空间隔离
+// app/validate/article.php  —— 与模型同名时用命名空间隔离
 namespace app\validators;
-class Article extends \FastPHP\tools\Validate { }
+class Article extends \fast\tools\Validate { }
 ```
 
 ---

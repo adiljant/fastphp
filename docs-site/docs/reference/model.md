@@ -7,7 +7,7 @@ sidebar_position: 61
 
 ```php
 <?php
-// app/models/article.php
+// app/model/article.php
 class Article extends Model {
 
 	// 表名与主键：不写则表名按类名推断（Article -> article），主键默认 id
@@ -26,9 +26,9 @@ class Article extends Model {
 }
 ```
 
-`model()` 按文件名解析类名：`app/models/article.php` 里写 `class Article extends Model`，取用 `model('article')` 或 `model('Article')`。
+`model()` 按文件名解析类名：`app/model/article.php` 里写 `class Article extends Model`，取用 `model('article')` 或 `model('Article')`。
 
-关联同理：`belongsTo('user')` 直接命中 `app/models/user.php` 里的 `class User`。
+关联同理：`belongsTo('user')` 直接命中 `app/model/user.php` 里的 `class User`。
 
 ### 查询入口
 
@@ -255,7 +255,7 @@ $m->lazySave();      // 进队列，不立即执行
 
 // 请求结束（shutdown）时统一 save()
 // 也可以手动 flush
-\FastPHP\tools\Model::flushLazy();
+\fast\tools\Model::flushLazy();
 ```
 
 同一主键多次入队会覆盖，最终只写一次。失败会 `error_log` 记录，不会拖垮主流程。

@@ -11,14 +11,14 @@ sidebar_position: 28
 
 ### 定义验证器
 
-一个文件一个类，文件名与类名一致（小写文件名、首字母大写类名），放在 `app/validators/`：
+一个文件一个类，文件名与类名一致（小写文件名、首字母大写类名），放在 `app/validate/`：
 
 ```php
 <?php
-// 文件：app/validators/user.php
+// 文件：app/validate/user.php
 namespace app\validators;
 
-class User extends \FastPHP\tools\Validate
+class User extends \fast\tools\Validate
 {
     // 验证规则
     protected $rule = array(
@@ -102,7 +102,7 @@ $validate = validate(array('title' => 'require')); // 返回实例
 ### 捕获验证异常
 
 ```php
-use FastPHP\tools\ValidateException;
+use fast\tools\ValidateException;
 
 try {
     $data = $this->validate($post, 'User.add');
@@ -166,7 +166,7 @@ $validate->append('title', 'unique:article,title'); // 追加规则
 ### 自定义规则
 
 ```php
-\FastPHP\tools\Validate::extend('evennum', function ($value, $param, $data, $field) {
+\fast\tools\Validate::extend('evennum', function ($value, $param, $data, $field) {
     return ((int)$value % 2 === 0) ? true : $field.' 必须是偶数';
 });
 ```
@@ -275,8 +275,8 @@ protected $scene = array(
 字段完全不同的两块业务，拆成两个验证器更清楚：
 
 ```text
-app/validators/user.php        用户资料
-app/validators/user_auth.php   登录、改密码、绑定手机
+app/validate/user.php        用户资料
+app/validate/user_auth.php   登录、改密码、绑定手机
 ```
 
 调用时按名字区分：
@@ -447,7 +447,7 @@ protected $rule = array(
 
 ```php
 <?php
-// 文件：app/controllers/article.php
+// 文件：app/controller/article.php
 class Article extends Controller
 {
     public function add()
@@ -458,7 +458,7 @@ class Article extends Controller
 
         try {
             $data = $this->validate($this->request()->post(), 'Article.add', array(), true);
-        } catch (\FastPHP\tools\ValidateException $e) {
+        } catch (\fast\tools\ValidateException $e) {
             return $this->error(implode('；', $e->getErrors()));
         }
 
@@ -470,10 +470,10 @@ class Article extends Controller
 
 ```php
 <?php
-// 文件：app/validators/article.php
+// 文件：app/validate/article.php
 namespace app\validators;
 
-class Article extends \FastPHP\tools\Validate
+class Article extends \fast\tools\Validate
 {
     protected $rule = array(
         'title'     => 'require|length:2,80',

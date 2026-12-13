@@ -22,7 +22,7 @@
  * 200px 以内基本无感；先缩再圆是常规做法。
  */
 
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Image{
 	private $info   = array();

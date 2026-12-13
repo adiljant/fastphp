@@ -5,7 +5,7 @@ sidebar_position: 25
 
 ## 定义
 
-`app/models/article.php`：
+`app/model/article.php`：
 
 
 
@@ -27,17 +27,17 @@ $row = model('article')->find(1);    // 模型对象 | null
 $row = Article::find(1);             // 静态调用
 ```
 
-`model()` 的加载顺序：`app/models/article.php` → `fastphp/models/article.php`。2.0 改成 app 优先，这样升级框架不会覆盖你的模型。
+`model()` 的加载顺序：`app/model/article.php` → `fastphp/model/article.php`。2.0 改成 app 优先，这样升级框架不会覆盖你的模型。
 
 模型类名就是文件名（驼峰首字母大写）：
 
 ```php
-class Article extends Model {}      // app/models/article.php
+class Article extends Model {}      // app/model/article.php
 ```
 
 取模型写短名：`model('article')` 与 `model('Article')` 等价。
 
-关联同理：`belongsTo('user')` 直接命中 `app/models/user.php` 里的 `class User`。
+关联同理：`belongsTo('user')` 直接命中 `app/model/user.php` 里的 `class User`。
 
 ### 定义项一览
 
@@ -502,7 +502,7 @@ $m = model('article')->find(1);
 $m->views = $m->views + 1;
 $m->lazySave();     // 进队列
 // 请求结束时自动 flush；也可以手动
-\FastPHP\tools\Model::flushLazy();
+\fast\tools\Model::flushLazy();
 ```
 
 同一主键多次入队只保留最后一次，最终只写一条 SQL。失败会 `error_log`，不影响主流程。
@@ -614,7 +614,7 @@ class Article extends Model {
 ```php
 try {
     Article::create(array('title' => '', 'content' => '正文'));
-} catch (\FastPHP\tools\ValidateException $e) {
+} catch (\fast\tools\ValidateException $e) {
     $e->getErrors();   // array('title' => '标题不能为空')
 }
 ```
@@ -631,7 +631,7 @@ $m->save($data);
 
 ```php
 $m = model('article');
-if (!$m->validate('Article.add')) {   // 走 app/validators/article.php
+if (!$m->validate('Article.add')) {   // 走 app/validate/article.php
     echo $m->error;
 }
 

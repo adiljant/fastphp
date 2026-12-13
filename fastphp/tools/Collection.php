@@ -5,7 +5,7 @@
  *
  * 模型查询返回的对象集合，可当数组用（foreach / count / $list[0]），也提供链式方法。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Collection implements \IteratorAggregate, \ArrayAccess, \Countable, \JsonSerializable {
 

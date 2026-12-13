@@ -62,7 +62,7 @@ return array(
 
 ## 写第一个控制器
 
-`app/controllers/index.php`：
+`app/controller/index.php`：
 
 
 

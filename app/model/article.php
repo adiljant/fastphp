@@ -1,4 +1,7 @@
 <?php
+namespace app\model;
+
+use fast\Model;
 /**
  * 测试模型：文章（覆盖 2.0 大部分模型特性）
  */

@@ -8,9 +8,11 @@
  *
  * 与模型 app/models/comment.php 的 class comment 同名，靠命名空间隔离。
  */
-namespace app\validators;
+namespace app\validate;
 
-class Comment extends \FastPHP\tools\Validate{
+use fast\Validate;
+
+class Comment extends Validate{
 
 	protected $rule = array(
 		'article_id' => 'require|integer|gt:0',

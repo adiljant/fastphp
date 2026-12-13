@@ -1,5 +1,5 @@
 <?php
-namespace FastPHP\tools;
+namespace fast\tools;
 
 /**
  * 一对一：主模型有一条关联数据

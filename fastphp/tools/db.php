@@ -8,7 +8,7 @@
  *
  * 与 Query 的唯一差别：构造时自动绑定 Connection，调用方不必关心连接。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Db extends Query {
 

@@ -24,7 +24,7 @@
  *      allowHtml 打开后按原样输出，只应对「作者自己写的内容」开启。
  */
 
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Markdown{
 

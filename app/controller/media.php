@@ -1,4 +1,5 @@
 <?php
+namespace app\controller;
 /**
  * 验证码 / 上传 / 图片处理 示例控制器
  * ------------------------------------------------------------------
@@ -10,7 +11,7 @@
  *
  * 这三个方法本身就是可直接照抄的用法示例。
  */
-class Media extends Controller{
+class Media extends Base{
 
 	/** 输出验证码图片，答案写进 session（键名 login_captcha） */
 	public function captcha(){
@@ -57,7 +58,7 @@ class Media extends Controller{
 		$out = image($src)->thumb(200, 200)->round(60)->saveTo($dir.FP_DS.'thumb_'.date('His').'.png');
 		$this->json(array(
 			'result' => true,
-			'source' => array('width' => \FastPHP\tools\Image::read($src)['width'], 'height' => \FastPHP\tools\Image::read($src)['height']),
+			'source' => array('width' => \fast\tools\Image::read($src)['width'], 'height' => \fast\tools\Image::read($src)['height']),
 			'output' => str_replace(FP_ROOT, '', $out),
 			'url'    => '/'.ltrim(str_replace('\\', '/', str_replace(FP_ROOT, '', $out)), '/')
 		));

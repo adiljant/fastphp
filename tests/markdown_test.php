@@ -21,7 +21,7 @@ function ok($title, $cond, $extra = ''){
 }
 
 function md($config = array()){
-	return new \FastPHP\tools\Markdown($config);
+	return new \fast\tools\Markdown($config);
 }
 
 /* ---------------- 1. 标题 ---------------- */
@@ -127,7 +127,7 @@ ok('excerpt 不超长原样返回', $m->excerpt('短文本', 50) === '短文本'
 /* ---------------- 11. 容器、样式、配置 ---------------- */
 $h = md(array('headingId' => 'slug'))->html('# 标题');
 ok('html() 带容器', strpos($h, '<div class="md-body">') === 0 && strpos($h, '</div>') !== false);
-ok('css() 含 .md-body', strpos(\FastPHP\tools\Markdown::css(), '.md-body') !== false);
+ok('css() 含 .md-body', strpos(\fast\tools\Markdown::css(), '.md-body') !== false);
 ok('构造参数覆盖配置', md(array('breaks' => false))->option('breaks') === false);
 ok('未覆盖项读配置', md()->option('headingId') === 'slug');
 ok('option() 空参返回全部', is_array(md()->option()) && count(md()->option()) >= 8);

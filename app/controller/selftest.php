@@ -1,4 +1,5 @@
 <?php
+namespace app\controller;
 /**
  * FastPHP 2.0 站点自检
  * 访问：/index.php?pathInfo=selftest        HTML 报告
@@ -6,7 +7,7 @@
  *
  * 说明：本控制器会重建测试数据（truncate + insert），只用于测试站点。
  */
-class Selftest extends Controller {
+class Selftest extends Base {
 
 	private $results = array();
 	private $pass    = 0;
@@ -226,7 +227,7 @@ class Selftest extends Controller {
 
 		$newId = 0;
 		$this->attempt('新增：修改器 trim + 自动时间戳', function() use (&$newId){
-			$m = new article();
+			$m = model('article');
 			$m->title    = '   新文章标题   ';
 			$m->cate_id  = 2;
 			$m->user_id  = 1;
@@ -302,12 +303,12 @@ class Selftest extends Controller {
 		});
 
 		$this->attempt('模型事件 before_insert 触发', function(){
-			return in_array('before_insert', article::$events, true);
+			return in_array('before_insert', \app\model\Article::$events, true);
 		});
 
 		$this->attempt('exists() 状态', function() use (&$newId){
 			$m = model('article')->find($newId);
-			$n = new article();
+			$n = model('article');
 			return $m->exists() === true && $n->exists() === false;
 		});
 
@@ -328,15 +329,15 @@ class Selftest extends Controller {
 		});
 
 		$this->attempt('模型校验 validate + error', function(){
-			$m = new article();
+			$m = model('article');
 			$ok = $m->validate(array('title' => 'require|length:2,50'));
 			if($ok !== false){return '空标题竟然通过';}
 			return !empty($m->error) ? true : 'error 为空';
 		});
 
 		$this->attempt('静态 create / find', function(){
-			$m = article::create(array('title' => '静态创建', 'cate_id' => 1, 'user_id' => 1, 'status' => 1));
-			$f = article::find($m->id);
+			$m = \app\model\Article::create(array('title' => '静态创建', 'cate_id' => 1, 'user_id' => 1, 'status' => 1));
+			$f = \app\model\Article::find($m->id);
 			$ok = $f && $f->title === '静态创建';
 			$f->forceDelete();
 			return $ok;
@@ -345,88 +346,88 @@ class Selftest extends Controller {
 		$this->section('模型（ThinkPHP 风格）');
 
 		$this->attempt('静态 get / all', function(){
-			$a    = article::get(1);
-			$list = article::all(array('status' => 1));
+			$a    = \app\model\Article::get(1);
+			$list = \app\model\Article::all(array('status' => 1));
 			return ($a && $a->id == 1 && $list->count() > 0) ? true : '未取到数据';
 		});
 
 		$this->attempt('静态 create / saveAll / destroy', function(){
-			$m    = article::create(array('title' => 'TP 创建', 'cate_id' => 1, 'user_id' => 1, 'status' => 0));
-			$rows = article::saveAll(array(
+			$m    = \app\model\Article::create(array('title' => 'TP 创建', 'cate_id' => 1, 'user_id' => 1, 'status' => 0));
+			$rows = \app\model\Article::saveAll(array(
 				array('title' => '批量一', 'cate_id' => 1, 'user_id' => 1, 'status' => 0),
 				array('title' => '批量二', 'cate_id' => 1, 'user_id' => 1, 'status' => 0),
 			));
-			$n = article::destroy(array($m->id, $rows[0]->id, $rows[1]->id));
+			$n = \app\model\Article::destroy(array($m->id, $rows[0]->id, $rows[1]->id));
 			foreach(array($m->id, $rows[0]->id, $rows[1]->id) as $id){
-				$row = article::withTrashed()->where('id', $id)->find();
+				$row = \app\model\Article::withTrashed()->where('id', $id)->find();
 				if($row){$row->forceDelete();}
 			}
 			return $n == 3 ? true : 'destroy 影响行数='.$n;
 		});
 
 		$this->attempt('toArray 追加 append 字段 url', function(){
-			$a   = article::get(1);
+			$a   = \app\model\Article::get(1);
 			$arr = $a->toArray();
 			return (isset($arr['url']) && $arr['url'] === '/article/1.html') ? true : json_encode($arr, JSON_UNESCAPED_UNICODE);
 		});
 
 		$this->attempt('$type 类型转换（cate_id 转 int）', function(){
-			$a = article::get(1);
+			$a = \app\model\Article::get(1);
 			return is_int($a->cate_id) ? true : gettype($a->cate_id);
 		});
 
 		$this->attempt('allowField 写入白名单', function(){
-			$m = new article();
+			$m = model('article');
 			$m->allowField('title');
 			$m->save(array('title' => '白名单测试', 'cate_id' => 5));
-			$row = article::withTrashed()->where('id', $m->id)->find();
+			$row = \app\model\Article::withTrashed()->where('id', $m->id)->find();
 			$cate = $row ? (int)$row->cate_id : -1;
 			$row->forceDelete();
 			return $cate === 0 ? true : '白名单外字段被写入：'.$cate;
 		});
 
 		$this->attempt('initialize() 初始化钩子在实例化时执行', function(){
-			return article::$initialized === true ? true : 'initialize 未被调用';
+			return \app\model\Article::$initialized === true ? true : 'initialize 未被调用';
 		});
 
 		$this->attempt('字段自动完成 $insert / $auto', function(){
-			$m = article::create(array('title' => '自动完成', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
-			$row = article::withTrashed()->where('id', $m->id)->find();
+			$m = \app\model\Article::create(array('title' => '自动完成', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
+			$row = \app\model\Article::withTrashed()->where('id', $m->id)->find();
 			$ok  = $row && (int)$row->is_top === 1;
 			$row->forceDelete();
 			return $ok ? true : 'insert 自动完成未生效';
 		});
 
 		$this->attempt('静态 update', function(){
-			$m   = article::create(array('title' => '静态更新前', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
-			$n   = article::update(array('title' => '静态更新后'), $m->id);
-			$row = article::withTrashed()->where('id', $m->id)->find();
+			$m   = \app\model\Article::create(array('title' => '静态更新前', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
+			$n   = \app\model\Article::update(array('title' => '静态更新后'), $m->id);
+			$row = \app\model\Article::withTrashed()->where('id', $m->id)->find();
 			$ok  = $n >= 0 && $row && $row->title === '静态更新后';
 			$row->forceDelete();
 			return $ok ? true : '影响行数='.$n;
 		});
 
 		$this->attempt('模型事务 commit / rollback', function(){
-			$id = article::transaction(function(){
-				$m = article::create(array('title' => '事务内', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
+			$id = \app\model\Article::transaction(function(){
+				$m = \app\model\Article::create(array('title' => '事务内', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
 				return $m->id;
 			});
-			$ok1 = article::withTrashed()->where('id', $id)->count() === 1;
+			$ok1 = \app\model\Article::withTrashed()->where('id', $id)->count() === 1;
 			try{
-				article::transaction(function(){
-					article::create(array('title' => '事务回滚', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
+				\app\model\Article::transaction(function(){
+					\app\model\Article::create(array('title' => '事务回滚', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
 					throw new \FastException('rollback');
 				});
 			}catch(\FastException $e){}
-			$ok2 = article::withTrashed()->where('title', '事务回滚')->count() === 0;
-			$row = article::withTrashed()->where('id', $id)->find();
+			$ok2 = \app\model\Article::withTrashed()->where('title', '事务回滚')->count() === 0;
+			$row = \app\model\Article::withTrashed()->where('id', $id)->find();
 			if($row){$row->forceDelete();}
 			return ($ok1 && $ok2) ? true : 'commit='.var_export($ok1, true).' rollback='.var_export($ok2, true);
 		});
 
 		$this->attempt('静态 chunk 分批', function(){
 			$n = 0;
-			article::chunk(2, function($rows) use (&$n){
+			\app\model\Article::chunk(2, function($rows) use (&$n){
 				$n += count($rows);
 				return $n < 6;   // 取够就停
 			});
@@ -495,22 +496,22 @@ class Selftest extends Controller {
 			return model('article')->scope('published')->count() === 3;
 		});
 
-		$this->attempt('静态魔法 scope：article::published()', function(){
-			return article::published()->count() === 3;
+		$this->attempt('静态魔法 scope：\app\model\Article::published()', function(){
+			return \app\model\Article::published()->count() === 3;
 		});
 
 		$this->attempt('带参数 scope：cate(2)', function(){
-			return article::cate(2)->count() === 2;
+			return \app\model\Article::cate(2)->count() === 2;
 		});
 
 		$this->attempt('withSearch 搜索器', function(){
-			$q = article::withSearch(array('title'), array('title' => 'PHP'));
+			$q = \app\model\Article::withSearch(array('title'), array('title' => 'PHP'));
 			// 命中 PHP 框架入门 / PHP 数组条件 / ThinkPHP 对比
 			return $q->count() === 3;
 		});
 
 		$this->attempt('withSearch 空值不生效', function(){
-			$q = article::withSearch(array('title', 'status'), array('title' => '', 'status' => ''));
+			$q = \app\model\Article::withSearch(array('title', 'status'), array('title' => '', 'status' => ''));
 			return $q->count() === 5;
 		});
 	}
@@ -552,7 +553,7 @@ class Selftest extends Controller {
 
 		$this->attempt('闭包事务：异常回滚', function(){
 			try{
-				\FastPHP\tools\Database::transaction(function($conn){
+				\fast\tools\Database::transaction(function($conn){
 					db('cate')->insert(array('name' => '回滚分类', 'sort' => 1));
 					throw new \Exception('force rollback');
 				});
@@ -561,7 +562,7 @@ class Selftest extends Controller {
 		});
 
 		$this->attempt('闭包事务：正常提交', function(){
-			\FastPHP\tools\Database::transaction(function($conn){
+			\fast\tools\Database::transaction(function($conn){
 				db('cate')->insert(array('name' => '提交分类', 'sort' => 2));
 			});
 			$n = db('cate')->where('name', '提交分类')->count();
@@ -570,10 +571,10 @@ class Selftest extends Controller {
 		});
 
 		$this->attempt('嵌套事务：savepoint 回滚内层', function(){
-			\FastPHP\tools\Database::transaction(function($conn){
+			\fast\tools\Database::transaction(function($conn){
 				db('cate')->insert(array('name' => '外层A', 'sort' => 3));
 				try{
-					\FastPHP\tools\Database::transaction(function($conn2){
+					\fast\tools\Database::transaction(function($conn2){
 						db('cate')->insert(array('name' => '内层B', 'sort' => 4));
 						throw new \Exception('inner fail');
 					});
@@ -599,7 +600,7 @@ class Selftest extends Controller {
 			$m->views = 12345;
 			$m->lazySave();
 			$before = (int)db('article')->where('id', 5)->value('views');
-			\FastPHP\tools\Model::flushLazy();
+			\fast\tools\Model::flushLazy();
 			$after = (int)db('article')->where('id', 5)->value('views');
 			return ($before !== 12345 && $after === 12345) ? true : "flush 前 {$before}，后 {$after}";
 		});
@@ -676,7 +677,7 @@ class Selftest extends Controller {
 			$this->validate(array('nickname' => '合法昵称'), 'User.edit');
 			try{
 				$this->validate(array('nickname' => ''), 'User.edit');
-			}catch(\FastPHP\tools\ValidateException $e){
+			}catch(\fast\tools\ValidateException $e){
 				return $e->getError() === '昵称不能为空' ? true : $e->getError();
 			}
 			return '空昵称未被拦截';
@@ -686,7 +687,7 @@ class Selftest extends Controller {
 			$this->validate(array('nickname' => 'abcd'), 'User.api');
 			try{
 				$this->validate(array('nickname' => 'abcde'), 'User.api');
-			}catch(\FastPHP\tools\ValidateException $e){
+			}catch(\fast\tools\ValidateException $e){
 				return true;
 			}
 			return '超长昵称未拦截';
@@ -695,7 +696,7 @@ class Selftest extends Controller {
 		$this->attempt('验证分组：add 场景校验邮箱与手机', function(){
 			try{
 				$this->validate(array('nickname' => '昵称', 'email' => 'bad', 'mobile' => '123'), 'User.add');
-			}catch(\FastPHP\tools\ValidateException $e){
+			}catch(\fast\tools\ValidateException $e){
 				$errors = $e->getErrors();
 				return isset($errors['email']) ? true : json_encode($errors, JSON_UNESCAPED_UNICODE);
 			}
@@ -720,7 +721,7 @@ class Selftest extends Controller {
 		});
 
 		$this->attempt('extend 自定义规则', function(){
-			\FastPHP\tools\Validate::extend('evennum', function($value){
+			\fast\tools\Validate::extend('evennum', function($value){
 				return ((int)$value % 2 === 0) ? true : '必须是偶数';
 			});
 			$v = validate(array('n' => 'evennum'));
@@ -751,13 +752,13 @@ class Selftest extends Controller {
 		});
 
 		$this->attempt('Response::json 中文不转义', function(){
-			$res = \FastPHP\tools\Response::json(array('msg' => '中文', 'n' => 1));
+			$res = \fast\tools\Response::json(array('msg' => '中文', 'n' => 1));
 			$c   = $res->getContent();
 			return (strpos($c, '中文') !== false && strpos($c, '\\u') === false) ? true : $c;
 		});
 
 		$this->attempt('Response 状态码与头', function(){
-			$res = \FastPHP\tools\Response::make('x', 201, array('X-Test' => '1'));
+			$res = \fast\tools\Response::make('x', 201, array('X-Test' => '1'));
 			return $res->getCode() === 201 && $res->getHeaders()['X-Test'] === '1';
 		});
 	}
@@ -768,12 +769,12 @@ class Selftest extends Controller {
 		$this->section('虚拟模型与数据集');
 
 		$this->attempt('虚拟模型：无表、有获取器', function(){
-			$s = (new stat())->dashboard();
+			$s = (model('stat'))->dashboard();
 			return $s->user_total === '1,234' ? true : '实际 '.$s->user_total;
 		});
 
 		$this->attempt('虚拟模型禁止查询数据库', function(){
-			$s = new stat();
+			$s = model('stat');
 			try{
 				$s->newQuery();
 			}catch(\Throwable $e){
@@ -859,7 +860,7 @@ class Selftest extends Controller {
 		$out['closure_rule_result'] = $v->check(array('code' => 'XXX'));
 		$out['closure_errors']      = $v->getErrors();
 
-		$out['response_methods'] = get_class_methods('FastPHP\\tools\\Response');
+		$out['response_methods'] = get_class_methods('fast\\tools\\Response');
 
 		echo '<pre>'.e(print_r($out, true)).'</pre>';
 		exit;
@@ -935,20 +936,20 @@ class Selftest extends Controller {
 		$this->section('图形验证码 / 文件上传 / 图片处理');
 
 		$this->attempt('验证码生成 100x36', function(){
-			$c = new \FastPHP\tools\Captcha(array('length' => 4, 'width' => 100, 'height' => 36));
+			$c = new \fast\tools\Captcha(array('length' => 4, 'width' => 100, 'height' => 36));
 			$img = $c->make();
 			return ($img instanceof \GdImage) && imagesx($img) === 100 && imagesy($img) === 36 && strlen($c->code()) === 4;
 		});
 
 		$this->attempt('验证码校验与一次性', function(){
-			$c = new \FastPHP\tools\Captcha(array('length' => 4));
+			$c = new \fast\tools\Captcha(array('length' => 4));
 			$c->make();
 			$code = $c->code();
 			return $c->check($code) === true && $c->check($code) === false;
 		});
 
 		$this->attempt('验证码驼峰忽略大小写', function(){
-			$c = new \FastPHP\tools\Captcha(array('length' => 4));
+			$c = new \fast\tools\Captcha(array('length' => 4));
 			$c->make();
 			return $c->check(strtoupper($c->code())) === true;
 		});
@@ -959,7 +960,7 @@ class Selftest extends Controller {
 			imagefilledrectangle($im, 0, 0, 400, 300, imagecolorallocate($im, 40, 120, 200));
 			imagepng($im, $tmp);
 			imagedestroy($im);
-			$img = new \FastPHP\tools\Image($tmp);
+			$img = new \fast\tools\Image($tmp);
 			$img->thumb(200, 200);
 			$ok = $img->width() === 200 && $img->height() === 150;
 			$img->destroy();
@@ -973,7 +974,7 @@ class Selftest extends Controller {
 			imagefilledrectangle($im, 0, 0, 200, 200, imagecolorallocate($im, 200, 60, 60));
 			imagepng($im, $tmp);
 			imagedestroy($im);
-			$img = new \FastPHP\tools\Image($tmp);
+			$img = new \fast\tools\Image($tmp);
 			$img->round();
 			$corner = imagecolorat($img->resource(), 1, 1);
 			$center = imagecolorat($img->resource(), 100, 100);
@@ -990,7 +991,7 @@ class Selftest extends Controller {
 			$im = imagecreatetruecolor(300, 200);
 			imagepng($im, $tmp);
 			imagedestroy($im);
-			$img = new \FastPHP\tools\Image($tmp);
+			$img = new \fast\tools\Image($tmp);
 			$img->crop(50, 40, 100, 80);
 			$ok = $img->width() === 100 && $img->height() === 80;
 			$img->destroy();
@@ -1020,7 +1021,7 @@ class Selftest extends Controller {
 		});
 
 		$this->attempt('验证码默认值来自配置文件', function(){
-			$c = new \FastPHP\tools\Captcha();
+			$c = new \fast\tools\Captcha();
 			return $c->option('width') === sc('captcha', 'width') && $c->option('height') === sc('captcha', 'height');
 		});
 
@@ -1035,8 +1036,8 @@ class Selftest extends Controller {
 		});
 
 		$this->attempt('助手函数可用', function(){
-			return captcha() instanceof \FastPHP\tools\Captcha
-				&& upload() instanceof \FastPHP\tools\Upload
+			return captcha() instanceof \fast\tools\Captcha
+				&& upload() instanceof \fast\tools\Upload
 				&& function_exists('image');
 		});
 	}

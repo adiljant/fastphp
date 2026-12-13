@@ -36,12 +36,12 @@ t('全局 allowCacheType 保留', is_array(sc('allowCacheType')) && in_array('re
 t('应用覆盖 access.token=true', sc('access', 'token') === true);
 
 // 工具层读到的是合并结果
-t('Captcha 读全局 110', (new \FastPHP\tools\Captcha())->option('width') === 110);
+t('Captcha 读全局 110', (new \fast\tools\Captcha())->option('width') === 110);
 t('Upload 读全局 savePath', upload()->config('savePath') === 'public/upload');
 t('Image 读全局 quality', (function(){
     $src = sys_get_temp_dir().'/fp_q.png';
     $im = imagecreatetruecolor(10, 10); imagepng($im, $src); imagedestroy($im);
-    return (new \FastPHP\tools\Image($src))->option('quality') === 90;
+    return (new \fast\tools\Image($src))->option('quality') === 90;
 })());
 
 // config() 助手：点语法

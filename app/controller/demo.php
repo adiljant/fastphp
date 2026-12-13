@@ -1,4 +1,5 @@
 <?php
+namespace app\controller;
 /*
  * FastPHP 2.0 示例控制器
  * 控制器统一继承 Controller，类名与文件名一致、不带 Controller 后缀
@@ -8,7 +9,7 @@
  *   /index.php/demo/api     接口（返回 JSON）
  *   /index.php/demo/check   验证器 + 请求对象
  */
-class Demo extends Controller{
+class Demo extends Base{
 
 	// __init 会在控制器实例化后、动作方法之前自动执行
 	public function __init(){

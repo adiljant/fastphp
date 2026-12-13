@@ -13,7 +13,7 @@
 	.side h3{font-size:14px;margin:0 0 10px;color:#57606a;}
 	.back{display:inline-block;margin-bottom:16px;font-size:13px;color:#0969da;text-decoration:none;}
 	.meta{color:#9ca3af;font-size:12px;margin:0 0 14px;}
-	<?php echo \FastPHP\tools\Markdown::css(); ?>
+	<?php echo \fast\tools\Markdown::css(); ?>
 </style>
 </head>
 <body>

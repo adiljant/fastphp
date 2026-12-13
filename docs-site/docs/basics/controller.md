@@ -24,7 +24,7 @@ class Article extends Controller {
 ```text
 入口 index.php
   → router() 解析 pathInfo
-  → require app/controllers/xxx.php
+  → require app/controller/xxx.php
   → new Index()
   → __init()              公共初始化（登录校验、公共变量）
   → 目标方法()

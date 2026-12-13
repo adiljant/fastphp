@@ -52,7 +52,7 @@ sc('db');   // 打印最终生效的数据库配置
 
 * 文件名与类名大小写是否一致（Linux 敏感）
 
-* 类名与文件名一致：`controllers/index.php` → `class Index extends Controller`，不带 `Controller` 后缀
+* 类名与文件名一致：`controller/index.php` → `class Index extends Controller`，不带 `Controller` 后缀
 
 * 是否继承了 `Controller` 基类
 
@@ -123,7 +123,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 * 关联方法必须返回 `Relation` 对象（`$this->belongsTo(...)` 的返回值），不要在里面 `->select()`
 
-* 模型类名要能被自动加载：`app/models/user.php` 里写 `class User`，类名与文件名一致
+* 模型类名要能被自动加载：`app/model/user.php` 里写 `class User`，类名与文件名一致
 
 ## 缓存不更新
 

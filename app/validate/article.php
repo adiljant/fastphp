@@ -9,9 +9,11 @@
  * 为什么要 namespace：模型 app/models/article.php 里已经有一个（不区分大小写的）Article，
  * 两个同名类靠命名空间隔离，互不影响。这也是 ThinkPHP 的写法（app\validate\User）。
  */
-namespace app\validators;
+namespace app\validate;
 
-class Article extends \FastPHP\tools\Validate{
+use fast\Validate;
+
+class Article extends Validate{
 
 	protected $rule = array(
 		'title'   => 'require|max:100',

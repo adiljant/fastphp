@@ -1,6 +1,6 @@
 # Markdown 解析
 
-`FastPHP\tools\Markdown` 是一个纯原生 PHP 的 Markdown 转 HTML 类：只用到 `preg_*`、`mb_*`、`htmlspecialchars`，不引入 Composer 包，也不依赖任何 PHP 扩展。博客正文、文档页、评论、公告都能直接用。
+`fast\tools\Markdown` 是一个纯原生 PHP 的 Markdown 转 HTML 类：只用到 `preg_*`、`mb_*`、`htmlspecialchars`，不引入 Composer 包，也不依赖任何 PHP 扩展。博客正文、文档页、评论、公告都能直接用。
 
 ## 一行接入
 
@@ -132,7 +132,7 @@ return array(
 不引入 highlight.js，也不需要前端脚本。要配色就输出默认主题：
 
 ```php
-<style><?php echo \FastPHP\tools\Markdown::css(); ?></style>
+<style><?php echo \fast\tools\Markdown::css(); ?></style>
 ```
 
 `css()` 只返回 CSS 文本，不含 `<style>` 标签，可以塞进任意页面或单独存成静态文件。
@@ -148,7 +148,7 @@ return array(
 仓库里带一个可运行的例子（发行包只保留最小骨架，示例在 Git 仓库中）：
 
 ```text
-app/controllers/blog.php          读取 app/data/posts/*.md
+app/controller/blog.php          读取 app/data/posts/*.md
 app/views/blog/index.php          列表：标题 + excerpt() 摘要
 app/views/blog/show.php           详情：parse() + toc()
 app/data/posts/*.md               文章文件，第一行 # 即标题

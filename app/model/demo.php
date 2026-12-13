@@ -1,4 +1,7 @@
 <?php
+namespace app\model;
+
+use fast\Model;
 /*
  * FastPHP 2.0 示例模型
  * 2.0：模型统一继承 Model

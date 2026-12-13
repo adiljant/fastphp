@@ -8,9 +8,9 @@
  * 2. 只支持 isset，字段值为 null 时被误判为"规则不存在"；
  * 3. 手机号正则停留在 2011 年（缺失 166/198/199 等号段）。
  *
- * 新项目建议使用 \FastPHP\tools\Validate（规则写法更接近 ThinkPHP）。
+ * 新项目建议使用 \fast\tools\Validate（规则写法更接近 ThinkPHP）。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class DataChecker {
 

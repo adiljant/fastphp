@@ -4,7 +4,7 @@
 > 设计底色没有变：**轻量、零强制依赖（只用 PDO）、多入口（app / admin / api）、一个入口文件就能跑**。
 > 2.0 只做加法：数据库分层、数组条件、关联查询、模型特性、Request / Response / Validate。
 > **基类命名与 ThinkPHP 对齐**：控制器继承 `Controller`，模型继承 `Model`，验证器继承 `Validate`（类名驼峰、首字母大写，不带后缀）。
-> 本文所有示例按 2.0 的目录约定书写：`app/controllers`、`app/models`、`app/validators`，类名等于文件名（驼峰首字母大写）。
+> 本文所有示例按 2.0 的目录约定书写：`app/controller`、`app/model`、`app/validate`，类名等于文件名（驼峰首字母大写）。
 
 ---
 
@@ -32,8 +32,12 @@
 
 ```php
 <?php
-// 控制器里
-class Index extends Controller {
+namespace app\controller;
+
+use fast\Session;
+use fast\Request;
+
+class Index extends Base{
 
 	public function index(){
 		// 数组条件
@@ -48,9 +52,10 @@ class Index extends Controller {
 	}
 
 	public function detail(){
-		$id  = (int)$this->request()->param('id');
+		$id  = (int)Request::instance()->param('id');
 		$row = model('article')->find($id);
 		if(!$row){$this->error('内容不存在');}
+		Session::set('last_article', $id);
 		$this->assign('row', $row->toArray());
 	}
 }
@@ -64,24 +69,52 @@ class Index extends Controller {
 ## 2. 目录与入口
 
 ```text
-fastphp/
-├── index.php              入口一（PC 站点，FP_VIEW_TYPE = 'dir'）
+站点根/
+├── index.php              入口一（PC 站点）
 ├── admin/index.php        入口二（后台）
 ├── api/index.php          入口三（接口，FP_AUTO_DISPLAY = false）
-├── app/                   默认应用目录（FP_PATH 指向它）
-│   ├── config.php         配置（return array('db' => array(...));）
+├── config/                全局配置（TP 风格：一个文件管一段）
+│   ├── app.php            routeFallback / allowCacheType
+│   ├── db.php             数据库
+│   ├── cache.php          缓存
+│   ├── view.php           布局
+│   ├── session.php        session 前缀 / 自动开启
+│   ├── cookie.php         cookie 前缀 / 有效期 / 作用域
+│   └── ...                captcha / upload / image / markdown / access
+├── app/                   入口一的应用目录（命名空间 app\*）
+│   ├── config/            应用配置（同名键覆盖全局 config/）
 │   ├── router.php         自定义路由
-│   ├── controllers/       控制器（继承 controller）
-│   ├── models/            模型（继承 model；2.0 起为默认搜索位置，优先于 fastphp/models）
+│   ├── controller/        app\controller\*（含 Base.php）
+│   ├── model/             app\model\*
+│   ├── validate/          app\validate\*
 │   └── views/             模板
-├── fastphp/              框架核心
-│   ├── FastPHP.php       controller / model 基类 + 常量 + 启动路由
-│   ├── functions.php 自动加载 + 助手函数
-│   ├── models/            框架自带模型目录
-│   └── tools/             2.0 新增工具层（Connection/Query/Model/...）
+├── fastphp/               框架核心（命名空间 fast\*）
+│   ├── FastPHP.php        常量 + 启动 + 路由分发
+│   ├── functions.php      自动加载 + 助手函数
+│   ├── Controller.php     fast\Controller
+│   ├── Model.php          fast\Model
+│   ├── Session.php        fast\Session
+│   ├── Cookie.php         fast\Cookie
+│   ├── Db.php             fast\Db
+│   ├── Cache.php          fast\Cache
+│   └── tools/             fast\tools\*（Connection / Query / Model / Validate / Request / Response / View / Image / Captcha / Upload / Markdown …）
 ├── statics/               静态资源
 └── tests/                 离线测试脚本
 ```
+
+**命名空间**
+
+| 命名空间 | 目录 | 说明 |
+| --- | --- | --- |
+| `app\controller\*` | `app/controller/` | 业务控制器，`extends Base` |
+| `app\controller\Base` | `app/controller/Base.php` | `extends fast\Controller` |
+| `app\model\*` | `app/model/` | 模型，`extends fast\Model` |
+| `app\validate\*` | `app/validate/` | 验证器，`extends fast\Validate` |
+| `fast\Controller` / `fast\Model` | `fastphp/` | 基类实体文件 |
+| `fast\Session` / `fast\Cookie` / `fast\Db` / `fast\Cache` | `fastphp/` | 门面类 |
+| `fast\tools\*` | `fastphp/tools/` | 全部工具类 |
+
+`fast\Validate`、`fast\Request`、`fast\Response`、`fast\View`、`fast\Image` 等顶层别名由自动加载回退到 `fast\tools\Xxx` 并注册，无需额外文件；旧 `FastPHP\tools\Xxx` 前缀仍兼容。
 
 **FP_PATH 的变化（重要）**：1.x 里 `FP_PATH` 默认是 `'./app'`，依赖 `chdir`；2.0 改为按**入口文件所在目录**推导：
 
@@ -324,7 +357,7 @@ $GLOBALS['sql_log'] // 本次请求所有 SQL（底部 trace 面板也会展示�
 
 ```php
 <?php
-// app/models/article.php
+// app/model/article.php
 class Article extends Model {
 
 	// 表名与主键：不写则表名按类名推断（Article -> article），主键默认 id
@@ -343,9 +376,9 @@ class Article extends Model {
 }
 ```
 
-`model()` 按文件名解析类名：`app/models/article.php` 里写 `class Article extends Model`，取用 `model('article')` 或 `model('Article')`。
+`model()` 按文件名解析类名：`app/model/article.php` 里写 `class Article extends Model`，取用 `model('article')` 或 `model('Article')`。
 
-关联同理：`belongsTo('user')` 直接命中 `app/models/user.php` 里的 `class User`。
+关联同理：`belongsTo('user')` 直接命中 `app/model/user.php` 里的 `class User`。
 
 ### 5.2 查询入口
 
@@ -572,7 +605,7 @@ $m->lazySave();      // 进队列，不立即执行
 
 // 请求结束（shutdown）时统一 save()
 // 也可以手动 flush
-\FastPHP\tools\Model::flushLazy();
+\fast\tools\Model::flushLazy();
 ```
 
 同一主键多次入队会覆盖，最终只写一次。失败会 `error_log` 记录，不会拖垮主流程。
@@ -764,7 +797,7 @@ $list->values();
 
 ```php
 $request = request();                 // 助手函数，单例
-$request = \FastPHP\tools\Request::instance();
+$request = \fast\tools\Request::instance();
 
 // 方法判断
 $request->method();                   // GET / POST / PUT / DELETE ...（支持 _method 覆盖）
@@ -841,12 +874,12 @@ $this->json($data, 404);     // 2.0：带状态码
 | 入参 | 说明 |
 | --- | --- |
 | 数组规则 | `validate(array('title' => 'require'))`，最轻量 |
-| 验证器名 | `validate('article')`，加载 `app/validators/article.php` |
+| 验证器名 | `validate('article')`，加载 `app/validate/article.php` |
 | 验证器名 + 场景 | `validate('article', 'edit')`，只校验该场景内的字段 |
 
 验证器类名同样等于文件名、不带 `Validate` 后缀，三种写法：
 
-1. **命名空间类（推荐；与模型同名时必须用）**：`namespace app\validators; class User extends \FastPHP\tools\Validate`，两个同名类靠命名空间隔离 —— ThinkPHP 的 `app\validate\User` 也是这样；
+1. **命名空间类（推荐；与模型同名时必须用）**：`namespace app\validators; class User extends \fast\tools\Validate`，两个同名类靠命名空间隔离 —— ThinkPHP 的 `app\validate\User` 也是这样；
 2. **全局类**：`class Goods extends Validate`（继承框架提供的全局别名 `Validate`），要求项目里没有同名类或同名模型；
 3. **返回实例**：文件里 `return` 一个 Validate 实例或规则数组，不声明类。
 
@@ -1017,7 +1050,7 @@ list($data, $pager) = db('article')->page(15)->select();           // 每页 15 
 | 函数 | 说明 |
 |---|---|
 | `db($table, $conf = 'db')` | 取查询对象 |
-| `model($name)` | 取模型实例：`model('article')` → `app/models/article.php` 里的 `class Article`；框架自带模型在 `fastphp/models` |
+| `model($name)` | 取模型实例：`model('article')` → `app/model/article.php` 里的 `class Article`；框架自带模型在 `fastphp/models` |
 | `request()` | Request 单例 |
 | `response()` | 新的 Response 实例 |
 | `validate($rules, $messages)` | 新的 Validate 实例 |
@@ -1046,7 +1079,7 @@ list($data, $pager) = db('article')->page(15)->select();           // 每页 15 
 
 ## 14. 控制器基类 Controller
 
-控制器写 `extends Controller`，文件与类名都不带后缀：`app/controllers/article.php` 里是 `class Article extends Controller`，浏览器访问 `?pathInfo=article/index`。
+控制器写 `extends Controller`，文件与类名都不带后缀：`app/controller/article.php` 里是 `class Article extends Controller`，浏览器访问 `?pathInfo=article/index`。
 
 ### 14.1 可用属性
 
@@ -1153,7 +1186,7 @@ return array(
 
 ```php
 <?php
-// app/controllers/article.php
+// app/controller/article.php
 class Article extends Controller {
 
 	public function index(){
@@ -1191,7 +1224,7 @@ class Article extends Controller {
 
 ## 15. 权限控制 Access
 
-`FastPHP\tools\Access`，全局别名 `Access`。设计参考 Typecho 的 `Typecho_Access`，无第三方依赖。
+`fast\tools\Access`，全局别名 `Access`。设计参考 Typecho 的 `Typecho_Access`，无第三方依赖。
 
 ```php
 $access = access();              // 助手函数
@@ -1311,3 +1344,55 @@ class Article extends Controller {
 | 未登录 + 规则 `*` | HTTP 401 |
 | 页面请求 + 配置了 `loginUrl` / `denyUrl` | 302 跳转 |
 | 页面请求 + 未配置跳转 | 抛 `FastException`，走框架错误页 |
+
+---
+
+## 16. 门面类 Session / Cookie / Cache / Db
+
+### 16.1 一览
+
+| 门面 | 配置文件 | 方法 |
+| --- | --- | --- |
+| `fast\Session` | `config/session.php` | `start` / `started` / `get` / `set` / `has` / `delete` / `pull` / `flash` / `all` / `clear` / `regenerate` / `destroy` |
+| `fast\Cookie` | `config/cookie.php` | `get` / `has` / `set` / `forever` / `delete` / `clear` |
+| `fast\Cache` | `config/cache.php` | `store` / `get` / `set` / `has` / `delete` / `clear` / `inc` / `dec` / `remember` |
+| `fast\Db` | `config/db.php` | `name` / `table` / `query` / `execute` / `fetchAll` / `fetchOne` / `transaction` / `startTrans` / `commit` / `rollback` / `lastInsertId` / `getConfig` / `getTablePrefix` / `__callStatic` |
+
+### 16.2 示例
+
+```php
+use fast\Session;
+use fast\Cookie;
+use fast\Cache;
+use fast\Db;
+
+// 会话
+Session::set('uid', 7);
+$uid = Session::get('uid');
+Session::flash('msg', '保存成功');      // 一次性提示
+$msg = Session::get('msg');             // 读到即删除
+
+// Cookie
+Cookie::set('theme', 'dark', 86400 * 30);
+Cookie::forever('remember', 'yes');
+Cookie::delete('theme');
+
+// 缓存
+Cache::set('hot', $rows, 600);
+$rows = Cache::remember('hot', function(){ return db('article')->limit(10)->select(); }, 600);
+Cache::inc('pv');
+
+// 数据库
+$rows = Db::name('article')->where('status', 1)->select();
+Db::transaction(function(){
+	Db::name('article')->insert(array('title' => '新文章'));
+});
+```
+
+### 16.3 行为细节
+
+- `Session::flash()` 写入的数据被 `get()` 读出后自动清除；`has()` 也能检测。
+- `Cookie::set($name, $value, $expire)` 的 `$expire`：`0` 会话级；大于 `time()` 视为时间戳；其余按秒（`time()+秒`）。`headers_sent()` 时跳过 `Set-Cookie`，但仍同步 `$_COOKIE`。
+- `Cache` 键名自动加 `cache.pre` 前缀；`Cache::store('redis')` 可临时切换驱动。
+- `Db` 的其余方法由 `__callStatic` 透传到底层连接对象。
+- 四个门面读取配置的顺序与 `sc()` 一致：`fastphp/config.php` → `config/*.php` → `app/config/*.php`。

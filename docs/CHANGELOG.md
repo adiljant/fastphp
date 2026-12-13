@@ -17,18 +17,18 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 
 **数据层**
 
-- `FastPHP\tools\Connection`：PDO 连接池、事务、savepoint、断线重连。
-- `FastPHP\tools\Query`：链式查询构造器，全参数绑定，支持 `where` 数组 DSL、`field`、`join`、`group`、`having`、`order`、`limit`、子查询、`paginate`。
-- `FastPHP\tools\Database`：门面入口，`Database::table()` / `Database::transaction()`。
-- `FastPHP\tools\Model`：模型基类，自动识别表名与主键，`find` / `select` / `update` / `save` / 批量写入。
+- `fast\tools\Connection`：PDO 连接池、事务、savepoint、断线重连。
+- `fast\tools\Query`：链式查询构造器，全参数绑定，支持 `where` 数组 DSL、`field`、`join`、`group`、`having`、`order`、`limit`、子查询、`paginate`。
+- `fast\tools\Database`：门面入口，`Database::table()` / `Database::transaction()`。
+- `fast\tools\Model`：模型基类，自动识别表名与主键，`find` / `select` / `update` / `save` / 批量写入。
 - 模型静态入口对齐 ThinkPHP：`create` / `get` / `all` / `destroy` / `saveAll`，`destroy` 对软删除模型自动改走软删除。
 - 模型定义项补齐：`$name`（表名推导）、`$field`（字段中文名）、`$type`（类型转换，优先于 `$casts`）、`$append`（输出追加访问器字段）、`$allowWrite` 与 `allowField()`（写入白名单）、`$autoValidate`。
 - 四种关联：`HasOne`、`HasMany`、`BelongsTo`、`BelongsToMany`，支持 `with` 预载入与 `withCount`。
-- `FastPHP\tools\Collection`：数据集对象，链式 `map` / `filter` / `pluck` / `toArray`。
+- `fast\tools\Collection`：数据集对象，链式 `map` / `filter` / `pluck` / `toArray`。
 
 **Markdown 解析**
 
-- 新增 `FastPHP\tools\Markdown`：纯原生 PHP，无第三方依赖，覆盖标题（含 `===`/`---` 式）、段落、强调、行内/围栏/缩进代码、引用（可嵌套）、有序/无序/任务列表（可嵌套）、表格对齐、链接与图片、自动链接、分割线、反斜杠转义。
+- 新增 `fast\tools\Markdown`：纯原生 PHP，无第三方依赖，覆盖标题（含 `===`/`---` 式）、段落、强调、行内/围栏/缩进代码、引用（可嵌套）、有序/无序/任务列表（可嵌套）、表格对齐、链接与图片、自动链接、分割线、反斜杠转义。
 - 默认把 HTML 全部转义，链接过滤 `javascript:` / `vbscript:` / `data:`（图片保留 `data:image/...`），数字实体伪装的协议同样拦截；`allowHtml` 显式开启才原样输出。
 - 提供 `parse()` / `html()` / `toc()` / `excerpt()` / `plain()` / `option()` / `Markdown::css()`；`toc()` 复用 `parse()` 收集的标题，`excerpt()` 按 UTF-8 字符截断。
 - 标题 id 支持 `slug`（默认，中文保留、重复加序号）/ `number` / `none`，可配前缀；代码块可带 `language-xxx`，`highlight` 开启时 PHP 走 `token_get_all()`，JS/TS/SQL/Python 走关键字表。
@@ -45,22 +45,22 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 
 **媒体处理**
 
-- `FastPHP\tools\Captcha`：PNG 图形验证码，答案写 session，`check()` 默认校验即销毁，支持 `ttl` 过期、自定义字符集与字体；CLI 环境自动降级为进程内缓存。
-- `FastPHP\tools\Upload`：接管 `$_FILES`，按「错误码 → 大小 → 扩展名 → 真实 MIME → 图片二次校验 → 目录 → 同名 → is_uploaded_file」逐层校验后落盘，返回 `url` / `path` / `absolute` / `name` / `ext` / `size` / `mime` / `md5`。
-- `FastPHP\tools\Upload::one()` 单字段、`upload()` 全字段（含 `name[]` 多文件自动展开）。
-- `FastPHP\tools\Image`：缩放、裁剪、旋转、圆角/正圆、文字水印、图片水印，全部返回 `$this` 支持链式调用。
+- `fast\tools\Captcha`：PNG 图形验证码，答案写 session，`check()` 默认校验即销毁，支持 `ttl` 过期、自定义字符集与字体；CLI 环境自动降级为进程内缓存。
+- `fast\tools\Upload`：接管 `$_FILES`，按「错误码 → 大小 → 扩展名 → 真实 MIME → 图片二次校验 → 目录 → 同名 → is_uploaded_file」逐层校验后落盘，返回 `url` / `path` / `absolute` / `name` / `ext` / `size` / `mime` / `md5`。
+- `fast\tools\Upload::one()` 单字段、`upload()` 全字段（含 `name[]` 多文件自动展开）。
+- `fast\tools\Image`：缩放、裁剪、旋转、圆角/正圆、文字水印、图片水印，全部返回 `$this` 支持链式调用。
 - 随框架字体 `fastphp/tools/fonts/auxin.otf`，验证码与水印共用，可自定义。
 - 助手函数 `captcha()` / `upload()` / `image()`。
 - 三个类的默认配置写进 `fastphp/config.php` 的 `captcha` / `upload` / `image` 段，`app/config.php` 可整站覆盖；
   构造时传入的数组只覆盖本次，优先级 `传参 > app/config.php > fastphp/config.php > 类内兜底`。
 - `Captcha::option()` / `Upload::config()` / `Image::option()` 读取当前生效值。
-- 示例控制器 `app/controllers/media.php`：`media/captcha` 出图、`media/upload` 接收上传、`media/thumb` 图片处理。
+- 示例控制器 `app/controller/media.php`：`media/captcha` 出图、`media/upload` 接收上传、`media/thumb` 图片处理。
 
 **请求与校验**
 
-- `FastPHP\tools\Request`：单例，`param` / `get` / `post` / `file` / `header` / `ip` / `isAjax` / `isPost`。
-- `FastPHP\tools\Response`：`json` / `redirect` / `download` / 状态码与响应头。
-- `FastPHP\tools\Validate`：规则式验证器，中文环境按字符计长度，`scene` 场景、`message` 自定义消息。
+- `fast\tools\Request`：单例，`param` / `get` / `post` / `file` / `header` / `ip` / `isAjax` / `isPost`。
+- `fast\tools\Response`：`json` / `redirect` / `download` / 状态码与响应头。
+- `fast\tools\Validate`：规则式验证器，中文环境按字符计长度，`scene` 场景、`message` 自定义消息。
 - 验证器按 ThinkPHP 实现：`$rule` / `$message` / `$field` / `$scene` 四个属性，`$field` 支持 `:field` / `:attribute` 两个占位。
 - 控制器与全局 `validate($data, 'User.add')` 点号语法：前半段验证器名，后半段场景名，失败抛 `ValidateException`（带 `getErrors()` / `getData()`）。
 - 动态规则：`only()` / `remove()` / `append()`；`Validate::extend()` 注册自定义规则。
@@ -72,12 +72,12 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 
 **安全**
 
-- `FastPHP\tools\Access`：基于用户组的权限控制，支持 `post.add`、`post.*`、`*` 通配，IP 白/黑名单（含 `10.0.0.0/8` 网段），CSRF token（有效期、一次性）。
+- `fast\tools\Access`：基于用户组的权限控制，支持 `post.add`、`post.*`、`*` 通配，IP 白/黑名单（含 `10.0.0.0/8` 网段），CSRF token（有效期、一次性）。
 - 字段名白名单 + `JSON_HEX_*` 转义，堵掉表格渲染处的存储型 XSS。
 
 **视图层**
 
-- `FastPHP\tools\View`：纯原生 PHP 的布局与模板继承，`layout` / `section` / `start` / `stop` / `part`，逐层套布局（最多 10 层，防循环），`Closure::bind` 保持模板里 `$this` 仍是控制器。
+- `fast\tools\View`：纯原生 PHP 的布局与模板继承，`layout` / `section` / `start` / `stop` / `part`，逐层套布局（最多 10 层，防循环），`Closure::bind` 保持模板里 `$this` 仍是控制器。
 - 布局可在全局配置与分组配置里开启（`view.layout`），四级优先级：模板 `$this->layout()` → 控制器 `$layout` → 入口 `app/config.php` → `fastphp/config.php`。
 - `fetch($tpl, $withLayout)`：第二参 `false` 可只渲染模板、不套布局，便于 AJAX 片段。
 
@@ -97,7 +97,7 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 - `c()` 与 `sc()` 行为统一：都返回「框架默认 + 入口配置」的合并结果（1.x 的 `c()` 只读应用配置）。
 - `FP_POST_FILTER` 默认由开改为关：不再对 `$_POST`/`$_GET` 做破坏性字符替换，改为输出时转义。
 - `FP_PATH` 默认值改为入口同级 `app`（原为 `./app`，相对当前工作目录，多入口下会串）。
-- `model()` 查找顺序改为 `app/models` 优先，`fastphp/models` 回落，并支持传全限定类名。
+- `model()` 查找顺序改为 `app/model` 优先，`fastphp/models` 回落，并支持传全限定类名。
 
 ### 修复
 
@@ -108,7 +108,7 @@ FastPHP 的第一个独立版本，基于 phpGrace 1.2.2 重写。保留 1.x 的
 - `FastPHP.php` 4 处「可选参数在必填参数之前」，PHP 8 报 Deprecated。
 - `getDefaultVal()` 未转义直接拼 HTML，存在存储型 XSS。
 - `redisCacher` 的 `$pre` 未声明（PHP 8.2 动态属性 Deprecated），`clearCache()` 用 `keys *` 阻塞，改 `scan` 迭代。
-- `model()` 硬编码命名空间 `FastPHP\models`，`app/models` 下的模型找不到。
+- `model()` 硬编码命名空间 `FastPHP\models`，`app/model` 下的模型找不到。
 - `memcacheCacher` 单例漏 `return self::$cacher`，每次新建连接。
 - `fileCacher` 非原子写，并发下可能读到半个文件，改为临时文件 + `rename()` + `LOCK_EX`。
 - `setSession` / `removeSession` 缺 `session_status()` 守卫，CLI 或已输出场景报 warning。

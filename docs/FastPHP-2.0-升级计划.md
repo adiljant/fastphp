@@ -38,7 +38,7 @@
 | # | 位置 | 问题 | 后果 |
 |---|---|---|---|
 | 1 | `tools/db.php:131` | `throw new FastException(...)` 写在 `namespace FastPHP\tools` 内，未加 `\` | 未设 where 就 `update()` → **Fatal: Class not found** |
-| 2 | `tools/db.php:41` | `catch(Exception $e)` 同样缺 `\`，实际匹配 `FastPHP\tools\Exception` | 数据库连不上时**捕获不到**，配置错误只看到白屏/500 |
+| 2 | `tools/db.php:41` | `catch(Exception $e)` 同样缺 `\`，实际匹配 `fast\tools\Exception` | 数据库连不上时**捕获不到**，配置错误只看到白屏/500 |
 | 3 | `tools/db.php:294` | `error()` 里用了从未定义的 `$this->pdo_obj` | 只要 `pretreatment` 为空，调 `error()` → **Fatal: on null** |
 | 4 | `tools/db.php:318,328,338,348,358` | `count()/max()/min()/avg()/sum()` 里 `$where = $this->getWhere(); $this->sql .= $where[0]`，无 where 时 `$where` 是 `null` | 每个不带条件的聚合查询都刷 `Trying to access array offset on null` |
 | 5 | `tools/page.php:42` | `$suffix = 'FP_SUFFIX' ? FP_SUFFIX : '/';` —— 条件是字符串字面量，永真 | `FP_SUFFIX = '.html'` 时，翻页链接全部丢失后缀；为 false 时拼出 `page_11` |
@@ -303,7 +303,7 @@ protected function compileWhere()
 | 关联 | 无 | 见 3.4 |
 | 缓存 | `cache()` | 保留，键算法不变（`cache_name()`） |
 
-模型文件位置改为 `app/models/`，同时**保留** `fastphp/models/` 作为兼容目录（`model()` 先找应用目录，再回落框架目录，并在调试模式下提示"建议迁移"）。
+模型文件位置改为 `app/model/`，同时**保留** `fastphp/model/` 作为兼容目录（`model()` 先找应用目录，再回落框架目录，并在调试模式下提示"建议迁移"）。
 
 ---
 
@@ -342,7 +342,7 @@ protected function compileWhere()
 **允许的破坏性变更（写进升级指南）**
 
 - 全局 `$_POST` 过滤默认关闭（安全模型改为输出转义）。可能影响依赖"引号被删"的旧代码 —— 升级指南给出开关 `FP_POST_FILTER = true` 恢复旧行为。
-- `model()` 优先查找 `app/models/`，若同名模型同时在框架目录与应用目录，以应用目录为准。
+- `model()` 优先查找 `app/model/`，若同名模型同时在框架目录与应用目录，以应用目录为准。
 - `count()` 等在无 where 时不再告警（行为无变化，仅消音）。
 
 **迁移路径**
@@ -395,7 +395,7 @@ P5                            ██
 | 拆 `db` 类期间新旧两套并存，状态互相污染 | 数据错乱，最难排查 | 新 Query 完全独立，旧 `db` 只做转发，**不共享任何属性** |
 | 全局 `$_POST` 过滤关闭，存量项目出现 XSS | 安全倒退 | 默认保留 `FP_POST_FILTER=true` 一个版本，2.1 再切默认值 |
 | 关联预加载的内存占用 | 大结果集 OOM | `with()` 支持 `limit` + 建议配合 `chunk()` |
-| 模型目录迁移导致 `model('x')` 找不到 | 白屏 | 双目录查找 + 调试模式下明确报"请迁移到 app/models" |
+| 模型目录迁移导致 `model('x')` 找不到 | 白屏 | 双目录查找 + 调试模式下明确报"请迁移到 app/model" |
 | 29 天估算偏乐观（单人、且要兼容三个入口） | 延期 | 优先保 P0+P1+P2；P3/P4 可按需砍到"只做 Response + 日志 + 测试" |
 | 无 PHP CLI 环境，无法本地跑测试 | 质量不可控 | P0 第一步先装 PHP 8.3 + 建最小回归脚本，**再动手改代码** |
 

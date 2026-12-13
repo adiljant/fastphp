@@ -3,7 +3,7 @@
  * 验证失败异常（对齐 ThinkPHP 的 ValidateException）
  * FastPHP 2.0
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class ValidateException extends \FastException {
 

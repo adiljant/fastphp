@@ -28,7 +28,7 @@ class Article extends Model {
 }
 ```
 
-`belongsTo('User', ...)` 里的 `User` 就是 `app/models/user.php` 中 `class User` 的类名；类名与文件名一致，不带 `Model` 后缀。
+`belongsTo('User', ...)` 里的 `User` 就是 `app/model/user.php` 中 `class User` 的类名；类名与文件名一致，不带 `Model` 后缀。
 
 框架只认这一种写法：写 `belongsTo('userModel')` 会直接抛「关联模型不存在」，不会有后缀回退。
 

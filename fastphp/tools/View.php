@@ -25,7 +25,7 @@
  * 四、变量
  *   控制器 assign 的变量在模板里仍是 $this->变量名，同时也能用 $变量名 直接取。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class View {
 

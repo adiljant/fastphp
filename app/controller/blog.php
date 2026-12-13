@@ -1,4 +1,5 @@
 <?php
+namespace app\controller;
 /*
  * 博客示例控制器
  * 文章就是 app/data/posts/*.md 里的一个文件，文件名即 URL 段，第一行 # 即标题。
@@ -9,7 +10,7 @@
  *
  * 只依赖 Markdown 解析与文件读取，不需要数据库；换成读库时把 posts() 换掉即可。
  */
-class Blog extends Controller{
+class Blog extends Base{
 
 	private $dir;
 

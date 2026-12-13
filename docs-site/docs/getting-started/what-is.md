@@ -47,9 +47,10 @@ sidebar_position: 12
 
 
 ```text
-类 Index          →  controllers/index.php   （首字母小写）
-类 Article          →  models/article.php     （全小写）
-类 Db               →  tools/db.php           （全小写）
+app\controller\Index   →  app/controller/index.php    （首字母小写）
+app\model\Article      →  app/model/article.php       （全小写）
+app\validate\User      →  app/validate/user.php       （全小写）
+fast\tools\Db          →  fastphp/tools/Db.php
 ```
 
 也就是说：**文件名用小写，类名用大写驼峰**，这是 2.0 的统一写法，Linux 服务器上也不会因为大小写失配而 404。
@@ -83,15 +84,15 @@ sidebar_position: 12
 
 | 类型  | 文件                            | 类名                                                   | 取用方式                                    |
 | --- | ----------------------------- | ---------------------------------------------------- | --------------------------------------- |
-| 控制器 | `app/controllers/article.php` | `class Article extends Controller`                   | URL `?pathInfo=article/index`           |
-| 模型  | `app/models/article.php`      | `class Article extends Model`                        | `model('article')` / `model('Article')` |
-| 验证器 | `app/validators/article.php`  | `class Article extends Validate`（同名模型时加 `namespace`） | `$this->validate('article')`            |
+| 控制器 | `app/controller/article.php` | `class Article extends Controller`                   | URL `?pathInfo=article/index`           |
+| 模型  | `app/model/article.php`      | `class Article extends Model`                        | `model('article')` / `model('Article')` |
+| 验证器 | `app/validate/article.php`  | `class Article extends Validate`（同名模型时加 `namespace`） | `$this->validate('article')`            |
 
 路由按「文件名 → 类名驼峰」解析，取模型只写 `model('article')`，类名上不带后缀。
 
 **验证器：`class User extends Validate`，与模型同名时加 `namespace`**
 
-验证器的类名同样等于文件名（`app/validators/user.php` → `class User`），有三种组织方式，按项目情况选一种。
+验证器的类名同样等于文件名（`app/validate/user.php` → `class User`），有三种组织方式，按项目情况选一种。
 
 **写法一（推荐；项目里有同名模型时必须用）**：文件顶部写 `namespace app\validators;`
 
@@ -99,9 +100,9 @@ sidebar_position: 12
 
 ```php
 <?php
-// app/validators/user.php
+// app/validate/user.php
 namespace app\validators;
-class User extends \FastPHP\tools\Validate{
+class User extends \fast\tools\Validate{
     protected $rule = array(
         'nickname' => 'require|length:2,20',
         'email'    => 'email',
@@ -119,7 +120,7 @@ class User extends \FastPHP\tools\Validate{
 
 ```php
 <?php
-// app/validators/goods.php
+// app/validate/goods.php
 class Goods extends Validate{
     protected $rule = array('name' => 'require|length:2,30');
 }
@@ -131,8 +132,8 @@ class Goods extends Validate{
 
 ```php
 <?php
-// app/validators/article.php
-$v = new \FastPHP\tools\Validate(array(
+// app/validate/article.php
+$v = new \fast\tools\Validate(array(
     'title' => 'require|max:100',
 ));
 $v->scene('edit', array('title'));
@@ -156,11 +157,11 @@ if(!$v->check($data)){ echo $v->getError(); }
 
 
 
-1. 控制器：文件 `app/controllers/article.php`，类 `class Article extends Controller`。
+1. 控制器：文件 `app/controller/article.php`，类 `class Article extends Controller`。
 
-2. 模型：文件 `app/models/article.php`，类 `class Article extends Model`。
+2. 模型：文件 `app/model/article.php`，类 `class Article extends Model`。
 
-3. 工具类：文件 `fastphp/tools/foo.php`，类 `class Foo`，`tool('Foo')` 或 `new \FastPHP\tools\Foo()` 都能拿到。
+3. 工具类：文件 `fastphp/tools/foo.php`，类 `class Foo`，`tool('Foo')` 或 `new \fast\tools\Foo()` 都能拿到。
 
 4. 不要用 `class article_model`（下划线类名）—— 能跑，但不符合规范，且容易和表名混淆。
 

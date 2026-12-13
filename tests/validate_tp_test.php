@@ -11,7 +11,7 @@ if(!class_exists('FastException')){
 require $base.FP_DS.'tools'.FP_DS.'ValidateException.php';
 require $base.FP_DS.'tools'.FP_DS.'Validate.php';
 
-use FastPHP\tools\Validate;
+use fast\tools\Validate;
 
 $pass = 0; $fail = 0;
 function ok($title, $cond, $extra = ''){

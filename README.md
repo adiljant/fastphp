@@ -20,10 +20,10 @@ FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即�
 
 | 层 | 类 | 职责 |
 |---|---|---|
-| 连接 | `FastPHP\tools\Connection` | 建连、预处理、事务、断线重连 |
-| 构造 | `FastPHP\tools\Query` | 链式构造、条件 DSL、聚合、分页、`toSql()` |
-| 门面 | `FastPHP\tools\Db` | `db('article')` 的落地实现，自动绑定连接 |
-| 模型 | `FastPHP\tools\Model` | 业务语义：获取器、关联、软删除、事件…… |
+| 连接 | `fast\tools\Connection` | 建连、预处理、事务、断线重连 |
+| 构造 | `fast\tools\Query` | 链式构造、条件 DSL、聚合、分页、`toSql()` |
+| 门面 | `fast\tools\Db` | `db('article')` 的落地实现，自动绑定连接 |
+| 模型 | `fast\tools\Model` | 业务语义：获取器、关联、软删除、事件…… |
 
 条件支持关联数组与运算符 DSL 混写，字段名走白名单，值全部走 PDO 预处理：
 
@@ -42,7 +42,7 @@ db('article')
 
 **验证器**：规则字符串（`require|max:25|unique:user`）、场景、批量验证、闭包规则、自定义消息与字段描述。
 
-**Markdown 解析**：`FastPHP\tools\Markdown` 纯原生实现，覆盖标题、表格、任务列表、引用、目录与摘要；默认转义 HTML、过滤 `javascript:` 协议，博客正文可以直接用。
+**Markdown 解析**：`fast\tools\Markdown` 纯原生实现，覆盖标题、表格、任务列表、引用、目录与摘要；默认转义 HTML、过滤 `javascript:` 协议，博客正文可以直接用。
 
 **权限控制**：`Access` 参考 Typecho 的权限设计，覆盖登录态、用户组权限（支持 `post.*` 通配）、CSRF token、IP 白黑名单、资源归属判断；权限表可写配置，也可直接读库。
 
@@ -87,7 +87,10 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 ├── index.php                  入口文件
 ├── .htaccess                  Apache 伪静态
 ├── fastphp/                  框架核心
-│   ├── FastPHP.php           引导、路由、Controller 基类
+│   ├── FastPHP.php           引导、路由分发
+│   ├── Controller.php        fast\Controller 控制器基类
+│   ├── Model.php             fast\Model 模型基类
+│   ├── Session.php / Cookie.php / Db.php / Cache.php   四个门面类
 │   ├── functions.php     助手函数与自动加载
 │   ├── config.php             框架出厂默认（别改）
 │   ├── templates/config/      config/ 目录模板
@@ -102,9 +105,9 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 ├── app/                       应用目录（首次访问自动生成）
 │   ├── config/                应用配置（覆盖全局 config/）
 │   ├── router.php             自定义路由
-│   ├── controllers/           控制器
-│   ├── models/                模型
-│   ├── validators/            验证器
+│   ├── controller/           控制器
+│   ├── model/                模型
+│   ├── validate/            验证器
 │   ├── views/                 视图
 │   └── lang/                  语言包
 ├── docs/                      五份文档（开发手册 / API / 更新日志 / 变更记录 / 升级计划）
@@ -130,16 +133,20 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 **控制器 / 模型 / 验证器的类名与文件名严格一致，且都不带 `Controller` / `Model` / `Validate` 后缀**：
 
 ```php
-// app/controllers/article.php
-class Article extends Controller { }
+// app/controller/article.php
+namespace app\controller;
+class Article extends Base { }
 
-// app/models/article.php
-class Article extends Model { }
+// app/model/article.php
+namespace app\model;
+class Article extends \fast\Model { }
 
-// app/validators/article.php  —— 与模型同名时用命名空间隔离
-namespace app\validators;
-class Article extends \FastPHP\tools\Validate { }
+// app/validate/user.php  —— 与模型同名时用命名空间隔离
+namespace app\validate;
+class User extends \fast\Validate { }
 ```
+
+`app/controller/Base.php` 里是 `namespace app\controller; class Base extends \fast\Controller { }`，登录校验、统一返回格式这类项目级逻辑放这里。
 
 ---
 
@@ -148,10 +155,7 @@ class Article extends \FastPHP\tools\Validate { }
 | 文档 | 说明 |
 |---|---|
 | [开发手册](docs/FastPHP-2.0-开发手册.md) | 23 章，顺序对齐 ThinkPHP：配置 → 路由 → 控制器 → 请求响应 → 数据库 → 模型 → 关联 → 视图 → 验证 → 缓存 → 分页 |
-| [API 文档](docs/FastPHP-2.0-API文档.md) | 查询构造器、模型、验证器、助手函数逐条 API |
-| [更新日志](docs/CHANGELOG.md) | 逐版本变更，Keep a Changelog 格式，线上页 `/changelog` |
-| [变更记录](docs/FastPHP-2.0-变更记录.md) | 2.0 相对 1.2.2 的全部改动与迁移映射（含本机验证记录） |
-| [升级计划](docs/FastPHP-2.0-升级计划.md) | 缺陷清单、设计方案、路线图 |
+| [API 文档](docs/FastPHP-2.0-API文档.md) | 查询构造器、模型、验证器、助手函数逐条 API || [升级计划](docs/FastPHP-2.0-升级计划.md) | 缺陷清单、设计方案、路线图 |
 | [文档站](docs-site/README.md) | Docusaurus 站点，`npm install && npm start` 本地预览 |
 
 ---
@@ -159,13 +163,19 @@ class Article extends \FastPHP\tools\Validate { }
 ## 自检
 
 ```bash
-php tests/sql_compile_test.php   # 12 项，SQL 构造与安全
-php tests/unit_test.php          # 40 项，模型 / 验证 / 请求响应
-php tests/access_test.php        # 64 项，权限控制
-php tests/access_http_test.php   # 24 项，需站点已运行
+php tests/sql_compile_test.php     # 12 项，SQL 构造与安全
+php tests/unit_test.php            # 40 项，模型 / 验证 / 请求响应
+php tests/view_test.php            # 24 项，布局与模板继承
+php tests/markdown_test.php        # 75 项，Markdown 解析
+php tests/validate_tp_test.php     # 115 项，ThinkPHP 风格验证器
+php tests/media_test.php           # 75 项，验证码 / 上传 / 图片
+php tests/facade_test.php          # 31 项，Session / Cookie / Cache / Db 门面
+php tests/config_dir_test.php      # 25 项，配置三层合并
+php tests/config_scaffold_test.php # 11 个配置模板生成
+php tests/access_test.php          # 权限控制
 ```
 
-需要数据库的端到端自检：配好 `config/db.php`（或 `app/config/db.php`）后访问 `?pathInfo=selftest`，107 项断言。
+需要数据库的端到端自检：配好 `config/db.php`（或 `app/config/db.php`）后访问 `?pathInfo=selftest`，112 项断言。
 
 ---
 
@@ -175,15 +185,12 @@ php tests/access_http_test.php   # 24 项，需站点已运行
 
 | 1.2.2 | 2.0 |
 |---|---|
-| `class indexController extends controller` | `class Index extends Controller` |
-| `class Article extends model` | `class Article extends Model` |
+| `class indexController extends controller` | `namespace app\controller; class Index extends Base` |
+| `class Article extends model` | `namespace app\model; class Article extends \fast\Model` |
 | `$db->fetchAll()` | `$db->select()` |
 | `$db->fetch()` | `$db->find()` |
 | `$db->add()` | `$db->insert()` |
 | `$this->tableName` | `$this->table` |
-
-| [更新日志](docs/CHANGELOG.md) | 逐版本变更，Keep a Changelog 格式，线上页 `/changelog` |
-| [变更记录](docs/FastPHP-2.0-变更记录.md) | 2.0 相对 1.2.2 的全部改动与迁移映射（含本机验证记录） |
 
 ---
 

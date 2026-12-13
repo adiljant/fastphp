@@ -6,7 +6,7 @@
  * 职责：只负责连接、执行、事务、SQL 日志。
  * 不负责 SQL 拼装（交给 Query），不负责表映射（交给 Model）。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Connection {
 

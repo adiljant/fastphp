@@ -7,7 +7,7 @@
  * 获取器、修改器、搜索器、字段映射、自动时间戳、只读字段、查询范围、
  * 实体数据、JSON 字段、软删除、延迟写入、模型事件、关联查询。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 #[\AllowDynamicProperties]
 abstract class Model implements \ArrayAccess {
@@ -355,11 +355,11 @@ abstract class Model implements \ArrayAccess {
 		if(!is_string($class) || $class === ''){
 			throw new \FastException('关联模型不存在：'.(is_string($class) ? $class : gettype($class)));
 		}
-		// 类名即文件名，不加 Model 后缀：User → app/models/user.php
+		// 类名即文件名，不加 Model 后缀：User → app/model/user.php
 		if(class_exists($class)){return new $class();}
-		$ns = 'app\\models\\'.$class;
+		$ns = 'app\\model\\'.$class;
 		if(class_exists($ns)){return new $ns();}
-		throw new \FastException('关联模型不存在：'.$class.'（类名需与文件一致，如 class User 对应 app/models/user.php）');
+		throw new \FastException('关联模型不存在：'.$class.'（类名需与文件一致，如 class User 对应 app/model/user.php）');
 	}
 
 	public function relation($name){
@@ -770,7 +770,7 @@ abstract class Model implements \ArrayAccess {
 	protected static function registerLazy(){
 		if(self::$lazyRegistered){return;}
 		self::$lazyRegistered = true;
-		register_shutdown_function(array('FastPHP\\tools\\Model', 'flushLazy'));
+		register_shutdown_function(array('fast\\tools\\Model', 'flushLazy'));
 	}
 
 	public static function flushLazy(){

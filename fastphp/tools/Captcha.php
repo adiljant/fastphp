@@ -25,7 +25,7 @@
  * 也兼容旧写法 new Captcha(4, 100, 36)。
  */
 
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Captcha{
 	// 去掉容易混淆的 o/l/i/0/1

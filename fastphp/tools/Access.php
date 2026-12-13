@@ -17,7 +17,7 @@
  *
  * 不引入任何第三方依赖，session 不可用时自动降级到系统临时目录。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 class Access {
 
@@ -346,7 +346,7 @@ class Access {
 	}
 
 	public function clientIp(){
-		if(class_exists('\FastPHP\tools\Request')){
+		if(class_exists('\fast\tools\Request')){
 			return Request::instance()->ip();
 		}
 		return isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '0.0.0.0';
@@ -553,7 +553,7 @@ class Access {
 
 	protected function tokenFromRequest(){
 		$key = $this->conf['tokenKey'];
-		if(class_exists('\FastPHP\tools\Request')){
+		if(class_exists('\fast\tools\Request')){
 			$req = Request::instance();
 			$val = $req->param($key, null);
 			if(!is_null($val) && $val !== ''){return (string)$val;}

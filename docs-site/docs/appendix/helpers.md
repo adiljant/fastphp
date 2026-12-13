@@ -10,7 +10,7 @@ sidebar_position: 70
 | 函数                                                     | 说明                                                       |
 | ------------------------------------------------------ | -------------------------------------------------------- |
 | `db($table, $conf = 'db')`                             | 取查询对象                                                    |
-| `model($name)`                                         | 取模型实例：`model('article')` → `app/models/article.php` 里的 `class Article` |
+| `model($name)`                                         | 取模型实例：`model('article')` → `app/model/article.php` 里的 `class Article` |
 | `request()`                                            | Request 单例                                               |
 | `response($data, $code)`                               | 新建 Response                                              |
 | `validate($rules, $messages)`                          | 新建 Validate                                              |
@@ -66,19 +66,19 @@ sidebar_position: 70
 
 | 类                                                                    | 作用                                                    |
 | -------------------------------------------------------------------- | ----------------------------------------------------- |
-| `\FastPHP\tools\Connection`                                         | PDO 连接池、事务、savepoint                                  |
-| `\FastPHP\tools\Query`                                              | 查询构造器                                                 |
-| `\FastPHP\tools\Database`                                           | 静态入口（`Database::table()` / `Database::transaction()`） |
-| `\FastPHP\tools\Model`                                              | 模型基类                                                  |
-| `\FastPHP\tools\Relation`                                           | 关联基类                                                  |
-| `\FastPHP\tools\HasOne` / `HasMany` / `BelongsTo` / `BelongsToMany` | 四种关联                                                  |
-| `\FastPHP\tools\Collection`                                         | 数据集                                                   |
-| `\FastPHP\tools\Request`                                            | 请求                                                    |
-| `\FastPHP\tools\Response`                                           | 响应                                                    |
-| `\FastPHP\tools\Validate`                                           | 验证器                                                   |
-| `\FastPHP\tools\page`                                               | 分页渲染                                                  |
-| `\FastPHP\tools\dataChecker`                                        | 1.x 表单检查器（保留）                                         |
-| `\FastPHP\tools\caches\*`                                           | file /redis/memcache 缓存                               |
+| `\fast\tools\Connection`                                         | PDO 连接池、事务、savepoint                                  |
+| `\fast\tools\Query`                                              | 查询构造器                                                 |
+| `\fast\tools\Database`                                           | 静态入口（`Database::table()` / `Database::transaction()`） |
+| `\fast\tools\Model`                                              | 模型基类                                                  |
+| `\fast\tools\Relation`                                           | 关联基类                                                  |
+| `\fast\tools\HasOne` / `HasMany` / `BelongsTo` / `BelongsToMany` | 四种关联                                                  |
+| `\fast\tools\Collection`                                         | 数据集                                                   |
+| `\fast\tools\Request`                                            | 请求                                                    |
+| `\fast\tools\Response`                                           | 响应                                                    |
+| `\fast\tools\Validate`                                           | 验证器                                                   |
+| `\fast\tools\page`                                               | 分页渲染                                                  |
+| `\fast\tools\dataChecker`                                        | 1.x 表单检查器（保留）                                         |
+| `\fast\tools\caches\*`                                           | file /redis/memcache 缓存                               |
 
 ## 代码风格建议
 
@@ -86,7 +86,7 @@ sidebar_position: 70
 
 
 
-* 控制器 `class Index extends Controller`（`controllers/index.php`）、模型 `class Article extends Model`（`models/article.php`）、验证器 `class User extends Validate`（`validators/user.php`）；类名与文件名一致，一律不加 `Controller` / `Model` / `Validate` 后缀
+* 控制器写 `namespace app\controller; class Index extends Base { }`（`app/controller/index.php`），模型写 `namespace app\model; class Article extends \fast\Model { }`（`app/model/article.php`），验证器写 `namespace app\validate; class User extends \fast\Validate { }`（`app/validate/user.php`）；类名与文件名一致，一律不加 `Controller` / `Model` / `Validate` 后缀
 
 * 方法名小驼峰 `getList()`
 

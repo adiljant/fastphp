@@ -15,6 +15,8 @@ sidebar_position: 14
 │   ├── db.php                数据库
 │   ├── cache.php             缓存
 │   ├── view.php              布局
+│   ├── session.php           session 前缀 / 自动开启
+│   ├── cookie.php            cookie 前缀 / 有效期 / 作用域
 │   ├── captcha.php           验证码
 │   ├── upload.php            上传
 │   ├── image.php             图片处理
@@ -28,27 +30,51 @@ sidebar_position: 14
 │   ├── index.php             入口三：接口
 │   └── app/
 │       └── config/
-├── app/                      入口一的应用目录
+├── app/                      入口一的应用目录（命名空间 app\*）
 │   ├── config/               本入口配置（覆盖全局 config/）
 │   │   ├── app.php
 │   │   └── db.php
 │   ├── router.php            自定义路由（FP_ROUTE = true 时生效）
-│   ├── controllers/          控制器
-│   ├── models/               模型（2.0 起优先从这里加载）
+│   ├── controller/           app\controller\*，入口控制器
+│   │   └── Base.php          app\controller\Base extends fast\Controller
+│   ├── model/                app\model\*，模型
+│   ├── validate/             app\validate\*，验证器
 │   ├── views/                模板
 │   ├── data/                 数据文件（博客示例文章）
 │   └── lang/                 语言包
-├── fastphp/                  框架核心（升级时整体替换即可）
-│   ├── FastPHP.php           基类 + 常量 + 启动
+├── fastphp/                  框架核心（升级时整体替换即可，命名空间 fast\*）
+│   ├── FastPHP.php           常量 + 启动 + 路由分发
 │   ├── functions.php         自动加载 + 助手函数
+│   ├── Controller.php        fast\Controller   控制器基类
+│   ├── Model.php             fast\Model        模型基类（extends fast\tools\Model）
+│   ├── Session.php           fast\Session      session 门面
+│   ├── Cookie.php            fast\Cookie       cookie 门面
+│   ├── Db.php                fast\Db           数据库门面
+│   ├── Cache.php             fast\Cache        缓存门面
 │   ├── create.php            应用骨架生成器
 │   ├── config.php            框架出厂默认（别改）
 │   ├── templates/            骨架模板（含 config/ 模板）
-│   ├── models/               框架自带模型目录
-│   └── tools/                2.0 工具层
+│   └── tools/                fast\tools\*      工具层（Validate、Request、Response、View、Image、Markdown…）
 ├── statics/                  静态资源
 └── sessions/                 session 文件（开启后自动创建）
 ```
+
+## 命名空间一览
+
+应用侧统一用 `app\*`，框架侧统一用 `fast\*`，和类文件所在目录一一对应：
+
+| 写法 | 文件位置 | 说明 |
+| --- | --- | --- |
+| `app\controller\Index` | `app/controller/index.php` | 入口控制器，`extends Base` |
+| `app\controller\Base` | `app/controller/Base.php` | 控制器父类，`extends fast\Controller` |
+| `app\model\Article` | `app/model/article.php` | 模型，`extends fast\Model` |
+| `app\validate\User` | `app/validate/user.php` | 验证器，`extends fast\Validate` |
+| `fast\Controller` | `fastphp/Controller.php` | 控制器基类 |
+| `fast\Model` | `fastphp/Model.php` | 模型基类 |
+| `fast\Session` `fast\Cookie` `fast\Db` `fast\Cache` | `fastphp/*.php` | 门面类，读 `config/` 下同名配置 |
+| `fast\tools\Validate` `fast\tools\Request` … | `fastphp/tools/*.php` | 全部工具类 |
+
+常用别名同样是 `fast\Xxx`：`fast\Validate`、`fast\Request`、`fast\Response`、`fast\View`、`fast\Image`、`fast\Captcha`、`fast\Markdown` 等，自动加载遇到顶层文件缺失时会回退到 `fast\tools\Xxx` 并注册别名，所以两种写法都能用。旧的 `FastPHP\tools\Xxx` 前缀仍然兼容，但新代码不要再写。
 
 ## 三个入口为什么能各用一套库
 

@@ -1,8 +1,9 @@
 <?php
+namespace app\controller;
 /**
  * 权限控制验证控制器（临时，仅用于 2.0 端到端测试）
  */
-class Acl extends Controller {
+class Acl extends Base {
 
 	// 自动鉴权：login / logout / form 放行，其余需要登录，admin 需要 admin.enter
 	protected $authRules = array(

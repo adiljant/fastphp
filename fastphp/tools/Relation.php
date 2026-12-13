@@ -7,7 +7,7 @@
  * 支持懒加载（$model->author）与预加载（Model::with('author')->select()）。
  * 预加载固定为 1 + N 条 SQL，与主表条数无关。
  */
-namespace FastPHP\tools;
+namespace fast\tools;
 
 abstract class Relation {
 

@@ -3,7 +3,7 @@
  * FastPHP 缓存类 [redis]
  * FastPHP 2.0
  */
-namespace FastPHP\tools\caches;
+namespace fast\tools\caches;
 
 class RedisCacher {
 

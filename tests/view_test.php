@@ -18,7 +18,7 @@ class FakeOwner {
 	public $view;
 
 	public function __construct($root){
-		$this->view = new \FastPHP\tools\View($root, 'dir', $this);
+		$this->view = new \fast\tools\View($root, 'dir', $this);
 	}
 	public function layout($name = null){
 		if(!is_null($name)){$this->view->setLayout($name);}

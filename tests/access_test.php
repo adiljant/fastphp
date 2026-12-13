@@ -4,11 +4,11 @@
  * 运行：php tests\access_test.php
  */
 define('FP_DS', DIRECTORY_SEPARATOR);
-$base = dirname(__DIR__).FP_DS.'FastPHP';
+$base = dirname(__DIR__).FP_DS.'fastphp';
 if(!class_exists('FastException')){class FastException extends \Exception{}}
 require $base.FP_DS.'tools'.FP_DS.'Access.php';
 
-use FastPHP\tools\Access;
+use fast\tools\Access;
 
 $_SESSION = array();
 
