@@ -45,8 +45,12 @@ sidebar_position: 14
 │   └── lang/                 语言包
 ├── fastphp/                  框架核心（升级时整体替换即可，命名空间 fast\*）
 │   ├── FastPHP.php           常量 + 启动 + 路由分发
-│   ├── functions.php         自动加载 + 助手函数
-│   ├── Controller.php        fast\Controller   控制器基类
+│   ├── functions.php         聚合入口（require bootstrap / autoload / helpers）
+│   ├── bootstrap.php         错误处理 + FastException
+│   ├── autoload.php          文件定位 + 类自动加载 + 验证器解析
+│   ├── helpers.php           全局助手函数（配置 / 路由 / DB / 会话 / 视图 …）
+│   ├── Controller.php        fast\Controller   控制器基类（组合 4 个 trait）
+│   ├── tools/traits/         Render / Respond / Cache / Guard 四组控制器能力
 │   ├── Model.php             fast\Model        模型基类（extends fast\tools\Model）
 │   ├── Session.php           fast\Session      session 门面
 │   ├── Cookie.php            fast\Cookie       cookie 门面
@@ -55,7 +59,7 @@ sidebar_position: 14
 │   ├── create.php            应用骨架生成器
 │   ├── config.php            框架出厂默认（别改）
 │   ├── templates/            骨架模板（含 config/ 模板）
-│   └── tools/                fast\tools\*      工具层（Validate、Request、Response、View、Image、Markdown…）
+│   └── tools/                fast\tools\*      工具层（Validate、Request、Response、View、Image、Markdown、Table…）
 ├── statics/                  静态资源
 └── sessions/                 session 文件（开启后自动创建）
 ```

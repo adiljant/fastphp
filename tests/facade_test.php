@@ -76,7 +76,7 @@ t('Cache delete', \fast\Cache::has($key) === false);
 t('Db 读配置 host', \fast\Db::getConfig('host') === '127.0.0.1');
 t('Db 读配置 prefix', \fast\Db::getTablePrefix() === 'fp_');
 t('Db 读取不存在的配置返回 null', \fast\Db::getConfig('nope') === null);
-t('Db 门面实例是 tools\Db', \fast\Db::name('article') instanceof \fast\tools\Db);
+t('Db 门面实例是 tools\Table', \fast\Db::name('article') instanceof \fast\tools\Table);
 
 // ---------- 顶层别名 ----------
 t('fast\Validate 可用', class_exists('fast\Validate'));

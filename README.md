@@ -4,7 +4,7 @@
 
 FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即路由 / 函数式助手 / 轻量」这些传统风格的前提下，按 ThinkPHP 的现代工程实践重写的一版。它不是 1.x 的补丁包，API 命名与基类都对齐了 ThinkPHP，旧别名一律不再提供。
 
-- 版本：2.0.0
+- 版本：2.1.0
 - 环境：PHP 7.3+（推荐 8.1+），只需 PDO 与对应数据库驱动，不需要 Composer
 - 官网：<https://fastphp.hawaskar.com>
 - GitHub：<https://github.com/adiljant/fastphp>
@@ -22,7 +22,7 @@ FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即�
 |---|---|---|
 | 连接 | `fast\tools\Connection` | 建连、预处理、事务、断线重连 |
 | 构造 | `fast\tools\Query` | 链式构造、条件 DSL、聚合、分页、`toSql()` |
-| 门面 | `fast\tools\Db` | `db('article')` 的落地实现，自动绑定连接 |
+| 门面 | `fast\tools\Table` | `db('article')` 的落地实现（查询实例），自动绑定连接 |
 | 模型 | `fast\tools\Model` | 业务语义：获取器、关联、软删除、事件…… |
 
 条件支持关联数组与运算符 DSL 混写，字段名走白名单，值全部走 PDO 预处理：

@@ -50,7 +50,7 @@ sidebar_position: 12
 app\controller\Index   →  app/controller/index.php    （首字母小写）
 app\model\Article      →  app/model/article.php       （全小写）
 app\validate\User      →  app/validate/user.php       （全小写）
-fast\tools\Db          →  fastphp/tools/Db.php
+fast\tools\Table       →  fastphp/tools/table.php
 ```
 
 也就是说：**文件名用小写，类名用大写驼峰**，这是 2.0 的统一写法，Linux 服务器上也不会因为大小写失配而 404。

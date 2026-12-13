@@ -5,29 +5,29 @@ sidebar_position: 11
 
 # 下载 FastPHP
 
-当前稳定版 **2.0.0**（2026-12-12）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
+当前稳定版 **2.1.0**（2026-12-13）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
 
 ## 1. 本地下载（立即可用）
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
-| [FastPHP-2.0.0-framework.zip](/download/FastPHP-2.0.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 153.1 KB / 87 个文件 |
-| [FastPHP-2.0.0-docs.zip](/download/FastPHP-2.0.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 约 350.1 KB |
+| [FastPHP-2.1.0-framework.zip](/download/FastPHP-2.1.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 157.8 KB / 94 个文件 |
+| [FastPHP-2.1.0-docs.zip](/download/FastPHP-2.1.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 约 350.2 KB |
 
 校验值（SHA256）：
 
 ```text
-0e19490ff1b44c93b8d693187ee842fb0a275a2b50f84167b80642495429b4fb
+5084f6f1b8fec825333f804d3b25c283be4c66bfd0796c15914576dfc5aac21e
 ```
 
 下载后核对：
 
 ```bash
 # Windows PowerShell
-Get-FileHash .\FastPHP-2.0.0-framework.zip -Algorithm SHA256
+Get-FileHash .\FastPHP-2.1.0-framework.zip -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 FastPHP-2.0.0-framework.zip
+shasum -a 256 FastPHP-2.1.0-framework.zip
 ```
 
 解压后就是这样：
@@ -66,9 +66,9 @@ composer require fastphp/fastphp
 
 ## 版本与要求
 
-| 项目 | 2.0.0 |
+| 项目 | 2.1.0 |
 | --- | --- |
-| 发布日期 | 2026-12-12 |
+| 发布日期 | 2026-12-13 |
 | PHP | >= 7.3，推荐 8.0+ |
 | 必需扩展 | 无；使用数据库需 `pdo_mysql` |
 | 可选扩展 | `mbstring`、`openssl`、`curl`、`fileinfo`、`gd`、`zip`、`exif`、`opcache` |

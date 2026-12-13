@@ -18,7 +18,7 @@ FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即�
 |---|---|---|
 | 连接 | `fast\tools\Connection` | 建连、预处理、事务、断线重连 |
 | 构造 | `fast\tools\Query` | 链式构造、条件 DSL、聚合、分页、`toSql()` |
-| 门面 | `fast\tools\Db` | `db('article')` 的落地实现，自动绑定连接 |
+| 门面 | `fast\tools\Table` | `db('article')` 的落地实现（查询实例），自动绑定连接 |
 | 模型 | `fast\tools\Model` | 业务语义：获取器、关联、软删除、事件…… |
 
 条件支持关联数组与运算符 DSL 混写，字段名走白名单，值全部走 PDO 预处理：

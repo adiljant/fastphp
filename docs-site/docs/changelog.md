@@ -10,7 +10,7 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
-## 2.1.0 — 未发布（2026-12-13 开发）
+## 2.1.0 — 2026-12-13
 
 生产硬化版本：不新增语法糖，只补上「上线前必须有的东西」。
 
@@ -26,6 +26,18 @@ sidebar_position: 73
 
 - `Cache::remember()` 增加防击穿锁：同一键同时只有一个进程回源，其余请求短等后复用结果，等待超时降级为阻塞抢锁（第 4 个参数 `$wait`，默认 2 秒）。
 - `tests/config_scaffold_test.php` 补齐 `FP_MODEL` 常量断言；`tests/middleware_test.php`、`tests/cache_test.php`、`tests/slow_sql_test.php` 新增。
+
+### 移除
+
+- 旧命名空间 `FastPHP\*` 的自动重定向与 `class_alias`（`FastPHP\tools\Xxx` 不再可用）。
+- 复数目录 `app/controllers`、`app/models`、`app/validators` 的查找路径，以及 `fastphp/models` 目录。
+- 验证器解析里 `XxxValidate` 后缀候选：类名一律不带后缀，`class User extends Validate` 就是终态。
+
+### 变更（架构）
+
+- `fast\tools\Db` 更名为 `fast\tools\Table`：`fast\Db` 是静态门面，`Table` 是 `db()` 返回的单表查询实例，两个名字不再混淆。
+- `functions.php`（971 行）拆为 `bootstrap.php` / `autoload.php` / `helpers.php`，原文件只保留聚合 `require`，对外行为不变。
+- `Controller.php`（434 行）拆为 4 个 trait：`fast\tools\traits\Render`（display/assign/fetch）、`Respond`（json/success/error/redirect…）、`Cache`（cache/clearCache…）、`Guard`（validate/request/鉴权），基类只留状态与初始化。
 
 ### 修复
 

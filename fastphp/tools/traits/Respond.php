@@ -1,0 +1,125 @@
+<?php
+/**
+ * 响应输出：JSON、列表、成功失败、跳转
+ * FastPHP 2.x · fast\Controller 的组成 trait
+ *
+ * 由 fast\Controller 通过 use 组合，不要在项目里直接 use 本 trait。
+ */
+namespace fast\tools\traits;
+
+trait Respond {
+
+	protected function json($data = null, $type = 'ok', $code = 200){
+		if(!headers_sent()){
+			http_response_code($code);
+			header('Content-Type: application/json; charset=utf-8');
+		}
+		halt(json_encode(array('status' => $type, 'data' => $data), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+	}
+	
+	// 获取数据列表
+
+	protected function dataList($everyPagerNum = 20, $fields = '*'){
+		if($this->order == null){$this->order = $this->tableKey.' desc';}
+		$arr = $this->db->page($everyPagerNum)->order($this->order)->select($fields);
+		$this->pager = $arr[1];
+		return $arr[0];
+	}
+	
+	// 利用 id 获取一条数据
+
+	protected function getDataById(){
+		if(empty($this->gets[0])){return null;}
+		return $this->db->where($this->tableKey .' = ?', array(intval($this->gets[0])))->find();
+	}
+	
+	// 获取一条数据并以默认值形式复制给对应表单元素
+
+	protected function getDefaultVal($exception = array()){
+		if(empty($this->gets[0])){return null;}
+		$data = $this->db->where($this->tableKey .' = ?', array(intval($this->gets[0])))->find();
+		if(empty($data)){return null;}
+		$jsonPreData = array();
+		if(!empty($exception) && !is_array($exception)){$exception = explode(',', $exception);}
+		foreach($data as $k => $v){
+			if(!in_array($k, $exception)){
+				$jsonPreData[$k] = $v;
+			}
+		}
+		$flags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+		echo '<script>$(function(){';
+		echo 'var dataobject = '.json_encode($jsonPreData, $flags).';';
+		foreach($data as $k => $v){
+			if(in_array($k, $exception)){continue;}
+			// 只允许合法字段名进入选择器，防止字段名闭合出脚本
+			if(!preg_match('/^[A-Za-z0-9_\-]+$/', $k)){continue;}
+			echo '$("input[name=\"'.$k.'\"]").val(dataobject['.json_encode($k).']);';
+		}
+		echo '});</script>';
+		return $data;
+	}
+	
+	// 跳转到应用首页
+
+	public function skipToIndex(){header('location:'.FP_SROOT); exit;}
+	
+	// 获取缓存对象
+
+	/**
+	 * 跳转
+	 */
+	public function redirect($url, $code = 302){
+		if(!headers_sent()){
+			http_response_code($code);
+			header('Location: '.$url);
+		}
+		exit;
+	}
+
+	/**
+	 * 成功返回：接口（FP_AUTO_DISPLAY = false / ajax / json）返回 JSON，页面返回提示页
+	 */
+	public function success($msg = '操作成功', $data = null, $url = null){
+		return $this->renderResult(0, $msg, $data, $url, 200);
+	}
+
+
+
+	/**
+	 * 失败返回
+	 */
+	public function error($msg = '操作失败', $url = null, $code = 500, $data = null){
+		return $this->renderResult(1, $msg, $data, $url, $code);
+	}
+	
+	// 统一结果输出
+	protected function renderResult($status, $msg, $data, $url, $code){
+		if(!headers_sent()){http_response_code($status === 0 ? 200 : (int)$code);}
+		$payload = array('code' => $status, 'msg' => $msg, 'data' => $data);
+		if(!is_null($url)){$payload['url'] = $url;}
+		if($this->wantsJson()){
+			if(!headers_sent()){header('Content-Type: application/json; charset=utf-8');}
+			halt(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+		}
+		$msgHtml = htmlspecialchars($msg, ENT_QUOTES, 'UTF-8');
+		$urlHtml = is_null($url) ? '' : htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+		echo '<!DOCTYPE html><html><head><meta charset="utf-8">';
+		if($urlHtml !== ''){echo '<meta http-equiv="refresh" content="2;url='.$urlHtml.'">';}
+		echo '<title>'.$msgHtml.'</title></head>';
+		echo '<body style="font-family:sans-serif;text-align:center;padding:80px 20px;color:#333;">';
+		echo '<h2>'.$msgHtml.'</h2>';
+		if($urlHtml !== ''){echo '<p><a href="'.$urlHtml.'">如果没有自动跳转，请点击这里</a></p>';}
+		echo '</body></html>';
+		exit;
+	}
+	
+	// 当前请求是否期望 JSON
+
+	protected function wantsJson(){
+		if(defined('FP_AUTO_DISPLAY') && !FP_AUTO_DISPLAY){return true;}
+		if(!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest'){return true;}
+		if(isset($_SERVER['HTTP_ACCEPT']) && stripos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false){return true;}
+		if(isset($_SERVER['CONTENT_TYPE']) && stripos($_SERVER['CONTENT_TYPE'], 'application/json') !== false){return true;}
+		return false;
+	}
+}
