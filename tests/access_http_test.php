@@ -1,9 +1,20 @@
 <?php
 /**
- * 权限控制 HTTP 端到端测试（需要 Nginx 8088 站点已启动）
- * 运行：php tests\access_http_test.php
+ * 权限控制 HTTP 端到端测试
+ * 需要站点已启动且根目录指向 public/。
+ *
+ * 默认依次探测：FP_TEST_BASE 环境变量 → http://testframework.com → http://127.0.0.1:8088
+ * 例：$env:FP_TEST_BASE='http://testframework.com'; php tests\access_http_test.php
  */
-$base    = 'http://127.0.0.1:8088/index.php?pathInfo=';
+$bases   = array();
+$envBase = getenv('FP_TEST_BASE');
+if ($envBase !== false && $envBase !== '') {
+    $bases[] = (strpos($envBase, 'pathInfo=') !== false) ? $envBase : rtrim($envBase, '/') . '/index.php?pathInfo=';
+}
+$bases[] = 'http://testframework.com/index.php?pathInfo=';
+$bases[] = 'http://127.0.0.1:8088/index.php?pathInfo=';
+$bases[] = 'http://127.0.0.1:8088/public/index.php?pathInfo=';
+$base    = $bases[0];
 $cookies = array();
 
 // 没有 curl 扩展或站点未启动时跳过（CI 里不会因此变红）
@@ -11,10 +22,8 @@ if (!function_exists('curl_init')) {
     echo "SKIP：缺少 curl 扩展，跳过 HTTP 端到端测试\n";
     exit(0);
 }
-// 8088 站点的根目录应该指向项目根的 public/；旧配置指向项目根时，前面补 public/ 也能用
 $probeOk = false;
-foreach (array('http://127.0.0.1:8088/index.php?pathInfo=',
-               'http://127.0.0.1:8088/public/index.php?pathInfo=') as $cand) {
+foreach ($bases as $cand) {
     $probe = @curl_init($cand . 'index');
     if ($probe === false) { continue; }
     curl_setopt($probe, CURLOPT_RETURNTRANSFER, true);
@@ -28,7 +37,7 @@ foreach (array('http://127.0.0.1:8088/index.php?pathInfo=',
     }
 }
 if (!$probeOk) {
-    echo "SKIP：8088 站点未以 public/ 为站点根（或未启动），跳过 HTTP 端到端测试\n";
+    echo "SKIP：未找到以 public/ 为根目录的站点（testframework.com / 127.0.0.1:8088 都没响应，或站点根不对），跳过 HTTP 端到端测试\n";
     exit(0);
 }
 $pass    = 0;

@@ -48,6 +48,7 @@ t('app.php 含 middleware.global 段', isset($appGen['middleware']['global']));
 
 $drift = array();
 foreach (glob($fpRoot . '/config/*.php') as $cf) {
+    if (basename($cf) === 'db.local.php') { continue; }   // 本机凭据文件，不属于模板对照范围
     $tpl = $fpRoot . '/fastphp/templates/config/' . basename($cf);
     if (!is_file($tpl)) { $drift[] = basename($cf); continue; }
     $ka = array_keys((array)include $cf);

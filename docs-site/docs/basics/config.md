@@ -157,6 +157,21 @@ return array(
 );
 ```
 
+**本机凭据不要进仓库**：把真实账号密码写在同目录的 `db.local.php`（已在 `.gitignore`），框架加载时会自动合并覆盖：
+
+```php
+<?php
+// config/db.local.php   —— 只写要覆盖的键
+return array(
+	'user'    => 'testframework_com',
+	'pwd'     => 'testframework_com',
+	'dbname'  => 'testframework_com',
+	'charset' => 'utf8mb4',
+);
+```
+
+这样仓库里的 `config/db.php` 永远保持模板值，发行包里也不会带你的数据库密码。
+
 ### 缓存 `config/cache.php`
 
 ```php

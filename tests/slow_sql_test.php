@@ -1,5 +1,12 @@
 <?php
-// 慢 SQL 日志自检（需要 MySQL 3307 测试实例）
+/**
+ * 慢 SQL 日志自检
+ *
+ * 默认连 MySQL 127.0.0.1:3307（CI 用测试实例，连不上自动 SKIP）；
+ * 本地有可用库时用环境变量覆盖：
+ *   FP_TEST_DB_PORT / FP_TEST_DB_HOST / FP_TEST_DB_USER / FP_TEST_DB_PWD / FP_TEST_DB_NAME
+ * 例：$env:FP_TEST_DB_PORT=3306; $env:FP_TEST_DB_USER='testframework_com'; ...
+ */
 define('FP_SHOWERROR', false);
 define('FP_DEBUG', false);
 $fpRoot = dirname(__DIR__);
@@ -16,6 +23,11 @@ function t($name, $cond){
     if($cond){echo "[ OK ] $name\n";$pass++;}else{echo "[FAIL] $name\n";$fail++;}
 }
 
+function env_or($key, $default){
+    $v = getenv($key);
+    return ($v === false || $v === '') ? $default : $v;
+}
+
 $logFile = $fpRoot . '/storage/logs/slow.log';
 @unlink($logFile);
 $dir = dirname($logFile);
@@ -23,18 +35,25 @@ if(!is_dir($dir)){mkdir($dir, 0777, true);}
 
 $conf = array(
     'databaseType' => 'mysql',
-    'host'         => '127.0.0.1',
-    'port'         => 3307,
-    'user'         => 'root',
-    'pwd'          => '',
-    'dbname'       => 'fastphp_test',
+    'host'         => env_or('FP_TEST_DB_HOST', '127.0.0.1'),
+    'port'         => (int)env_or('FP_TEST_DB_PORT', 3307),
+    'user'         => env_or('FP_TEST_DB_USER', 'root'),
+    'pwd'          => env_or('FP_TEST_DB_PWD', ''),
+    'dbname'       => env_or('FP_TEST_DB_NAME', 'fastphp_test'),
     'charset'      => 'utf8mb4',
-    'pre'          => 'fp_',
+    'pre'          => '',
     'slowSql'      => 100
 );
-$conn = \fast\tools\Connection::getInstance($conf, 'slowtest');
-$conn->query('SELECT SLEEP(0.3)');
-$conn->query('SELECT 1');
+
+try {
+    $conn = \fast\tools\Connection::getInstance($conf, 'slowtest');
+    $conn->query('SELECT SLEEP(0.3)');
+    $conn->query('SELECT 1');
+} catch (\Throwable $e) {
+    echo "SKIP：MySQL 测试实例不可用（" . $e->getMessage() . "），跳过慢 SQL 测试\n";
+    @unlink($logFile);
+    exit(0);
+}
 
 t('慢 SQL 已落盘', is_file($logFile));
 $log = is_file($logFile) ? file_get_contents($logFile) : '';
