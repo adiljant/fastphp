@@ -127,7 +127,7 @@ class Article extends Controller { }
 class Article extends Model { }
 
 // app/validate/article.php  —— 与模型同名时用命名空间隔离
-namespace app\validators;
+namespace app\validate;
 class Article extends \fast\tools\Validate { }
 ```
 

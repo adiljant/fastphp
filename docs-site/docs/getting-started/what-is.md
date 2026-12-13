@@ -86,7 +86,7 @@ fast\tools\Table       →  fastphp/tools/table.php
 | --- | ----------------------------- | ---------------------------------------------------- | --------------------------------------- |
 | 控制器 | `app/controller/article.php` | `class Article extends Controller`                   | URL `?pathInfo=article/index`           |
 | 模型  | `app/model/article.php`      | `class Article extends Model`                        | `model('article')` / `model('Article')` |
-| 验证器 | `app/validate/article.php`  | `class Article extends Validate`（同名模型时加 `namespace`） | `$this->validate('article')`            |
+| 验证器 | `app/validate/article.php`  | `class Article extends Validate`（同名模型时加 `namespace`） | `$this->validate($data, 'Article')` |
 
 路由按「文件名 → 类名驼峰」解析，取模型只写 `model('article')`，类名上不带后缀。
 
@@ -94,14 +94,14 @@ fast\tools\Table       →  fastphp/tools/table.php
 
 验证器的类名同样等于文件名（`app/validate/user.php` → `class User`），有三种组织方式，按项目情况选一种。
 
-**写法一（推荐；项目里有同名模型时必须用）**：文件顶部写 `namespace app\validators;`
+**写法一（推荐；项目里有同名模型时必须用）**：文件顶部写 `namespace app\validate;`
 
 
 
 ```php
 <?php
 // app/validate/user.php
-namespace app\validators;
+namespace app\validate;
 class User extends \fast\tools\Validate{
     protected $rule = array(
         'nickname' => 'require|length:2,20',
@@ -112,7 +112,7 @@ class User extends \fast\tools\Validate{
 }
 ```
 
-`namespace` 让 `app\validators\User` 和模型 `User` 变成两个不同的类，互不干扰 —— ThinkPHP 的 `app\validate\User` 就是这么做的。
+`namespace` 让 `app\validate\User` 和模型 `User` 变成两个不同的类，互不干扰 —— ThinkPHP 的 `app\validate\User` 就是这么做的。
 
 **写法二（项目里没有同名模型时）**：直接用全局类名，继承框架提供的全局别名 `Validate`
 
@@ -145,13 +145,13 @@ return $v;
 
 
 ```php
-$v = $this->validate('user');             // 全部规则
-$v = $this->validate('user', 'edit');      // edit 场景
-$v = validate('app\validators\User');    // 传全名也可以
+$v = $this->validate($data, 'User');       // 全部规则，失败抛 ValidateException
+$v = $this->validate($data, 'User.edit');  // 使用 edit 场景
+$v = validate('User');                     // 全局函数直接取验证器实例
 if(!$v->check($data)){ echo $v->getError(); }
 ```
 
-**同名保护**：如果验证器文件写了全局类名（没 `namespace`）而项目里已有同名模型，框架会在 `include` 之前抛 `FastException`，提示加 `namespace app\validators;`，不会出现白屏的「Cannot declare class」。
+**同名保护**：如果验证器文件写了全局类名（没 `namespace`）而项目里已有同名模型，框架会在 `include` 之前抛 `FastException`，提示加 `namespace app\validate;`，不会出现白屏的「Cannot declare class」。
 
 **新写代码的建议**
 

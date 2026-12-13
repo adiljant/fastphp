@@ -146,7 +146,7 @@
 | --- | ----------------------------- | ---------------------------------------------------- | --------------------------------------- |
 | 控制器 | `app/controller/article.php` | `class Article extends Controller`                   | URL `?pathInfo=article/index`           |
 | 模型  | `app/model/article.php`      | `class Article extends Model`                        | `model('article')` / `model('Article')` |
-| 验证器 | `app/validate/article.php`  | `class Article extends Validate`（同名模型时加 `namespace`） | `$this->validate('article')`            |
+| 验证器 | `app/validate/article.php`  | `class Article extends Validate`（同名模型时加 `namespace`） | `$this->validate($data, 'Article')` |
 
 路由按「文件名 → 类名驼峰」解析，取模型只写 `model('article')`，类名上不带后缀。
 
@@ -205,9 +205,9 @@ return $v;
 
 
 ```php
-$v = $this->validate('user');             // 全部规则
-$v = $this->validate('user', 'edit');      // edit 场景
-$v = validate('app\validate\User');    // 传全名也可以
+$v = $this->validate($data, 'User');       // 全部规则，失败抛 ValidateException
+$v = $this->validate($data, 'User.edit');  // 使用 edit 场景
+$v = validate('User');                     // 全局函数直接取验证器实例
 if(!$v->check($data)){ echo $v->getError(); }
 ```
 

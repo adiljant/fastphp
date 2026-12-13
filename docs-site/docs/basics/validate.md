@@ -472,7 +472,7 @@ class Article extends Controller
 ```php
 <?php
 // 文件：app/validate/article.php
-namespace app\validators;
+namespace app\validate;
 
 class Article extends \fast\tools\Validate
 {
