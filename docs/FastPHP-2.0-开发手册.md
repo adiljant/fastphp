@@ -260,7 +260,7 @@ use app\model\User;
 
 `fast\Validate` / `fast\Request` / `fast\Response` / `fast\View` 这类顶层别名，自动加载在顶层找不到文件时会回退 `fast\tools\Xxx` 并注册别名，不需要自己写门面文件。
 
-旧的 `FastPHP\tools\Xxx` 前缀仍然兼容，但新代码不要再写；`class article_model` 这种下划线类名同样不建议。
+旧的 `FastPHP\tools\Xxx` 前缀已在 2.1 移除；`class article_model` 这种下划线类名同样不建议。
 
 
 

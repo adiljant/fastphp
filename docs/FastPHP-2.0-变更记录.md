@@ -299,7 +299,7 @@ class Article extends Controller {
 
 1. 顶层别名：`fast\Validate`、`fast\Request`、`fast\Response`、`fast\View`、`fast\Image`、`fast\Captcha`、`fast\Markdown`、`fast\Upload` 不需要单独建文件，自动加载在顶层缺失时回退 `fast\tools\Xxx` 并 `class_alias`。
 2. `app\controller\Base` 让「控制器父类」可以放项目钩子（登录校验、统一返回格式），业务控制器统一 `extends Base`。
-3. 旧 `FastPHP\tools\Xxx` 前缀、旧复数目录 `controllers` / `models` / `validators` 在自动加载里保留映射，老代码可直接跑；新代码按新写法。
+3. 旧 `FastPHP\tools\Xxx` 前缀、旧复数目录 `controllers` / `models` / `validators` 在自动加载里保留映射，老代码可直接跑；新代码按新写法。（该兼容层已在 2.1.0 移除）
 4. 门面类四个：`fast\Session`（`config/session.php`）、`fast\Cookie`（`config/cookie.php`）、`fast\Cache`（`config/cache.php`）、`fast\Db`（`config/db.php`），静态调用、读 `sc()` 三层配置；`Session::flash()` 写入的数据在 `get()` 读到后自动清除。
 5. `create_app()` 生成全局配置模板 11 个（新增 `session.php`、`cookie.php`）；`config_scaffold_test` 断言同步为 11。
 

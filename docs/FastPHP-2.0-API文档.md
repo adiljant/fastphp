@@ -114,7 +114,7 @@ class Index extends Base{
 | `fast\Session` / `fast\Cookie` / `fast\Db` / `fast\Cache` | `fastphp/` | 门面类 |
 | `fast\tools\*` | `fastphp/tools/` | 全部工具类 |
 
-`fast\Validate`、`fast\Request`、`fast\Response`、`fast\View`、`fast\Image` 等顶层别名由自动加载回退到 `fast\tools\Xxx` 并注册，无需额外文件；旧 `FastPHP\tools\Xxx` 前缀仍兼容。
+`fast\Validate`、`fast\Request`、`fast\Response`、`fast\View`、`fast\Image` 等顶层别名由自动加载回退到 `fast\tools\Xxx` 并注册，无需额外文件；旧 `FastPHP\tools\Xxx` 前缀已在 2.1 移除，必须写 `fast\tools\Xxx` 或顶层别名 `fast\Xxx`。
 
 **FP_PATH 的变化（重要）**：1.x 里 `FP_PATH` 默认是 `'./app'`，依赖 `chdir`；2.0 改为按**入口文件所在目录**推导：
 
