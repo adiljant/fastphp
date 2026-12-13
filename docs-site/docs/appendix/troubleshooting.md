@@ -7,7 +7,7 @@ sidebar_position: 71
 
 
 
-1. 入口里把 `FP_DEBUG`、`FP_SHOWERROR` 设为 `true`
+1. 入口里写 `define('FP_ENV', 'development')`，等价于同时打开 `FP_DEBUG` 与 `FP_SHOWERROR`
 
 2. 看 `php -l` 是否有语法错误
 
@@ -165,7 +165,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 ## 页面底部 trace 面板挡内容
 
-上线前 `FP_DEBUG` 关掉即可；或者控制器里 `public $trace = false;`。
+上线把 `FP_ENV` 设为 `production` 即可；或者控制器里 `public $trace = false;`。
 
 ## 升级后老页面报「必须继承自 controller」
 

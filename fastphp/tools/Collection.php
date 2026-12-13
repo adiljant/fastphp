@@ -1,7 +1,7 @@
 <?php
 /**
  * 数据集
- * FastPHP 2.0
+ * FastPHP 2.x
  *
  * 模型查询返回的对象集合，可当数组用（foreach / count / $list[0]），也提供链式方法。
  */

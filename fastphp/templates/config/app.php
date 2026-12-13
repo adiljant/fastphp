@@ -11,4 +11,15 @@ return array(
 
 	// 允许使用的缓存驱动
 	'allowCacheType' => array('file', 'memcache', 'redis'),
+	// 中间件（全局 / 按控制器分组 / 按控制器.方法）
+	'middleware' => array(
+		// 全局中间件：所有请求都跑
+		'global' => array(
+			'app\middleware\Debug'
+		),
+		// 按控制器分组：'admin' => array('app\middleware\AdminAuth')
+		'group'  => array(),
+		// 按控制器/方法：'article/edit' => array('app\middleware\Login')
+		'route'  => array()
+	)
 );

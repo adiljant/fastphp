@@ -1,7 +1,7 @@
 <?php
 /**
  * 请求对象
- * FastPHP 2.0
+ * FastPHP 2.x
  *
  * 统一接收 GET / POST / JSON / 路由参数，避免在控制器里直接摸 $_POST、$_GET。
  */

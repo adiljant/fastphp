@@ -127,7 +127,7 @@ define('FP_PATH', __DIR__.'/app');   // 入口里先定义就优先生效
 
 ```php
 <?php
-define('FP_DEBUG',        false);
+define('FP_ENV',          'production');
 define('FP_AUTO_DISPLAY', false);   // 不找模板，方法里直接输出 JSON
 include '../fastphp/FastPHP.php';
 ```

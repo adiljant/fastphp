@@ -1,7 +1,7 @@
 <?php
 /**
  * Table —— 单表查询对象（Query 的具名子类）
- * FastPHP 2.0
+ * FastPHP 2.x
  *
  * db('article') 实际就是 new Table(配置, 'article', 'db')，
  * 它继承 Query，所以链式方法全部可用，且返回的仍是 Db 实例。

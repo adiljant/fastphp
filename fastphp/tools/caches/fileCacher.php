@@ -1,7 +1,7 @@
 <?php
 /**
  * 文件型缓存
- * FastPHP 2.0
+ * FastPHP 2.x
  *
  * 2.0 修复：原子写入（临时文件 + rename）、base64 承载数据（避免 heredoc 被内容截断）、
  * 过期文件自动清理。

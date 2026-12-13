@@ -1,4 +1,4 @@
-# FastPHP 2.0 完整开发手册
+# FastPHP 2.x 完整开发手册
 
 > 版本：2.0.0
 > 适用：PHP 7.3 ~ 8.2（已在 7.3.4 / 8.0.2 / 8.2.9 实测）
@@ -97,7 +97,7 @@
 | 函数       | 全小写 + 下划线 | `get_client_ip`、`find_file`、`set_session`      | `getClientIp`、`GetClientIp`   |
 | 方法       | 驼峰，首字母小写  | `getUserName`、`paginate`、`withCount`                   | `GetUserName`、`get_user_name` |
 | 属性       | 驼峰，首字母小写  | `tableName`、`instance`、`cacher`                        | `TableName`、`table_name`      |
-| 常量       | 全大写 + 下划线 | `FP_PATH`、`FP_DS`、`FP_DEBUG`                           | `myPath`                      |
+| 常量       | 全大写 + 下划线 | `FP_PATH`、`FP_DS`、`FP_ENV`                           | `myPath`                      |
 | 魔术方法     | 双下划线开头    | `__construct`、`__call`、`__get`、`__autoload`            | `_construct`                  |
 | 数据表 / 字段 | 小写 + 下划线  | `fp_article`、`create_time`                             | `MyArticle`、`createTime`      |
 
@@ -319,8 +319,7 @@ composer require fastphp/fastphp
 
 ```php
 <?php
-define('FP_DEBUG',     true);   // 开发期开，上线关
-define('FP_SHOWERROR', true);   // 开发期开，上线关
+define('FP_ENV',       'development');  // 开发期；上线改 'production'
 define('FP_VIEW_TYPE', 'dir');  // 模板用目录形式：views/控制器/方法.php
 include 'fastphp/FastPHP.php';
 ```
@@ -493,7 +492,7 @@ define('FP_PATH', __DIR__.'/app');   // 入口里先定义就优先生效
 
 ```php
 <?php
-define('FP_DEBUG',        false);
+define('FP_ENV',          'production');
 define('FP_AUTO_DISPLAY', false);   // 不找模板，方法里直接输出 JSON
 include '../fastphp/FastPHP.php';
 ```
@@ -709,8 +708,7 @@ return array('quality' => 90, 'font' => null);
 
 ```php
 <?php
-define('FP_DEBUG',        TRUE);
-define('FP_SHOWERROR',    TRUE);
+define('FP_ENV',          'development');
 define('FP_VIEW_TYPE',    'dir');
 define('FP_ROUTE',        FALSE);
 define('FP_AUTO_DISPLAY', TRUE);
@@ -1210,7 +1208,7 @@ print_r($q->getBindings()); // 绑定值
 print_r($GLOBALS['sql_log']);
 ```
 
-开发期把 `FP_DEBUG`、`FP_SHOWERROR` 打开，页面底部会出现 trace 面板，列出 SQL、耗时、内存。
+开发期把 `FP_ENV` 设为 `development`，页面底部会出现 trace 面板，列出 SQL、耗时、内存。
 
 
 
@@ -2237,7 +2235,7 @@ $this->json(array('html' => $html));
 
 ## 12. 验证器 Validate
 
-验证器负责在数据进入业务逻辑前做一次检查：字段是否必填、格式对不对、两次密码是否一致、表单令牌是否有效。FastPHP 2.0 的验证器按 ThinkPHP 的组织方式实现，写法、命名、报错口径都能直接对上。
+验证器负责在数据进入业务逻辑前做一次检查：字段是否必填、格式对不对、两次密码是否一致、表单令牌是否有效。FastPHP 的验证器按 ThinkPHP 的组织方式实现，写法、命名、报错口径都能直接对上。
 
 ### 12.1 验证器
 
@@ -3864,7 +3862,7 @@ ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 
 
 
-* [ ] `FP_DEBUG`、`FP_SHOWERROR` 设为 `false`
+* [ ] `FP_ENV` 设为 `production`（调试与错误详情会一起关闭，异常只进日志）
 
 * [ ] `config/db.php`（或应用 `app/config/db.php`）里的数据库账号改成最小权限账号（不要用 root）
 
@@ -4098,7 +4096,7 @@ db('article')->alias('a')->leftJoin('user u', 'a.user_id = u.id')->where('a.id',
 
 
 
-1. 入口里把 `FP_DEBUG`、`FP_SHOWERROR` 设为 `true`
+1. 入口里写 `define('FP_ENV', 'development')`，开发模式会把错误显示出来
 
 2. 看 `php -l` 是否有语法错误
 
@@ -4256,7 +4254,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 ### 21.19 页面底部 trace 面板挡内容
 
-上线前 `FP_DEBUG` 关掉即可；或者控制器里 `public $trace = false;`。
+上线把 `FP_ENV` 设为 `production` 即可；或者控制器里 `public $trace = false;`。
 
 ### 21.20 升级后老页面报「必须继承自 controller」
 
@@ -4302,9 +4300,10 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.0.0`       | 框架版本                          |
-| `FP_DEBUG`         | `false`       | 调试模式（trace 面板）                |
-| `FP_SHOWERROR`     | `false`       | 是否显示错误详情                      |
+| `FP_VERSION`       | `2.1.1`       | 框架版本                          |
+| `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
+| `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
+| `FP_SHOWERROR`     | 由 `FP_ENV` 推导 | 是否显示错误详情，显式 define 可覆盖 |
 | `FP_VIEW_TYPE`     | `file`        | `file` / `dir` 模板布局           |
 | `FP_AUTO_DISPLAY`  | `true`        | 方法结束后是否自动渲染模板                 |
 | `FP_ROUTE`         | `false`       | 是否启用 `app/router.php`         |

@@ -1,7 +1,7 @@
 <?php
 /**
  * 权限控制
- * FastPHP 2.0
+ * FastPHP 2.x
  *
  * 参考 Typecho 的 Typecho_Access 设计思路重写：
  *   登录检查  checkLogin()

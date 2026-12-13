@@ -36,7 +36,7 @@ class Blog extends Base{
 		usort($posts, function($a, $b){
 			return strcmp($a['date'], $b['date']) * -1;
 		});
-		$this->assign('title', '博客 · FastPHP 2.0');
+		$this->assign('title', '博客 · FastPHP '.FP_VERSION);
 		$this->assign('posts', $posts);
 	}
 

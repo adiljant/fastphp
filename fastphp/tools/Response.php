@@ -1,7 +1,7 @@
 <?php
 /**
  * 响应对象
- * FastPHP 2.0
+ * FastPHP 2.x
  *
  * 统一 Content-Type、状态码、JSON 编码选项，避免每个接口手写 header + exit。
  */

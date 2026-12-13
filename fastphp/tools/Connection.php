@@ -1,7 +1,7 @@
 <?php
 /**
  * 数据库连接（PDO 封装）
- * FastPHP 2.0
+ * FastPHP 2.x
  *
  * 职责：只负责连接、执行、事务、SQL 日志。
  * 不负责 SQL 拼装（交给 Query），不负责表映射（交给 Model）。

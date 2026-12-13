@@ -1,5 +1,5 @@
 ---
-title: FastPHP 2.0 是什么
+title: FastPHP 是什么
 sidebar_position: 12
 ---
 
@@ -36,7 +36,7 @@ sidebar_position: 12
 | 函数       | 全小写 + 下划线 | `get_client_ip`、`find_file`、`set_session`      | `getClientIp`、`GetClientIp`   |
 | 方法       | 驼峰，首字母小写  | `getUserName`、`paginate`、`withCount`                   | `GetUserName`、`get_user_name` |
 | 属性       | 驼峰，首字母小写  | `tableName`、`instance`、`cacher`                        | `TableName`、`table_name`      |
-| 常量       | 全大写 + 下划线 | `FP_PATH`、`FP_DS`、`FP_DEBUG`                           | `pgPath`                      |
+| 常量       | 全大写 + 下划线 | `FP_PATH`、`FP_DS`、`FP_ENV`                           | `pgPath`                      |
 | 魔术方法     | 双下划线开头    | `__construct`、`__call`、`__get`、`__autoload`            | `_construct`                  |
 | 数据表 / 字段 | 小写 + 下划线  | `fp_article`、`create_time`                             | `pgArticle`、`createTime`      |
 

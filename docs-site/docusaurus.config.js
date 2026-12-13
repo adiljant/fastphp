@@ -121,7 +121,7 @@ const config = {
             ],
           },
         ],
-        copyright: `Copyright © ${new Date().getFullYear()} adiljan · FastPHP 2.0 · Apache-2.0`,
+        copyright: `Copyright © ${new Date().getFullYear()} adiljan · FastPHP · Apache-2.0`,
       },
       prism: {
         theme: themes.github,

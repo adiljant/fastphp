@@ -1,7 +1,7 @@
 <?php
 /**
  * FastPHP 缓存类 [redis]
- * FastPHP 2.0
+ * FastPHP 2.x
  */
 namespace fast\tools\caches;
 

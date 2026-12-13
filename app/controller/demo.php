@@ -1,7 +1,7 @@
 <?php
 namespace app\controller;
 /*
- * FastPHP 2.0 示例控制器
+ * FastPHP 2.x 示例控制器
  * 控制器统一继承 Controller，类名与文件名一致、不带 Controller 后缀
  *
  * 访问：
@@ -19,7 +19,7 @@ class Demo extends Base{
 
 	public function index(){
 		// 模板变量：模板里用 $this->title 取值
-		$this->assign('title', 'FastPHP 2.0');
+		$this->assign('title', 'FastPHP '.FP_VERSION);
 		$this->assign(array(
 			'version'    => FP_VERSION,
 			'baseClass'  => get_parent_class($this),

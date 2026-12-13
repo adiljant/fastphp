@@ -39,6 +39,23 @@ t('生成 captcha.php', is_file($confDir . '/captcha.php'));
 t('生成文件数 = 模板数', count(glob($confDir . '/*.php')) === count(glob('D:/phpgrace/fastphp/templates/config/*.php')));
 t('生成 log.php', is_file($confDir . '/log.php'));
 
+$md = include $confDir . '/markdown.php';
+t('markdown.php 挂在 markdown 键下（Markdown 读 sc(markdown)）', isset($md['markdown']) && is_array($md['markdown']) && array_key_exists('allowHtml', $md['markdown']));
+
+$appGen = include $confDir . '/app.php';
+t('app.php 含 middleware.global 段', isset($appGen['middleware']['global']));
+
+$drift = array();
+foreach (glob('D:/phpgrace/config/*.php') as $cf) {
+    $tpl = 'D:/phpgrace/fastphp/templates/config/' . basename($cf);
+    if (!is_file($tpl)) { $drift[] = basename($cf); continue; }
+    $ka = array_keys((array)include $cf);
+    $kb = array_keys((array)include $tpl);
+    sort($ka); sort($kb);
+    if ($ka !== $kb) { $drift[] = basename($cf); }
+}
+t('模板与仓库 config 顶层键一致', count($drift) === 0);
+
 // 已存在的值不被覆盖
 file_put_contents($confDir . '/db.php', "<?php return array('host' => 'myhost');");
 init_config();

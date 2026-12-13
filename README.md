@@ -199,4 +199,4 @@ php tests/access_test.php          # 权限控制
 
 ## 关于
 
-FastPHP 由 adiljan（1394025288@qq.com）创建，官网 <https://fastphp.hawaskar.com>。2.0 在 phpGrace 1.2.2 的基础上重写，保留原有的传统风格与 Apache-2.0 许可。
+FastPHP 由 adiljan（1394025288@qq.com）创建，官网 <https://fastphp.hawaskar.com>。2.x 在 1.x（1.2.2）的基础上重写，保留原有的传统风格与 Apache-2.0 许可。

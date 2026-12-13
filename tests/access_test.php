@@ -1,6 +1,6 @@
 <?php
 /**
- * FastPHP 2.0 权限控制单元测试（不依赖数据库、不依赖 web 环境）
+ * FastPHP 2.x 权限控制单元测试（不依赖数据库、不依赖 web 环境）
  * 运行：php tests\access_test.php
  */
 define('FP_DS', DIRECTORY_SEPARATOR);

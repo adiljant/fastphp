@@ -1,7 +1,7 @@
 <?php
 /**
  * 数据库入口（门面）
- * FastPHP 2.0
+ * FastPHP 2.x
  */
 namespace fast\tools;
 

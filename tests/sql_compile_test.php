@@ -1,6 +1,6 @@
 <?php
 /**
- * FastPHP 2.0 离线 SQL 编译测试
+ * FastPHP 2.x 离线 SQL 编译测试
  * 不连接数据库，只验证 Query 生成 SQL 与绑定参数是否正确。
  * 运行：php tests\sql_compile_test.php
  */

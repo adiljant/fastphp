@@ -1,7 +1,7 @@
 <?php
 namespace app\controller;
 /**
- * FastPHP 2.0 站点自检
+ * FastPHP 2.x 站点自检
  * 访问：/index.php?pathInfo=selftest        HTML 报告
  *      /index.php?pathInfo=selftest/api    JSON 报告
  *
@@ -1058,7 +1058,7 @@ class Selftest extends Base {
 		}
 		$html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
 			.'<meta name="viewport" content="width=device-width,initial-scale=1">'
-			.'<title>FastPHP 2.0 站点自检</title><style>'
+			.'<title>FastPHP '.FP_VERSION.' 站点自检</title><style>'
 			.'body{margin:0;padding:28px;background:#f6f7f9;color:#1f2328;font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;}'
 			.'h1{font-size:20px;margin:0 0 6px;}'
 			.'.sub{color:#6b7280;margin-bottom:18px;font-size:13px;}'
@@ -1075,7 +1075,7 @@ class Selftest extends Base {
 			.'td.ex{color:#b42318;font-family:Consolas,monospace;font-size:12px;}'
 			.'.foot{margin-top:16px;color:#6b7280;font-size:12px;}'
 			.'</style></head><body>'
-			.'<h1>FastPHP 2.0 站点自检</h1>'
+			.'<h1>FastPHP '.FP_VERSION.' 站点自检</h1>'
 			.'<div class="sub">PHP '.PHP_VERSION.' · 数据库 '.e(sc('db', 'dbname')).' · '.date('Y-m-d H:i:s').'</div>'
 			.'<div class="cards">'
 			.'<div class="card '.($allOk ? 'ok' : 'no').'"><b>'.($allOk ? '全部通过' : '存在失败').'</b><span>总体结果</span></div>'

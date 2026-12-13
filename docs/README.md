@@ -1,4 +1,4 @@
-# FastPHP 2.0
+# FastPHP 2.x
 
 **轻快的实力派 · 零依赖 PHP MVC 框架**
 

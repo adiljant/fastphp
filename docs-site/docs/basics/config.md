@@ -241,8 +241,7 @@ return array(
 ```php
 <?php
 // index.php
-define('FP_DEBUG',        TRUE);    // 调试模式：trace 面板 + 详细错误
-define('FP_SHOWERROR',    TRUE);    // 显示错误详情（生产环境务必 false）
+define('FP_ENV',          'development');  // 开发期；上线改 'production'，调试与报错一起关
 define('FP_VIEW_TYPE',    'dir');   // 视图用目录形式 views/控制器/方法.php
 define('FP_ROUTE',        FALSE);   // 是否启用 app/router.php 自定义路由
 define('FP_AUTO_DISPLAY', TRUE);    // 方法结束后自动渲染模板，接口项目设 false

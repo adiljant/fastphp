@@ -194,7 +194,7 @@ print_r($q->getBindings()); // 绑定值
 print_r($GLOBALS['sql_log']);
 ```
 
-开发期把 `FP_DEBUG`、`FP_SHOWERROR` 打开，页面底部会出现 trace 面板，列出 SQL、耗时、内存。
+开发期把 `FP_ENV` 设为 `development`，页面底部会出现 trace 面板，列出 SQL、耗时、内存。
 
 
 

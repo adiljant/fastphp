@@ -3,7 +3,7 @@ namespace app\model;
 
 use fast\Model;
 /*
- * FastPHP 2.0 示例模型
+ * FastPHP 2.x 示例模型
  * 2.0：模型统一继承 Model
  *
  * 说明：不声明 $tableName 时不会连接数据库，可作为纯数据处理模型使用；

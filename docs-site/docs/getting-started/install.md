@@ -33,8 +33,7 @@ sidebar_position: 13
 
 ```php
 <?php
-define('FP_DEBUG',     true);   // 开发期开，上线关
-define('FP_SHOWERROR', true);   // 开发期开，上线关
+define('FP_ENV',       'development');  // 开发期；上线改 'production'
 define('FP_VIEW_TYPE', 'dir');  // 模板用目录形式：views/控制器/方法.php
 include 'fastphp/FastPHP.php';
 ```

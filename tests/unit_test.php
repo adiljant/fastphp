@@ -1,6 +1,6 @@
 <?php
 /**
- * FastPHP 2.0 单元测试（不依赖数据库）
+ * FastPHP 2.x 单元测试（不依赖数据库）
  * 运行：php tests\unit_test.php
  */
 define('FP_DS', DIRECTORY_SEPARATOR);

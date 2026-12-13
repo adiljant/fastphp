@@ -41,9 +41,10 @@ sidebar_position: 70
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.0.0`       | 框架版本                          |
-| `FP_DEBUG`         | `false`       | 调试模式（trace 面板）                |
-| `FP_SHOWERROR`     | `false`       | 是否显示错误详情                      |
+| `FP_VERSION`       | `2.1.1`       | 框架版本                          |
+| `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
+| `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
+| `FP_SHOWERROR`     | 由 `FP_ENV` 推导 | 是否显示错误详情，显式 define 可覆盖 |
 | `FP_VIEW_TYPE`     | `file`        | `file` / `dir` 模板布局           |
 | `FP_AUTO_DISPLAY`  | `true`        | 方法结束后是否自动渲染模板                 |
 | `FP_ROUTE`         | `false`       | 是否启用 `app/router.php`         |
@@ -108,4 +109,4 @@ sidebar_position: 70
 
 ***
 
-**版本 2.0.0・保持轻量，不保持停滞。**
+**版本 2.1.1・保持轻量，不保持停滞。**

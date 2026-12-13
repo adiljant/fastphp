@@ -1,7 +1,7 @@
 <?php
 /**
  * 验证失败异常（对齐 ThinkPHP 的 ValidateException）
- * FastPHP 2.0
+ * FastPHP 2.x
  */
 namespace fast\tools;
 

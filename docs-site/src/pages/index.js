@@ -76,7 +76,7 @@ function HomepageHeader() {
 export default function Home() {
   return (
     <Layout
-      title="FastPHP 2.0 文档"
+      title="FastPHP 文档"
       description="轻快的实力派 · 零依赖 PHP MVC 框架"
     >
       <HomepageHeader />

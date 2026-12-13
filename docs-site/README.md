@@ -1,4 +1,4 @@
-# FastPHP 2.0 文档站
+# FastPHP 文档站
 
 基于 [Docusaurus 3](https://docusaurus.io/) 的文档站点，内容来自 `docs/` 目录下的四份原始 Markdown。
 

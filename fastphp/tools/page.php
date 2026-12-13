@@ -1,7 +1,7 @@
 <?php
 /**
  * 分页类
- * FastPHP 2.0
+ * FastPHP 2.x
  *
  * 2.0 起不再强依赖 FP_C / FP_M / FP_URL 常量，可在模型、命令行中复用；
  * 传入 $baseUrl 即可自定义链接前缀。

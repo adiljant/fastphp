@@ -1,4 +1,4 @@
-# FastPHP 2.0 升级计划
+# FastPHP 2.x 升级计划
 
 > 基线版本：1.2.2（`fastphp/FastPHP.php` 第 19 行），约 3.4k 行 PHP
 > 评审方式：全量静态走查（本机未安装 PHP CLI，未做运行时验证）

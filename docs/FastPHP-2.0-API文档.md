@@ -1,6 +1,6 @@
-# FastPHP 2.0 API 文档
+# FastPHP 2.x API 文档
 
-> 适用范围：FastPHP 2.0.0
+> 适用范围：FastPHP 2.1.x
 > 设计底色没有变：**轻量、零强制依赖（只用 PDO）、多入口（app / admin / api）、一个入口文件就能跑**。
 > 2.0 只做加法：数据库分层、数组条件、关联查询、模型特性、Request / Response / Validate。
 > **基类命名与 ThinkPHP 对齐**：控制器继承 `Controller`，模型继承 `Model`，验证器继承 `Validate`（类名驼峰、首字母大写，不带后缀）。

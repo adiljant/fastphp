@@ -1,6 +1,6 @@
 {
     "name": "adiljant/fastphp",
-    "description": "FastPHP 2.0 - 轻量、零强制依赖、多入口的 PHP 框架（数据库分层 / 关联查询 / 模型特性 / Request-Response-Validate）",
+    "description": "FastPHP 2.x - 轻量、零强制依赖、多入口的 PHP 框架（数据库分层 / 关联查询 / 模型特性 / Request-Response-Validate）",
     "keywords": [
         "fastphp",
         "framework",

@@ -1,7 +1,7 @@
 <?php
 /**
  * 关联关系
- * FastPHP 2.0
+ * FastPHP 2.x
  *
  * hasOne / hasMany / belongsTo / belongsToMany
  * 支持懒加载（$model->author）与预加载（Model::with('author')->select()）。
