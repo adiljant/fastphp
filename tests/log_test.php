@@ -14,7 +14,7 @@ define('FP_ROOT', $tmp);
 define('FP_DS', DIRECTORY_SEPARATOR);
 define('FP_PATH', $tmp . '/app');
 
-require 'D:/phpgrace/fastphp/functions.php';
+require FP_IN . 'functions.php';
 
 $pass = 0; $fail = 0;
 function t($name, $cond){

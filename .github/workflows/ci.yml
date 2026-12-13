@@ -29,17 +29,19 @@ jobs:
 
       - name: 单元测试（不含需要真实 MySQL 与本地站点的用例）
         run: |
-          set -e
+          fail=0
           for f in tests/*_test.php; do
             case "$f" in
               *slow_sql_test.php) echo "skip $f (needs MySQL)"; continue;;
               *access_http_test.php) echo "skip $f (needs local 8088 site)"; continue;;
             esac
             echo "== $f"
-            if ! out=$(php "$f" 2>&1); then
-              echo "$out"
+            if out=$(php "$f" 2>&1); then
+              echo "$out" | tail -n 2
+            else
+              fail=1
+              echo "$out" | tail -c 2000
               echo "::error title=FAIL $f::$(printf '%s' "$out" | tail -c 1200 | tr '\n' ' ')"
-              exit 1
             fi
-            echo "$out" | tail -n 2
           done
+          exit $fail
