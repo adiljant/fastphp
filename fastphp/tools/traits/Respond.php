@@ -101,16 +101,42 @@ trait Respond {
 			if(!headers_sent()){header('Content-Type: application/json; charset=utf-8');}
 			halt(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 		}
-		$msgHtml = htmlspecialchars($msg, ENT_QUOTES, 'UTF-8');
-		$urlHtml = is_null($url) ? '' : htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+		if(!headers_sent()){header('Content-Type: text/html; charset=utf-8');}
+		// 页面模式：用模板渲染，模板可用 config/view.php 的 'jump' 键自定义
+		$tpl = $this->jumpTemplate();
+		if($tpl !== '' && is_file($tpl)){
+			include $tpl;   // 模板内可用 $status / $msg / $url / $code / $data
+			exit;
+		}
+		// 模板缺失时的兜底页面，保证不白屏
+		$msgHtml = htmlspecialchars((string)$msg, ENT_QUOTES, 'UTF-8');
+		$urlHtml = is_null($url) ? '' : htmlspecialchars((string)$url, ENT_QUOTES, 'UTF-8');
 		echo '<!DOCTYPE html><html><head><meta charset="utf-8">';
-		if($urlHtml !== ''){echo '<meta http-equiv="refresh" content="2;url='.$urlHtml.'">';}
+		if($urlHtml !== ''){echo '<meta http-equiv="refresh" content="3;url='.$urlHtml.'">';}
 		echo '<title>'.$msgHtml.'</title></head>';
-		echo '<body style="font-family:sans-serif;text-align:center;padding:80px 20px;color:#333;">';
+		echo '<body style="font-family:-apple-system,sans-serif;text-align:center;padding:80px 20px;color:#333;">';
 		echo '<h2>'.$msgHtml.'</h2>';
 		if($urlHtml !== ''){echo '<p><a href="'.$urlHtml.'">如果没有自动跳转，请点击这里</a></p>';}
 		echo '</body></html>';
 		exit;
+	}
+
+	// 解析提示页模板路径：'jump' 配置为空用出厂模板，可用绝对路径或相对站点根目录的路径
+	protected function jumpTemplate(){
+		$tpl = sc('view', 'jump');
+		if(is_null($tpl) || $tpl === '' || $tpl === false){
+			$ds = defined('FP_DS') ? FP_DS : DIRECTORY_SEPARATOR;
+			return FP_IN.'templates'.$ds.'jump.php';
+		}
+		$tpl = (string)$tpl;
+		if(strpos($tpl, '://') !== false){return '';}
+		// 绝对路径（Windows 盘符或 / 开头）原样使用，其余按站点根目录解析
+		if(!preg_match('/^([A-Za-z]:[\\\\\/]|[\\\\\/])/', $tpl)){
+			$ds   = defined('FP_DS') ? FP_DS : DIRECTORY_SEPARATOR;
+			$root = defined('FP_ROOT') ? FP_ROOT : dirname(FP_IN);
+			$tpl  = rtrim($root, '/\\').$ds.$tpl;
+		}
+		return $tpl;
 	}
 	
 	// 当前请求是否期望 JSON

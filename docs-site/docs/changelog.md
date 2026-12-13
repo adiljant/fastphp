@@ -10,6 +10,22 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
+## 2.4.0 — 2026-12-14
+
+提示页可换模板，`templates/` 目录下的页面模板统一成一套设计语言。
+
+### 新增
+
+- `$this->success()` / `$this->error()` 页面模式改为渲染 `fastphp/templates/jump.php`：成功绿色图标、失败红色图标、3 秒倒计时自动跳转、「立即前往」/「返回上一页」按钮；接口模式（AJAX / `Accept: application/json` / `FP_AUTO_DISPLAY = false`）行为与输出完全不变。
+- 配置项 `view.jump`（`config/view.php`）：提示页模板路径，`null` 用内置模板，支持绝对路径与相对站点根的路径；模板文件不存在时回落到内置极简页，不会白屏。
+- `fastphp/templates/_base.php`：页面模板公共设计令牌（浅灰底、白卡片、14px 圆角、细边线、统一字体栈、深色模式）。
+
+### 变更
+
+- `500.php`、`error.php`、`debug.php`、`trace.php` 统一到同一套视觉；`trace.php` 改为三列卡片 + 胶囊入口，窄屏自适应。
+- `error.php` 不再裸输出：`systemErrors` 解析失败有兜底，消息、文件、SQL 全部 `htmlspecialchars`，并显示错误级别名称（如「警告 E_WARNING」）。
+- `debug.php` 补上异常类名与调用栈（前 6 帧），消息与栈均转义。
+
 ## 2.3.0 — 2026-12-14
 
 新增 `common/` 公共应用：多应用共用的控制器基类、模型、验证器、中间件、命令、语言包、配置与函数，放在 Web 根之外，不对应任何 URL。

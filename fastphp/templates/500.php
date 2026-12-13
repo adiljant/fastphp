@@ -1,32 +1,42 @@
 <?php if (!defined('FP_VERSION')) {exit;} ?>
-<?php $fpRequestId = class_exists('fast\\Log') ? \fast\Log::requestId() : ''; ?>
+<?php
+/**
+ * 生产环境 500 页（不暴露任何异常细节）
+ * 应用可写 <应用目录>/views/error/500.php 覆盖本模板。
+ */
+$fpRequestId = class_exists('fast\\Log') ? \fast\Log::requestId() : '';
+$fpVer       = defined('FP_VERSION') ? FP_VERSION : '';
+?>
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>服务器开小差了</title>
-<style type="text/css">
-*{margin:0; padding:0; box-sizing:border-box;}
-body{background:#f5f6f8; font-family:"微软雅黑","PingFang SC",sans-serif; color:#2d3440; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;}
-.fp-500{width:520px; max-width:100%; background:#fff; border:1px solid #e4e7ec; border-radius:10px; padding:36px;}
-.fp-500-icon{font-size:44px; line-height:1; color:#c9ced8;}
-.fp-500-title{font-size:22px; font-weight:700; margin-top:16px;}
-.fp-500-text{font-size:14px; color:#6b7280; line-height:1.9; margin-top:14px;}
-.fp-500-rid{font-size:12px; color:#9aa1ad; margin-top:22px; padding-top:14px; border-top:1px dashed #e4e7ec;}
-.fp-500-rid code{font-family:Consolas,Monaco,monospace; color:#6b7280;}
-</style>
+<?php include __DIR__ . '/_base.php'; ?>
 </head>
 <body>
-<div class="fp-500">
-	<div class="fp-500-icon">:(</div>
-	<div class="fp-500-title">服务器开小差了</div>
-	<div class="fp-500-text">
+<div class="fp-card fp-card-sm">
+	<div class="fp-icon fp-icon-muted">
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5"/><path d="M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg>
+	</div>
+	<h1>服务器开小差了</h1>
+	<p class="fp-lead">
 		刚才的请求没能完成，请稍后重试。<br>
 		如果页面反复出现这个问题，把下面的请求编号发给管理员，可以更快定位原因。
-	</div>
+	</p>
 	<?php if ($fpRequestId !== '') { ?>
-	<div class="fp-500-rid">请求编号：<code><?php echo htmlspecialchars($fpRequestId, ENT_QUOTES, 'UTF-8'); ?></code></div>
+	<div class="fp-body">
+		<dl class="fp-kv">
+			<dt>请求编号</dt>
+			<dd class="fp-mono"><?php echo htmlspecialchars($fpRequestId, ENT_QUOTES, 'UTF-8'); ?></dd>
+		</dl>
+	</div>
 	<?php } ?>
+	<div class="fp-foot">
+		FastPHP<?php echo $fpVer !== '' ? ' ' . htmlspecialchars($fpVer, ENT_QUOTES, 'UTF-8') : ''; ?>
+		· <a href="https://fastphp.hawaskar.com" target="_blank" rel="noopener">fastphp.hawaskar.com</a>
+	</div>
 </div>
 </body>
 </html>

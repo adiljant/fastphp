@@ -59,6 +59,19 @@ $this->error('标题不能为空');               // 接口出 JSON，页面出�
 
 `success()` / `error()` 会自动判断：AJAX、`FP_AUTO_DISPLAY = false`、`Accept: application/json` 三种情况出 JSON，其余出带跳转的提示页。
 
+页面模式的提示页不是硬编码字符串，而是渲染 `fastphp/templates/jump.php`（成功绿色图标、失败红色图标、3 秒倒计时自动跳转 + 「立即前往」按钮）。想换成自己的页面，改 `config/view.php` 的 `jump` 键即可：
+
+```php
+// config/view.php
+return array(
+	'layout' => 'main',
+	// null 用内置模板；也可以写绝对路径，或相对站点根的路径
+	'jump'   => 'app/views/error/jump.php',
+);
+```
+
+自定义模板里直接可用 `$status`（0 成功 / 1 失败）、`$msg`、`$url`、`$code`（HTTP 状态码）、`$data` 五个变量，不需要额外传参；模板文件不存在时自动回落到内置极简页，不会白屏。
+
 ## 常用属性
 
 

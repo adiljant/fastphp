@@ -249,6 +249,31 @@ $this->json(array('html' => $html));
 
 不会。`layout / start / stop / section / part / hasSection` 都是通过 `__call` 转发的，控制器里如果自己定义了同名方法，PHP 会优先用你自己的那个，框架既不覆盖也不报错。
 
+## 提示 / 跳转页模板
+
+`$this->success()` / `$this->error()` 在页面模式下渲染 `fastphp/templates/jump.php`，可以整体换掉：
+
+```php
+// config/view.php
+return array(
+	'jump' => 'app/views/error/jump.php',   // 相对站点根；也可以写绝对路径
+);                                        // null 用内置模板
+```
+
+模板里能用到的变量：
+
+| 变量 | 含义 |
+| --- | --- |
+| `$status` | `0` 成功 / `1` 失败 |
+| `$msg` | 提示文字（原始值，输出前请 `htmlspecialchars`） |
+| `$url` | 跳转地址，`null` 表示不跳转 |
+| `$code` | HTTP 状态码 |
+| `$data` | 附加数据（提示页不展示，接口模式才有用） |
+
+模板文件不存在时自动回落到内置极简页，不会白屏。
+
+`templates/` 下其它页面模板（`500.php` 生产错误页、`error.php` PHP 错误页、`debug.php` 调试异常页、`trace.php` 调试面板）与 `jump.php` 共用 `templates/_base.php` 的设计令牌：浅灰底、白卡片、14px 圆角、细边线、同一套字体栈，并且都支持深色模式。
+
 ## 视图相关写法速查
 
 | 写法 | 写在哪 | 作用 |
