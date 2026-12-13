@@ -13,3 +13,8 @@
 require_once __DIR__.'/bootstrap.php';
 require_once __DIR__.'/autoload.php';
 require_once __DIR__.'/helpers.php';
+
+/* 公共函数：<站点根>/common/functions.php 存在时载入，纯框架目录可以没有 */
+if(defined('FP_COMMON') && is_file(FP_COMMON.FP_DS.'functions.php')){
+	require_once FP_COMMON.FP_DS.'functions.php';
+}

@@ -10,6 +10,30 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
+## 2.3.0 — 2026-12-14
+
+新增 `common/` 公共应用：多应用共用的控制器基类、模型、验证器、中间件、命令、语言包、配置与函数，放在 Web 根之外，不对应任何 URL。
+
+### 新增
+
+- **公共应用目录 `common/`**：`common/controller`（公共控制器基类）、`common/model`、`common/validate`、`common/middleware`、`common/command`、`common/lang`、`common/config`、`common/functions.php`（存在即自动载入）。
+- 常量 `FP_COMMON`（默认 `<站点根>/common`，入口可预定义覆盖）。
+- 自动加载支持 `common\controller\X`、`common\model\X`、`common\validate\X`、`common\middleware\X`、`common\command\X` 以及 `common\Xxx`。
+- `model('X')`、`validate('X')` 在应用目录找不到时自动回落到 `common/model`、`common/validate`（应用同名优先）。
+- `lang()` 合并公共语言包：先 `common/lang`，再应用 `lang/`，同键应用覆盖。
+- 配置多一层：出厂默认 < `common/config` < 站点根 `config/` < 应用 `app/config/`。
+- `php cli.php list` 同时扫描 `common/command`，与 `app/command` 同名时应用优先。
+- `create_app()` 首次运行时同时生成 `common/` 骨架。
+
+### 变更
+
+- `common` 为路由保留名：访问 `/common`、`/common/index`、`/common/controller/base` 一律 404，开发环境也不会回退成首页。
+- 文档新增「公共应用 common」页；配置章节的层级说明由三层改为四层。
+
+### 兼容性
+
+- 项目里没有 `common/` 时，自动加载、配置合并、语言包全部按 2.2.0 的行为运行，不需要改任何代码。
+
 ## 2.2.0 — 2026-12-14
 
 Web 根目录改为 `public/`：入口、静态资源、上传目录全部收进去，框架、配置、应用目录移到 Web 根之外，浏览器访问不到。业务代码不用改，部署时把站点根指到 `public/` 即可。

@@ -5,7 +5,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.2.0
+ * @version   2.3.0
  */
 
 // 内存及运行时间起始记录
@@ -16,7 +16,7 @@ define('FP_INDEX_FILE_NAME' , 'index.php');
 // 页面后缀
 if(!defined('FP_SUFFIX')){define('FP_SUFFIX' , false);}
 // 框架版本
-define('FP_VERSION'         ,  '2.2.0');
+define('FP_VERSION'         ,  '2.3.0');
 // 系统分隔符
 define('FP_DS'              ,  DIRECTORY_SEPARATOR);
 // 框架核心目录所在位置
@@ -25,6 +25,11 @@ define('FP_IN'              ,  dirname(__FILE__).FP_DS);
 // 全局配置、日志、session、上传目录都以它为基准，多入口（public/admin、public/api）共用同一份站点级配置。
 if(!defined('FP_ROOT')){
 	define('FP_ROOT', dirname(FP_IN));
+}
+// 公共应用目录（common）：多个应用共用的控制器基类、模型、验证器、中间件、函数、语言包、配置
+// 它放在 Web 根之外，任何 URL 都访问不到；路由层再把 common 列为保留名，访问 /common/... 直接 404
+if(!defined('FP_COMMON')){
+	define('FP_COMMON', FP_ROOT.FP_DS.'common');
 }
 // 视图文件路径形式
 // file : 文件形式     例 : 视图文件夹/控制器.方法.php
@@ -173,6 +178,12 @@ try{
 	if(!is_dir(FP_PATH)){include FP_IN.'create.php'; create_app();}
 	$router = router();
 	$controllerName = $router[0];
+	// 公共目录不是应用：Common 不是控制器，/common/... 一律 404
+	// （不拦的话，开发环境的 routeFallback 会把它回退成首页，看起来像能访问）
+	if(strtolower($controllerName) === 'common'){
+		http_response_code(404);
+		throw new FastException('common 是公共目录，不能作为控制器访问');
+	}
 	$mode = '/^[A-Za-z0-9_]+$/';
 	$res  = preg_match($mode, $controllerName);
 	if(!$res){$controllerName = 'index';}

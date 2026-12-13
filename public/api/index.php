@@ -6,7 +6,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.2.0
+ * @version   2.3.0
  */
 define('FP_ENV'         , 'development'); // 运行环境 development 开发 / production 生产
 define('FP_AUTO_DISPLAY', FALSE); // 接口不需要视图，关闭框架视图加载

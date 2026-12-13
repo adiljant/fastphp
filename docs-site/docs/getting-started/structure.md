@@ -23,6 +23,15 @@ sidebar_position: 14
 │   │   └── imgs/trace.png
 │   └── upload/                上传落盘目录（含禁执行 .htaccess）
 ├── cli.php                    命令行入口（php cli.php <命令>）
+├── common/                    公共应用：三个应用共用，不对外访问（无对应 URL）
+│   ├── controller/            common\controller\*（Base 公共基类）
+│   ├── model/                 common\model\*
+│   ├── validate/              common\validate\*
+│   ├── middleware/            common\middleware\*
+│   ├── command/               common\command\*，命令行命令（与 app/command 合并）
+│   ├── lang/                  公共语言包（应用同键覆盖）
+│   ├── config/                公共配置（优先级低于全局 config/）
+│   └── functions.php          公共函数（存在即自动载入）
 ├── config/                    全局配置：所有应用共用（一个文件管一段）
 │   ├── app.php                routeFallback、allowCacheType
 │   ├── db.php                 数据库

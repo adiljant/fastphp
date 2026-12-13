@@ -10,7 +10,7 @@ sidebar_position: 70
 | 函数                                                     | 说明                                                       |
 | ------------------------------------------------------ | -------------------------------------------------------- |
 | `db($table, $conf = 'db')`                             | 取查询对象                                                    |
-| `model($name)`                                         | 取模型实例：`model('article')` → `app/model/article.php` 里的 `class Article` |
+| `model($name)`                                         | 取模型实例：`model('article')` → 先 `app/model/article.php`，没有再回落 `common/model/article.php` |
 | `request()`                                            | Request 单例                                               |
 | `response($data, $code)`                               | 新建 Response                                              |
 | `validate($rules, $messages)`                          | 新建 Validate                                              |
@@ -19,9 +19,9 @@ sidebar_position: 70
 | `u($c, $m, $params, $page)`                            | 生成 URL                                                   |
 | `config($key)`                                         | 读配置，支持点语法：`config('db.host')`                            |
 | `c($key1, $key2)`                                      | 读配置，与 `sc()` 等价                                        |
-| `sc($key1, $key2)`                                     | 读配置（出厂 + 全局 `config/` + 应用 `config/` 合并结果）                |
+| `sc($key1, $key2)`                                     | 读配置（出厂 + `common/config` + 全局 `config/` + 应用 `config/` 合并结果）                |
 | `p($var)`                                              | 打印调试                                                     |
-| `lang($key)`                                           | 语言包                                                      |
+| `lang($key)`                                           | 语言包（先 `common/lang`，再应用 `lang/`，同键应用覆盖）                    |
 | `set_token()` / `get_token()`                            | CSRF token                                               |
 | `set_session()` / `get_session()` / `remove_session()`    | session 读写                                               |
 | `set_cookie()` / `get_cookie()` / `remove_cookie()` | cookie 读写                                                |
@@ -41,7 +41,8 @@ sidebar_position: 70
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.2.0`       | 框架版本                          |
+| `FP_VERSION`       | `2.3.0`       | 框架版本                          |
+| `FP_COMMON`        | `<根>/common` | 公共应用目录（控制器基类 / 模型 / 验证器 / 命令 / 配置 / 函数） |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
 | `FP_SHOWERROR`     | 由 `FP_ENV` 推导 | 是否显示错误详情，显式 define 可覆盖 |
@@ -112,4 +113,4 @@ sidebar_position: 70
 
 ***
 
-**版本 2.2.0・保持轻量，不保持停滞。**
+**版本 2.3.0・保持轻量，不保持停滞。**

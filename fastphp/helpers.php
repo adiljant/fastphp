@@ -77,8 +77,18 @@ function model($modelName){
 	if($file){require_once $file;}
 	$ns = 'app\\model\\'.$class;
 	if(class_exists($ns, false)){return new $ns();}
+	// 应用里没有时回落到公共模型 common/model
+	if(defined('FP_COMMON')){
+		$cdir = FP_COMMON.'/'.(defined('FP_MODEL') ? FP_MODEL : 'model');
+		if(!$file){
+			$cfile = find_file($cdir, $class);
+			if($cfile){require_once $cfile;}
+		}
+		$cns = 'common\\model\\'.$class;
+		if(class_exists($cns, false)){return new $cns();}
+	}
 	if(class_exists($class, false)){return new $class();}
-	throw new FastException("模型 {$class} 不存在，请放在 app/model 目录下");
+	throw new FastException("模型 {$class} 不存在，请放在 app/model 或 common/model 目录下");
 }
 
 /**
@@ -338,10 +348,15 @@ function sc($key1 = null, $key2 = null){
 		// 1. 出厂默认：fastphp/config.php（升级时整目录覆盖，不改）
 		$config = is_file(FP_IN.'config.php') ? (array)require FP_IN.'config.php' : array();
 
-		// 2. 全局配置：项目根目录 config/，对所有应用有效
+		// 2. 公共配置：<站点根>/common/config，对所有应用有效（优先级低于站点根 config/）
+		if(defined('FP_COMMON')){
+			$config = array_replace_recursive($config, config_load(FP_COMMON.$sep.'config'));
+		}
+
+		// 3. 全局配置：项目根目录 config/，对所有应用有效
 		$config = array_replace_recursive($config, config_load($root.$sep.'config'));
 
-		// 3. 应用配置：入口应用目录下的 config/（以及 2.0 单文件 config.php，兼容老项目）
+		// 4. 应用配置：入口应用目录下的 config/（以及 2.0 单文件 config.php，兼容老项目）
 		if(defined('FP_PATH')){
 			if(is_file(FP_PATH.$sep.'config.php')){
 				$appConf = require FP_PATH.$sep.'config.php';
@@ -546,12 +561,19 @@ function lang($key){
 	static $Lang = null;
 	if(is_null($Lang)){
 		$langName = empty($_COOKIE['fastphp_lang']) ? 'zh' : $_COOKIE['fastphp_lang'];
-		$langFile = FP_PATH.'/'.FP_LANG_PACKAGE.'/'.$langName.'.php';
-		if(is_file($langFile)){
-			$Lang = require $langFile;
-		}else{
-			throw new FastException('语言包文件不存在');
+		// 公共语言包先读，应用语言包后读：同键时应用覆盖公共
+		$files = array();
+		if(defined('FP_COMMON')){$files[] = FP_COMMON.'/'.FP_LANG_PACKAGE.'/'.$langName.'.php';}
+		$files[] = FP_PATH.'/'.FP_LANG_PACKAGE.'/'.$langName.'.php';
+		$Lang = array();
+		$found = false;
+		foreach($files as $langFile){
+			if(!is_file($langFile)){continue;}
+			$found = true;
+			$pack = require $langFile;
+			if(is_array($pack)){$Lang = array_merge($Lang, $pack);}
 		}
+		if(!$found){throw new FastException('语言包文件不存在');}
 	}
 	if(isset($Lang[$key])){return $Lang[$key];}
 	return null;

@@ -24,6 +24,7 @@ const sidebars = {
         'basics/config',
         'architecture/router',
         'basics/controller',
+        'basics/common',
         'basics/request-response',
         'basics/database',
         'basics/model',

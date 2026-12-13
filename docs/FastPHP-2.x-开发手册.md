@@ -1,6 +1,6 @@
 # FastPHP 2.x 完整开发手册
 
-> 版本：2.0.0
+> 版本：2.3.0
 > 适用：PHP 7.3 ~ 8.2（已在 7.3.4 / 8.0.2 / 8.2.9 实测）
 > 定位：
 > **轻量、零强制依赖（只要求 PDO）、多入口、一个入口文件就能跑**
@@ -427,6 +427,15 @@ php -S 127.0.0.1:8899
 │   ├── static/               静态资源
 │   └── upload/               上传落盘
 ├── cli.php                   命令行入口
+├── common/                   公共应用：三个应用共用，不对外访问（无对应 URL）
+│   ├── controller/           common\controller\*（Base 公共基类）
+│   ├── model/                common\model\*
+│   ├── validate/             common\validate\*
+│   ├── middleware/           common\middleware\*
+│   ├── command/              common\command\*（与 app/command 一起被 cli 发现）
+│   ├── lang/                 公共语言包（应用同键覆盖）
+│   ├── config/               公共配置（优先级低于全局 config/）
+│   └── functions.php         公共函数（存在即自动载入）
 ├── config/                   全局配置：所有应用共用（一个文件管一段）
 │   ├── app.php               routeFallback、allowCacheType
 │   ├── db.php                数据库
@@ -505,6 +514,57 @@ include __DIR__.'/../../fastphp/FastPHP.php';
 ```
 
 之后控制器里 `$this->json(...)`、`$this->success(...)` 都是纯 JSON，不会再多渲染一次模板。
+
+### 3.4 公共应用 common/
+
+三个应用都要用的代码不要各写一份，放 `common/`：
+
+```text
+common/
+├── controller/    common\controller\Base      公共控制器基类
+├── model/         common\model\User           公共模型
+├── validate/      common\validate\User        公共验证器
+├── middleware/    common\middleware\Auth      公共中间件
+├── command/       common\command\Backup       公共命令
+├── lang/          公共语言包
+├── config/        公共配置
+└── functions.php  公共函数（存在即自动载入）
+```
+
+```php
+<?php
+// common/controller/Base.php
+namespace common\controller;
+
+use fast\Controller;
+
+class Base extends Controller {
+	protected function requireLogin(){ /* 三个应用共用的登录检查 */ }
+}
+```
+
+```php
+<?php
+// app/controller/index.php —— 前台控制器继承公共基类
+namespace app\controller;
+
+class Index extends \common\controller\Base {
+	public function index(){ $this->requireLogin(); }
+}
+```
+
+加载与合并规则：
+
+| 对象 | 规则 |
+|---|---|
+| 类 | `common\controller\Base` / `common\model\User` / `common\validate\User` / `common\middleware\Auth` / `common\command\Backup` / `common\Service` |
+| 模型 | `model('User')`：先 `app/model`，没有再 `common/model`（应用同名优先） |
+| 验证器 | `validate('User')`：先 `app/validate`，没有再 `common/validate` |
+| 配置 | 出厂默认 < `common/config` < 站点根 `config/` < 应用 `app/config/` |
+| 语言包 | 先 `common/lang`，再应用 `lang/`，同键应用覆盖 |
+| 命令 | `common/command` 与 `app/command` 一起扫描，同名应用优先；公共命令的命名空间是 `common\command` |
+
+**为什么访问不到**：`common/` 在 Web 根 `public/` 的上一级，Web 服务器不会映射它；路由层又把 `common` 列为保留名，`/common/index`、`/common/controller/base` 一律 404（开发环境也不回退首页）。站点根务必指向 `public/`。
 
 
 
@@ -4307,7 +4367,8 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.2.0`       | 框架版本                          |
+| `FP_VERSION`       | `2.3.0`       | 框架版本                          |
+| `FP_COMMON`        | `<根>/common` | 公共应用目录（控制器基类 / 模型 / 验证器 / 命令 / 配置 / 函数） |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
 | `FP_SHOWERROR`     | 由 `FP_ENV` 推导 | 是否显示错误详情，显式 define 可覆盖 |

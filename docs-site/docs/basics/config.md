@@ -6,6 +6,7 @@ sidebar_position: 20
 配置按 ThinkPHP 的目录约定组织：**一个文件管一段**，改哪个段就开哪个文件。
 
 - **全局配置** `config/`（项目根，`public/` 的上一级）—— 对所有应用有效；
+- **公共配置** `common/config/` —— 对所有应用有效，优先级低于全局 `config/`（适合放多应用共用的公共段）；
 - **应用配置** `<应用目录>/config/` —— 只对本应用有效，同名参数覆盖全局；
 - **出厂默认** `fastphp/config.php` —— 框架自带兜底，升级时会被整目录覆盖，**不要改**。
 
@@ -27,12 +28,15 @@ app/config/                  应用：只覆盖要改的键（admin、api 各自
 └── ...
 ```
 
-## 三层怎么合并
+## 四层怎么合并
 
 ```text
 fastphp/config.php     出厂默认（别改）
         │
         │  array_replace_recursive
+        ▼
+common/config/         公共配置（多应用共享，可被全局 config/ 覆盖）
+        │
         ▼
 config/                全局配置（改这里 = 所有应用生效）
         │

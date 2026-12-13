@@ -5,7 +5,7 @@
  * @copyright Copyright (c) 2010-2018 FastPHP.
  * @license   https://fastphp.hawaskar.com/license
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.2.0 Beta
+ * @version   2.3.0
  */
 function create_app(){
 	// 目录常量按需回退：CLI 或精简测试里没有定义也不会 Undefined constant
@@ -21,6 +21,8 @@ function create_app(){
 	foreach($defaults as $k => $v){
 		if(!defined($k)){define($k, $v);}
 	}
+	//公共应用目录：与具体应用无关的公共代码，只在缺失时生成
+	create_common();
 	//创建外层目录
 	mkdir(FP_PATH, 0777, true);
 	create_app_index_html(FP_PATH);
@@ -61,6 +63,54 @@ RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
 
 function create_app_index_html($dir){
 	file_put_contents($dir.'/index.html', '<html></html>');
+}
+
+/**
+ * 创建公共应用目录 common/
+ * ------------------------------------------------------------------
+ * 供 app / admin / api 共用的控制器基类、模型、验证器、中间件、命令、
+ * 语言包、配置与函数。只在目录缺失时生成，已有内容不覆盖。
+ * 该目录位于 Web 根之外，不对应任何 URL。
+ */
+function create_common(){
+	if(!defined('FP_COMMON')){return;}
+	if(is_dir(FP_COMMON)){return;}
+	mkdir(FP_COMMON, 0777, true);
+	create_app_index_html(FP_COMMON);
+	// 公共控制器基类
+	mkdir(FP_COMMON.'/'.FP_CONTROLLER, 0777, true);
+	create_app_index_html(FP_COMMON.'/'.FP_CONTROLLER);
+	file_put_contents(FP_COMMON.'/'.FP_CONTROLLER.'/Base.php', '<?php
+namespace common\controller;
+
+use fast\Controller;
+
+/**
+ * 公共基础控制器
+ * 多个应用共用的登录检查、公共方法写在这里
+ *     namespace app\controller;
+ *     class Index extends \common\controller\Base {}
+ */
+class Base extends Controller {
+}');
+	// 模型 / 验证器 / 中间件 / 命令 / 语言包 / 配置
+	foreach(array(FP_MODEL, FP_VALIDATOR, 'middleware', 'command', FP_LANG_PACKAGE, FP_CONF_DIR) as $sub){
+		mkdir(FP_COMMON.'/'.$sub, 0777, true);
+		create_app_index_html(FP_COMMON.'/'.$sub);
+	}
+	// 公共函数（只有本文件存在时才会被载入）
+	file_put_contents(FP_COMMON.'/functions.php', '<?php
+/**
+ * 公共函数：框架启动时自动载入，所有应用可直接调用
+ */
+// function price_format($value){ return number_format((float)$value, 2, \'.\', \',\'); }');
+	file_put_contents(FP_COMMON.'/'.FP_LANG_PACKAGE.'/zh.php', "<?php\nreturn array();\n");
+	file_put_contents(FP_COMMON.'/'.FP_CONF_DIR.'/app.php', '<?php
+/**
+ * 公共配置：对所有应用生效
+ * 优先级：出厂默认 < common/config < 站点根 config/ < 应用 app/config/
+ */
+return array();');
 }
 
 function create_app_index_controller(){

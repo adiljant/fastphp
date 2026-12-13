@@ -77,6 +77,15 @@ class Index extends Base{
 │   ├── static/            静态资源
 │   └── upload/            上传落盘
 ├── cli.php                命令行入口
+├── common/                公共应用：三个应用共用，不对外访问
+│   ├── controller/        common\controller\*（Base 公共基类）
+│   ├── model/             common\model\*
+│   ├── validate/          common\validate\*
+│   ├── middleware/        common\middleware\*
+│   ├── command/           common\command\*（与 app/command 合并扫描）
+│   ├── lang/              公共语言包
+│   ├── config/            公共配置
+│   └── functions.php      公共函数
 ├── config/                全局配置（TP 风格：一个文件管一段）
 │   ├── app.php            routeFallback / allowCacheType
 │   ├── db.php             数据库
@@ -380,7 +389,7 @@ class Article extends Model {
 }
 ```
 
-`model()` 按文件名解析类名：`app/model/article.php` 里写 `class Article extends Model`，取用 `model('article')` 或 `model('Article')`。
+`model()` 按文件名解析类名：`app/model/article.php` 里写 `class Article extends Model`，取用 `model('article')` 或 `model('Article')`；`app/model` 里没有时回落到 `common/model`，应用同名模型优先。同理 `validate('User')` 先找 `app/validate`，再回落 `common/validate`。
 
 关联同理：`belongsTo('user')` 直接命中 `app/model/user.php` 里的 `class User`。
 

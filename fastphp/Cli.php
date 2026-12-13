@@ -65,32 +65,42 @@ class Cli
 	public static function discover()
 	{
 		$commands = array();
-		$dir = (defined('FP_PATH') ? FP_PATH : dirname(dirname(__FILE__)) . '/app') . '/command';
-		if (!is_dir($dir)) {
-			return $commands;
-		}
-		foreach (glob($dir . '/*.php') as $file) {
-			$short = basename($file, '.php');
-			if ($short === 'index' || $short === '') {
+		// 应用命令优先、公共命令兜底：app/command 与 common/command 同名时以应用为准
+		$dirs = array(
+			'app'    => (defined('FP_PATH') ? FP_PATH : dirname(dirname(__FILE__)) . '/app') . '/command',
+			'common' => defined('FP_COMMON') ? FP_COMMON . '/command' : ''
+		);
+		foreach ($dirs as $ns => $dir) {
+			if ($dir === '' || !is_dir($dir)) {
 				continue;
 			}
-			$name  = self::commandName($short);
-			$class = 'app\\command\\' . $short;
-			$description = '';
-			try {
-				if (!class_exists($class) && is_file($file)) {
-					require_once $file;
+			$prefix = $ns . '\\command\\';
+			foreach (glob($dir . '/*.php') as $file) {
+				$short = basename($file, '.php');
+				if ($short === 'index' || $short === '') {
+					continue;
 				}
-				if (class_exists($class, false)) {
-					$obj = new $class();
-					if (isset($obj->description)) {
-						$description = (string)$obj->description;
+				$name = self::commandName($short);
+				if (isset($commands[$name])) {
+					continue;
+				}
+				$class = $prefix . $short;
+				$description = '';
+				try {
+					if (!class_exists($class) && is_file($file)) {
+						require_once $file;
 					}
+					if (class_exists($class, false)) {
+						$obj = new $class();
+						if (isset($obj->description)) {
+							$description = (string)$obj->description;
+						}
+					}
+				} catch (\Throwable $e) {
+					$description = '（加载失败：' . $e->getMessage() . '）';
 				}
-			} catch (\Throwable $e) {
-				$description = '（加载失败：' . $e->getMessage() . '）';
+				$commands[$name] = array('class' => $class, 'file' => $file, 'description' => $description);
 			}
-			$commands[$name] = array('class' => $class, 'file' => $file, 'description' => $description);
 		}
 		ksort($commands);
 		return $commands;

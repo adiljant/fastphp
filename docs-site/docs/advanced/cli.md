@@ -49,7 +49,7 @@ php cli.php report 2026-12-12
 
 规则：
 
-- 类名与文件名一致（大驼峰），命名空间固定 `app\command`
+- 类名与文件名一致（大驼峰），命名空间 `app\command`（公共命令放 `common/command`，命名空间 `common\command`，与 `app/command` 一起被扫描，同名时应用优先）
 - 命令名是类名的小写连字符形式：`Report` → `report`，`ClearCache` → `clear-cache`
 - 也接受 `clear_cache`、`clear:cache` 两种写法
 - `handle(array $args)` 返回退出码；返回非整数时按 0 处理

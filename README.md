@@ -1,4 +1,4 @@
-# FastPHP 2.1
+# FastPHP 2.3
 
 [![CI](https://github.com/adiljant/fastphp/actions/workflows/ci.yml/badge.svg)](https://github.com/adiljant/fastphp/actions/workflows/ci.yml)
 
@@ -6,7 +6,7 @@
 
 FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即路由 / 函数式助手 / 轻量」这些传统风格的前提下，按 ThinkPHP 的现代工程实践重写的一版。它不是 1.x 的补丁包，API 命名与基类都对齐了 ThinkPHP，旧别名一律不再提供。
 
-- 版本：2.2.0
+- 版本：2.3.0
 - 环境：PHP 7.3+（推荐 8.1+），只需 PDO 与对应数据库驱动，不需要 Composer
 - 官网：<https://fastphp.hawaskar.com>
 - GitHub：<https://github.com/adiljant/fastphp>
@@ -50,6 +50,8 @@ db('article')
 
 **其它**：文件 / Memcache / Redis 三种缓存驱动、分页 `page()` / `paginate()`、语言包、trace 调试面板、脚手架 `create_app()`（首次访问自动生成 app 目录）。
 
+**公共应用 `common/`**：app / admin / api 共用的控制器基类、模型、验证器、中间件、命令、语言包、配置与函数集中在一处，命名空间 `common\*`；目录在 Web 根之外，访问 `/common/...` 一律 404。
+
 **上线运维**：文件日志 `fast\Log`（按天落盘，错误与异常自动记录，`request_id` 与 500 页对号）、命令行入口 `cli.php`（`app/command` 下命令自动发现，退出码可用于 crontab）、`FP_ENV` 环境开关（`development` / `production` 一处切换，调试、报错、404 策略随之联动）。
 
 ---
@@ -62,7 +64,7 @@ db('article')
 4. 需要数据库时，改 `config/db.php`（全局）；只想改本站就写 `app/config/db.php`。
 5. 入口文件里写 `define('FP_ENV', 'development')`，上线时改成 `'production'`；定时任务用 `php cli.php <命令>`，日志在 `storage/logs/`。
 
-配置按 ThinkPHP 目录约定：`config/` 一个文件管一段，对所有应用有效；`app/config/` 同名键覆盖它。
+配置按 ThinkPHP 目录约定：`config/` 一个文件管一段，对所有应用有效；`common/config/` 放多应用共享段（优先级低于全局 `config/`）；`app/config/` 同名键再覆盖。
 
 > 从 Git 仓库 clone 时 `app/config/` 不在版本库里（本地库信息不入库），复制样例再改：
 >
@@ -97,6 +99,12 @@ URL 形如 `?pathInfo=控制器/方法/参数`，例如 `?pathInfo=article/detai
 │   ├── static/                静态资源
 │   └── upload/                上传落盘（含禁执行防护）
 ├── cli.php                    命令行入口
+├── common/                    公共应用：三个应用共用，不对外访问
+│   ├── controller/            common\controller\Base 公共基类
+│   ├── model/ validate/       公共模型 / 公共验证器
+│   ├── middleware/ command/   公共中间件 / 公共命令
+│   ├── lang/ config/          公共语言包 / 公共配置
+│   └── functions.php          公共函数（存在即自动载入）
 ├── fastphp/                   框架核心
 │   ├── FastPHP.php           引导、路由分发
 │   ├── Controller.php        fast\Controller 控制器基类
@@ -183,7 +191,8 @@ php tests/markdown_test.php        # 75 项，Markdown 解析
 php tests/validate_tp_test.php     # 115 项，ThinkPHP 风格验证器
 php tests/media_test.php           # 75 项，验证码 / 上传 / 图片
 php tests/facade_test.php          # 31 项，Session / Cookie / Cache / Db 门面
-php tests/config_dir_test.php      # 25 项，配置三层合并
+php tests/config_dir_test.php      # 25 项，配置四层合并
+php tests/common_test.php          # 32 项，common 公共应用
 php tests/config_scaffold_test.php # 11 个配置模板生成
 php tests/access_test.php          # 权限控制
 ```

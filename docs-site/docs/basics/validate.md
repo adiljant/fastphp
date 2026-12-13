@@ -11,12 +11,13 @@ sidebar_position: 28
 
 ### 定义验证器
 
-一个文件一个类，文件名与类名一致（小写文件名、首字母大写类名），放在 `app/validate/`：
+一个文件一个类，文件名与类名一致（小写文件名、首字母大写类名），放在 `app/validate/`；
+三个应用共用的规则放 `common/validate/`，`validate('User')` 在应用目录找不到时会自动回落到公共目录。
 
 ```php
 <?php
 // 文件：app/validate/user.php
-namespace app\validators;
+namespace app\validate;
 
 class User extends \fast\tools\Validate
 {

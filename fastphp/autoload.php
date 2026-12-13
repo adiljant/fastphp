@@ -93,12 +93,20 @@ function resolve_validator($name){
 	$dir  = FP_PATH.'/'.FP_VALIDATOR;
 	$file = find_file($dir, $short);
 	if(!$file && $base !== $short){$file = find_file($dir, $base);}
+	// 应用目录里没有时回落到公共验证器 common/validate
+	if(!$file && defined('FP_COMMON')){
+		$cdir = FP_COMMON.'/'.FP_VALIDATOR;
+		$file = find_file($cdir, $short);
+		if(!$file && $base !== $short){$file = find_file($cdir, $base);}
+	}
 	if(!$file){return null;}
 
 	static $mode = array();          // 文件 → 'class' | 'return'，避免重复 include 触发类重复声明
 	$cands = array(
 		'app\\validate\\'.$base,
 		'app\\validate\\'.$short,
+		'common\\validate\\'.$base,
+		'common\\validate\\'.$short,
 		$base,
 		$short
 	);
@@ -129,13 +137,15 @@ function resolve_validator($name){
 	// include 之前的同名冲突预检：文件没写 namespace、而项目里已有同名类或同名模型文件时，include 会致命
 	if(!has_namespace($file)){
 		$clash = find_file(FP_PATH.'/model', $base) ? true : false;
+		if(defined('FP_COMMON') && find_file(FP_COMMON.'/model', $base)){$clash = true;}
 		foreach(array($base, $short) as $c){
 			if(class_exists($c, false)){$clash = true; break;}
 		}
 		if($clash){
+			$nsHint = (defined('FP_COMMON') && strpos($file, FP_COMMON) === 0) ? 'common\\validate' : 'app\\validate';
 			throw new \FastException(
 				'验证器 '.$short.' 与已有的类或模型同名：请在 '.$file.' 顶部加一行 '
-				.'namespace app\\validate; 并把继承写成 extends \\fast\\tools\\Validate'
+				.'namespace '.$nsHint.'; 并把继承写成 extends \\fast\\tools\\Validate'
 			);
 		}
 	}
@@ -150,6 +160,37 @@ function resolve_validator($name){
 }
 
 function autoload_class($className){
+	// 公共应用命名空间 common\...：与浏览器访问的是哪个应用无关，永远落在 FP_COMMON（默认 <站点根>/common）
+	//   common\controller\Base  → common/controller/Base.php
+	//   common\model\User       → common/model/User.php
+	//   common\validate\User    → common/validate/User.php
+	//   common\middleware\Auth  → common/middleware/Auth.php
+	//   common\command\Backup   → common/command/Backup.php
+	//   common\Service          → common/Service.php
+	if(stripos($className, 'common\\') === 0){
+		$base = defined('FP_COMMON') ? FP_COMMON : dirname(FP_IN).'/common';
+		$rest = substr($className, 7);
+		$pos  = strpos($rest, '\\');
+		if($pos !== false){
+			$group = substr($rest, 0, $pos);
+			$short = substr($rest, $pos + 1);
+			$map   = array(
+				'controller' => (defined('FP_CONTROLLER') ? FP_CONTROLLER : 'controller'),
+				'model'      => (defined('FP_MODEL') ? FP_MODEL : 'model'),
+				'validate'   => (defined('FP_VALIDATOR') ? FP_VALIDATOR : 'validate'),
+				'middleware' => 'middleware',
+				'command'    => 'command'
+			);
+			if(isset($map[$group])){
+				$fileUri = find_file($base.'/'.$map[$group], $short);
+				if($fileUri){require_once $fileUri;}
+				return;
+			}
+		}
+		$fileUri = find_file($base, $rest);
+		if($fileUri){require_once $fileUri;}
+		return;
+	}
 	// 应用命名空间：2.0 用单数目录（app\controller / app\model / app\validate），旧复数目录保留兼容
 	// 目录常量按需读取：CLI 或精简测试里可能没有定义 FP_CONTROLLER 等常量
 	if(stripos($className, 'app\\') === 0){

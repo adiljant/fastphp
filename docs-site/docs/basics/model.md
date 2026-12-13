@@ -27,7 +27,7 @@ $row = model('article')->find(1);    // 模型对象 | null
 $row = Article::find(1);             // 静态调用
 ```
 
-`model()` 的加载顺序：`app/model/article.php` → `fastphp/model/article.php`。2.0 改成 app 优先，这样升级框架不会覆盖你的模型。
+`model()` 的加载顺序：`app/model/article.php` → `common/model/article.php`，都没有就抛异常。应用同名模型优先，所以公共模型可以被单个应用覆盖；升级框架也不会覆盖你的模型。
 
 模型类名就是文件名（驼峰首字母大写）：
 

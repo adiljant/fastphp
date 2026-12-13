@@ -9,6 +9,30 @@
 
 在线版：<https://fastphp.hawaskar.com/changelog>
 
+## 2.3.0 — 2026-12-14
+
+新增 `common/` 公共应用：多应用共用的控制器基类、模型、验证器、中间件、命令、语言包、配置与函数，位于 Web 根之外，不对应任何 URL。
+
+### 新增
+
+- **公共应用 `common/`**：`controller` / `model` / `validate` / `middleware` / `command` / `lang` / `config` / `functions.php`，命名空间 `common\*`。
+- 常量 `FP_COMMON`（默认 `<站点根>/common`，入口可预定义覆盖）。
+- 自动加载支持 `common\controller\X`、`common\model\X`、`common\validate\X`、`common\middleware\X`、`common\command\X`、`common\Xxx`。
+- `model('X')` / `validate('X')` 应用目录找不到时回落 `common/model` / `common/validate`（应用同名优先）。
+- `lang()` 合并公共语言包：先 `common/lang`，再应用 `lang/`，同键应用覆盖。
+- 配置多一层：出厂默认 < `common/config` < 站点根 `config/` < 应用 `app/config/`。
+- `php cli.php list` 同时扫描 `common/command`，同名时应用优先。
+- `create_app()` 首次运行时同时生成 `common/` 骨架。
+
+### 变更
+
+- `common` 为路由保留名：`/common`、`/common/index`、`/common/controller/base` 一律 404，开发环境也不回退首页。
+- 文档：新增「公共应用 common」页，配置层级由三层改为四层。
+
+### 兼容性
+
+- 项目里没有 `common/` 时，自动加载、配置合并、语言包全部按 2.2.0 的行为运行，无需改代码。
+
 ## 2.2.0 — 2026-12-14
 
 Web 根目录改为 `public/`：入口、静态资源、上传目录全部收进去，框架、配置、应用目录移到 Web 根之外，浏览器访问不到。业务代码不用改，部署时把站点根指到 `public/` 即可。
