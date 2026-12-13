@@ -27,6 +27,7 @@ app/caches/
 # ---- 运行时 ----
 sessions/
 tests/sessions/
+storage/logs/
 storage_php_server.log
 storage_php_server.err
 

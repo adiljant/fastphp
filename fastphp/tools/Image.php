@@ -56,7 +56,7 @@ class Image{
 			throw new \FastException('不支持的图片格式：'.$this->format);
 		}
 		$this->image = $this->open($src, $this->format);
-		if(!$this->image instanceof \GdImage){
+		if(!(is_resource($this->image) || $this->image instanceof \GdImage)){
 			throw new \FastException('图片打开失败：'.$src);
 		}
 		$this->ratio = rad2deg(atan2($this->height, $this->width));
@@ -311,7 +311,7 @@ class Image{
 		$format = strtolower(end($parts));
 		if($format === 'jpeg'){$format = 'jpg';}
 		$src = $this->open($markimg, $format);
-		if(!$src instanceof \GdImage){
+		if(!(is_resource($src) || $src instanceof \GdImage)){
 			throw new \FastException('水印图片打开失败：'.$markimg);
 		}
 		imagealphablending($src, true);
@@ -419,7 +419,7 @@ class Image{
 
 	/** 释放资源 */
 	public function destroy(){
-		if($this->image instanceof \GdImage){
+		if(is_resource($this->image) || $this->image instanceof \GdImage){
 			imagedestroy($this->image);
 		}
 		$this->image = null;

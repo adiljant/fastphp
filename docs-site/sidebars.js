@@ -35,6 +35,7 @@ const sidebars = {
         'basics/image',
         'basics/markdown',
         'basics/cache',
+        'basics/log',
         'basics/facade',
         'basics/pagination',
       ],
@@ -43,7 +44,7 @@ const sidebars = {
       type: 'category',
       label: '进阶',
       collapsed: false,
-      items: ['advanced/access', 'advanced/middleware', 'advanced/performance'],
+      items: ['advanced/access', 'advanced/middleware', 'advanced/performance', 'advanced/cli'],
     },
     {
       type: 'category',

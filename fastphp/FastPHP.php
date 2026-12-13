@@ -16,7 +16,7 @@ define('FP_INDEX_FILE_NAME' , 'index.php');
 // 页面后缀
 if(!defined('FP_SUFFIX')){define('FP_SUFFIX' , false);}
 // 框架版本
-define('FP_VERSION'         ,  '2.1.0');
+define('FP_VERSION'         ,  '2.1.1');
 // 系统分隔符
 define('FP_DS'              ,  DIRECTORY_SEPARATOR);
 // 框架核心目录所在位置
@@ -25,10 +25,14 @@ define('FP_IN'              ,  dirname(__FILE__).FP_DS);
 // file : 文件形式     例 : 视图文件夹/控制器.方法.php
 // dir  : 文件夹形式 例 : 视图文件夹/控制器/方法.php
 if(!defined('FP_VIEW_TYPE')) {define('FP_VIEW_TYPE' , 'file');}
-// 是否打开调试模式
-if(!defined('FP_DEBUG'))     {define('FP_DEBUG'     , false);}
+// 运行环境：development / production，由入口文件定义；未定义按 production 处理
+if(!defined('FP_ENV'))       {define('FP_ENV'      , 'production');}
+// 是否打开调试模式（未显式定义时跟随运行环境）
+if(!defined('FP_DEBUG')){
+	define('FP_DEBUG', in_array(strtolower(FP_ENV), array('development', 'dev', 'local', 'testing', 'test'), true));
+}
 // 是否展示错误信息 [ 默认隐藏所有错误,运行报错服务器状态 500 ]
-if(!defined('FP_SHOWERROR')) {define('FP_SHOWERROR' , false);}
+if(!defined('FP_SHOWERROR')) {define('FP_SHOWERROR' , FP_DEBUG);}
 
 // 是否自动展示视图, 如果项目为api接口不需要视图可以设置为 false
 if(!defined('FP_AUTO_DISPLAY')){define('FP_AUTO_DISPLAY' , true);}
@@ -133,13 +137,19 @@ class CacheBase{
 		$this->cacher->removeCache($name);
 	}
 	
+}// 命令行模式：由 cli.php 接管（常量、函数、别名都已就绪，直接返回给调用方）
+if(defined('FP_CLI') && FP_CLI){return;}
+// 用 php 直接跑 Web 入口时给出明确提示，不再输出 HTML 欢迎页
+if(PHP_SAPI === 'cli'){
+	fwrite(STDERR, 'FastPHP: 这是 Web 入口文件，命令行脚本请使用 php cli.php <命令>' . PHP_EOL);
+	exit(1);
 }
 
 // 框架启动
 try{
 	$includedFiles = get_included_files();
 	if(count($includedFiles) < 3){exit;}
-	header('content-type:text/html; charset=utf-8');
+	if(PHP_SAPI !== 'cli'){header('content-type:text/html; charset=utf-8');}
 	if(FP_SESSION_START){start_session();}
 	if(!is_dir(FP_PATH)){include FP_IN.'create.php'; create_app();}
 	$router = router();
@@ -149,8 +159,10 @@ try{
 	if(!$res){$controllerName = 'index';}
 	$controllerFile = FP_PATH.'/'.FP_CONTROLLER.'/'.$controllerName.'.php';
 	// 2.0：可关闭“找不到就回首页”的静默兜底；routeFallback = false 时按 404 处理
+	// 开发环境默认回退到首页；生产环境默认关（配置里写 true 也会被忽略，需要时 define FP_ROUTE_FALLBACK 强制打开）
 	$routeFallback  = sc('routeFallback');
 	$routeFallback  = is_null($routeFallback) ? true : (bool)$routeFallback;
+	if(!defined('FP_ROUTE_FALLBACK') && !fp_env_is_dev()){$routeFallback = false;}
 	if(!is_file($controllerFile)){
 		if(!$routeFallback){
 			http_response_code(404);
@@ -192,7 +204,8 @@ try{
 		$methodName  = 'index';
 	}
 	define('FP_M', $methodName);
-	define('FP_SROOT', str_replace(FP_INDEX_FILE_NAME, '', $_SERVER['PHP_SELF']));
+	$selfPath = isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : (isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/index.php');
+	define('FP_SROOT', str_replace(FP_INDEX_FILE_NAME, '', $selfPath));
 	array_shift($router);
 	array_shift($router);
 	$controller->gets = $router;
@@ -216,3 +229,4 @@ try{
 	if(FP_AUTO_DISPLAY && !$middlewareSent){call_user_func(array($controller, 'display'));}
 	if($controller->trace && FP_AUTO_DISPLAY && !$middlewareSent){trace();}
 }catch(FastException $e){$e->showBug();}
+catch(\Throwable $e){fp_exception($e);}

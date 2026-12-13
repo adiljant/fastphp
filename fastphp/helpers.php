@@ -402,6 +402,39 @@ function config($key = null){
 }
 
 /**
+ * 写一条日志（等价于 \fast\Log::write，配置见 config/log.php）
+ * @param string $level   debug/info/notice/warning/error/critical
+ * @param mixed  $message
+ * @param array  $context
+ * @return bool
+ */
+function log_write($level, $message, $context = array()){
+	if(!class_exists('fast\\Log')){return false;}
+	return \fast\Log::write($level, $message, $context);
+}
+
+/**
+ * 写 info 日志
+ */
+function log_info($message, $context = array()){
+	return log_write('info', $message, $context);
+}
+
+/**
+ * 写 warning 日志
+ */
+function log_warning($message, $context = array()){
+	return log_write('warning', $message, $context);
+}
+
+/**
+ * 写 error 日志
+ */
+function log_error($message, $context = array()){
+	return log_write('error', $message, $context);
+}
+
+/**
  * 时间、内存开销计算
  * @return array(耗时[毫秒], 消耗内存[K])
  */

@@ -31,7 +31,7 @@ if(!is_dir($tmp)){mkdir($tmp, 0777, true);}
 /* ---------------- 1. 验证码 ---------------- */
 $c = new Captcha(array('length' => 4, 'width' => 100, 'height' => 36, 'line' => 3, 'dot' => 20));
 $img = $c->make();
-ok('验证码生成图片资源', $img instanceof \GdImage);
+ok('验证码生成图片资源', is_resource($img) || $img instanceof \GdImage);
 ok('验证码尺寸正确', imagesx($img) === 100 && imagesy($img) === 36);
 ok('验证码长度正确', strlen($c->code()) === 4);
 ok('验证码字符取自字符集', strpbrk($c->code(), 'abcdefghkmnprstuvwxyzABCDEFGHKMNPRSTUVWXYZ23456789') === $c->code());

@@ -191,7 +191,7 @@ class Captcha{
 
 	/** 释放图片资源 */
 	public function destroy(){
-		if($this->image instanceof \GdImage){
+		if(is_resource($this->image) || $this->image instanceof \GdImage){
 			imagedestroy($this->image);
 		}
 		$this->image = null;

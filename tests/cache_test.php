@@ -56,10 +56,14 @@ $countFile = 'D:/phpgrace/build/cache_worker_count.txt';
 $out1File  = 'D:/phpgrace/build/cache_worker_out1.txt';
 $out2File  = 'D:/phpgrace/build/cache_worker_out2.txt';
 @unlink($countFile); @unlink($out1File); @unlink($out2File);
-$php   = 'D:/phpstudy_pro/Extensions/php/php8.2.9nts/php.exe';
-$descr = array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('pipe', 'w'));
-$p1 = proc_open('"'.$php.'" "D:/phpgrace/tests/_cache_worker.php" "'.$countFile.'" rk_concurrent "'.$out1File.'"', $descr, $pipes1);
-$p2 = proc_open('"'.$php.'" "D:/phpgrace/tests/_cache_worker.php" "'.$countFile.'" rk_concurrent "'.$out2File.'"', $descr, $pipes2);
+$php    = PHP_BINARY;                       // 与主进程同版本，CI 矩阵下行为一致
+$worker = __DIR__ . '/_cache_worker.php';
+$descr  = array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('pipe', 'w'));
+$opt    = DIRECTORY_SEPARATOR === '\\' ? array('bypass_shell' => true) : array();
+$cmd1   = escapeshellarg($php) . ' ' . escapeshellarg($worker) . ' ' . escapeshellarg($countFile) . ' rk_concurrent ' . escapeshellarg($out1File);
+$cmd2   = escapeshellarg($php) . ' ' . escapeshellarg($worker) . ' ' . escapeshellarg($countFile) . ' rk_concurrent ' . escapeshellarg($out2File);
+$p1 = proc_open($cmd1, $descr, $pipes1, null, null, $opt);
+$p2 = proc_open($cmd2, $descr, $pipes2, null, null, $opt);
 for($i = 0; $i < 200; $i++){
     if(is_file($out1File) && is_file($out2File)){break;}
     usleep(50000);

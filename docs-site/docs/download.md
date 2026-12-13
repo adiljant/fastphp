@@ -5,29 +5,29 @@ sidebar_position: 11
 
 # 下载 FastPHP
 
-当前稳定版 **2.1.0**（2026-12-13）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
+当前稳定版 **2.1.1**（2026-12-13）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
 
 ## 1. 本地下载（立即可用）
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
-| [FastPHP-2.1.0-framework.zip](/download/FastPHP-2.1.0-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 | 157.8 KB / 94 个文件 |
-| [FastPHP-2.1.0-docs.zip](/download/FastPHP-2.1.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 约 350.8 KB |
+| [FastPHP-2.1.1-framework.zip](/download/FastPHP-2.1.1-framework.zip) | 纯框架：`fastphp/` + 最小 `app` 骨架 + 入口 + `cli.php` | 169.2 KB / 102 个文件 |
+| [FastPHP-2.1.1-docs.zip](/download/FastPHP-2.1.1-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 约 356.4 KB / 52 个文件 |
 
 校验值（SHA256）：
 
 ```text
-5084f6f1b8fec825333f804d3b25c283be4c66bfd0796c15914576dfc5aac21e
+d8705463e9a768656f5dfabd7316e3f265225de89d5bf297eec33d016ceba321
 ```
 
 下载后核对：
 
 ```bash
 # Windows PowerShell
-Get-FileHash .\FastPHP-2.1.0-framework.zip -Algorithm SHA256
+Get-FileHash .\FastPHP-2.1.1-framework.zip -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 FastPHP-2.1.0-framework.zip
+shasum -a 256 FastPHP-2.1.1-framework.zip
 ```
 
 解压后就是这样：
@@ -35,10 +35,11 @@ shasum -a 256 FastPHP-2.1.0-framework.zip
 ```text
 你的站点/
 ├── index.php        入口
+├── cli.php          命令行入口（php cli.php list）
 ├── .htaccess        Apache 重写规则
 ├── fastphp/         框架核心（命名空间 fast\*）
 ├── config/          全局配置（db / app / cache / view / session …）
-├── app/             应用目录：controller / model / validate / middleware / views / config
+├── app/             应用目录：controller / model / validate / middleware / command / views / config
 └── public/upload/   上传目录（含禁执行防护文件）
 ```
 
@@ -66,7 +67,7 @@ composer require fastphp/fastphp
 
 ## 版本与要求
 
-| 项目 | 2.1.0 |
+| 项目 | 2.1.1 |
 | --- | --- |
 | 发布日期 | 2026-12-13 |
 | PHP | >= 7.3，推荐 8.0+ |
@@ -76,13 +77,15 @@ composer require fastphp/fastphp
 
 ## 包里有什么
 
-- `fastphp/`：引导与常量、路由、`Controller` 基类、`Query` / `Model` / `Relation` / `Collection` / `Request` / `Response` / `Validate` / `Access`、三种缓存驱动、分页、视图引擎（`View`：布局 / 区块 / 片段）
-- `app/`：最小骨架，只有一个 `Index` 控制器和欢迎页
+- `fastphp/`：引导与常量、路由、`Controller` 基类、`Query` / `Model` / `Relation` / `Collection` / `Request` / `Response` / `Validate` / `Access`、三种缓存驱动、分页、视图引擎（`View`：布局 / 区块 / 片段）、文件日志 `Log`、命令行分发 `Cli`
+- `app/`：最小骨架，一个 `Index` 控制器、欢迎页、示例命令 `app/command/Hello.php`
+- `cli.php`：命令行入口，定时任务、数据迁移走这里
+- `config/log.php`：日志配置，错误与异常默认写 `storage/logs`
 - `MANIFEST.txt`：逐文件记录 SHA256 前 16 位与字节数，可逐项核对
 
 ## 升级注意
 
-从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
+从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.1.1 只补日志、500 页、CLI 与环境开关，业务代码不需要改；入口文件建议把 `FP_DEBUG` / `FP_SHOWERROR` 换成一行 `define('FP_ENV', 'development')`。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
 
 ## 关于仓库与官网
 

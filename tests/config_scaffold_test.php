@@ -36,7 +36,8 @@ t('init_config 生成全局 config 目录', is_dir($confDir));
 t('生成 db.php', is_file($confDir . '/db.php'));
 t('生成 app.php', is_file($confDir . '/app.php'));
 t('生成 captcha.php', is_file($confDir . '/captcha.php'));
-t('生成文件数 = 11', count(glob($confDir . '/*.php')) === 11);
+t('生成文件数 = 模板数', count(glob($confDir . '/*.php')) === count(glob('D:/phpgrace/fastphp/templates/config/*.php')));
+t('生成 log.php', is_file($confDir . '/log.php'));
 
 // 已存在的值不被覆盖
 file_put_contents($confDir . '/db.php', "<?php return array('host' => 'myhost');");

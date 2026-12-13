@@ -1,10 +1,10 @@
-# FastPHP 2.0
+# FastPHP 2.1
 
 **轻快的实力派 · 零依赖 PHP MVC 框架**
 
 FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即路由 / 函数式助手 / 轻量」这些传统风格的前提下，按 ThinkPHP 的现代工程实践重写的一版。它不是 1.x 的补丁包，API 命名与基类都对齐了 ThinkPHP，旧别名一律不再提供。
 
-- 版本：2.1.0
+- 版本：2.1.1
 - 环境：PHP 7.3+（推荐 8.1+），只需 PDO 与对应数据库驱动，不需要 Composer
 - 官网：<https://fastphp.hawaskar.com>
 - GitHub：<https://github.com/adiljant/fastphp>
@@ -48,6 +48,8 @@ db('article')
 
 **其它**：文件 / Memcache / Redis 三种缓存驱动、分页 `page()` / `paginate()`、语言包、trace 调试面板、脚手架 `create_app()`（首次访问自动生成 app 目录）。
 
+**上线运维**：文件日志 `fast\Log`（按天落盘，错误与异常自动记录，`request_id` 与 500 页对号）、命令行入口 `cli.php`（`app/command` 下命令自动发现，退出码可用于 crontab）、`FP_ENV` 环境开关（`development` / `production` 一处切换，调试、报错、404 策略随之联动）。
+
 ---
 
 ## 快速开始
@@ -56,6 +58,7 @@ db('article')
 2. 配好 Web 服务器：Nginx 用 `try_files $uri $uri/ /index.php?pathInfo=$uri&$args;`，Apache 用包内 `.htaccess`。
 3. 浏览器访问站点根目录。首次访问会自动生成 `app/` 骨架、`config/` 全局配置并显示欢迎页。
 4. 需要数据库时，改 `config/db.php`（全局）；只想改本站就写 `app/config/db.php`。
+5. 入口文件里写 `define('FP_ENV', 'development')`，上线时改成 `'production'`；定时任务用 `php cli.php <命令>`，日志在 `storage/logs/`。
 
 配置按 ThinkPHP 目录约定：`config/` 一个文件管一段，对所有应用有效；`app/config/` 同名键覆盖它。
 

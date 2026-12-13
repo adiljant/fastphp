@@ -10,6 +10,35 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
+## 2.1.1 — 2026-12-13
+
+上线运维补齐：出错查得到、环境一处切换、定时任务有入口。业务代码不需要改。
+
+### 新增
+
+- **日志器** `fast\Log`：`debug / info / notice / warning / error / critical` 六个级别，`Log::exception($e)` 记录异常类、文件行号与前 5 层调用栈；按天写 `storage/logs/日期.log`，一条日志一行，配置见 `config/log.php`（开关 / 最低级别 / 目录 / 单文件 / 保留天数）。配套助手函数 `log_info()`、`log_warning()`、`log_error()`。
+- **生产 500 页** `fastphp/templates/500.php`：中性文案 + 请求编号，不暴露堆栈；可用 `app/views/error/500.php` 覆盖。
+- **CLI 入口** `cli.php` + `fast\Cli`：`app/command/` 下的类自动发现，支持 `list`、`help`、`version` 与自定义命令，参数原样透传，退出码可用于 crontab / CI；示例命令 `app/command/Hello.php`。
+- **`FP_ENV` 环境开关**：入口写 `define('FP_ENV', 'development')` 或 `'production'`，`FP_DEBUG`、`FP_SHOWERROR` 自动推导，仍可显式定义常量覆盖（老入口文件不用改）。
+
+### 变更
+
+- 三个入口文件不再硬编码 `FP_DEBUG` / `FP_SHOWERROR`，统一由 `FP_ENV` 推导。
+- 生产环境 `routeFallback` 自动关闭：不存在的控制器/方法返回真 404；确需打开时在入口 `define('FP_ROUTE_FALLBACK', TRUE)`。
+- `php index.php` 在命令行下执行会提示改用 `php cli.php`，不再输出欢迎页 HTML。
+- CI 矩阵增加 PHP 7.3，与文档声明的版本下限一致。
+
+### 修复
+
+- `FP_SROOT` 读取 `$_SERVER['PHP_SELF']` 前增加 fallback，CLI 与精简环境不再出现未定义下标。
+- Web 入口增加 `\Throwable` 捕获：`Error` 和其他非 `FastException` 异常也走统一 500 页与日志。
+- 错误处理器与 shutdown 对同一位置、同一消息只记一次日志，避免重复落盘。
+- `config_scaffold_test` 改为按模板目录计数，新增配置文件不再导致断言失败。
+
+### 安全
+
+- 生产模式下异常信息只进日志，页面仅展示请求编号；`request_id` 同时出现在 500 页与日志，便于对号排查。
+
 ## 2.1.0 — 2026-12-13
 
 生产硬化版本：不新增语法糖，只补上「上线前必须有的东西」。

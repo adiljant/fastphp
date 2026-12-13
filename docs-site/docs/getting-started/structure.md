@@ -10,6 +10,7 @@ sidebar_position: 14
 ```text
 站点根目录/
 ├── index.php                 入口一：前台
+├── cli.php                   命令行入口（php cli.php <命令>）
 ├── config/                   全局配置：所有应用共用（一个文件管一段）
 │   ├── app.php               routeFallback、allowCacheType
 │   ├── db.php                数据库
@@ -21,7 +22,8 @@ sidebar_position: 14
 │   ├── upload.php            上传
 │   ├── image.php             图片处理
 │   ├── markdown.php          Markdown 解析
-│   └── access.php            权限
+│   ├── access.php            权限
+│   └── log.php               日志（级别 / 目录 / 保留天数）
 ├── admin/
 │   ├── index.php             入口二：后台
 │   └── app/                  入口二自己的应用目录
@@ -40,6 +42,7 @@ sidebar_position: 14
 │   ├── model/                app\model\*，模型
 │   ├── validate/             app\validate\*，验证器
 │   ├── middleware/           app\middleware\*，中间件
+│   ├── command/              app\command\*，命令行命令（cli 自动发现）
 │   ├── views/                模板
 │   ├── data/                 数据文件（博客示例文章）
 │   └── lang/                 语言包
@@ -51,6 +54,8 @@ sidebar_position: 14
 │   ├── helpers.php           全局助手函数（配置 / 路由 / DB / 会话 / 视图 …）
 │   ├── Controller.php        fast\Controller   控制器基类（组合 4 个 trait）
 │   ├── tools/traits/         Render / Respond / Cache / Guard 四组控制器能力
+│   ├── Log.php               fast\Log            文件日志
+│   ├── Cli.php               fast\Cli            命令行分发
 │   ├── Model.php             fast\Model        模型基类（extends fast\tools\Model）
 │   ├── Session.php           fast\Session      session 门面
 │   ├── Cookie.php            fast\Cookie       cookie 门面
@@ -58,7 +63,7 @@ sidebar_position: 14
 │   ├── Cache.php             fast\Cache        缓存门面
 │   ├── create.php            应用骨架生成器
 │   ├── config.php            框架出厂默认（别改）
-│   ├── templates/            骨架模板（含 config/ 模板）
+│   ├── templates/            骨架模板（含 config/ 模板、500 页）
 │   └── tools/                fast\tools\*      工具层（Validate、Request、Response、View、Image、Markdown、Table…）
 ├── statics/                  静态资源
 └── sessions/                 session 文件（开启后自动创建）
@@ -77,6 +82,8 @@ sidebar_position: 14
 | `app\middleware\Auth` | `app/middleware/auth.php` | 中间件，`handle($request, $next)` |
 | `fast\Controller` | `fastphp/Controller.php` | 控制器基类 |
 | `fast\Model` | `fastphp/Model.php` | 模型基类 |
+| `fast\Log` | `fastphp/Log.php` | 文件日志，`Log::info()` / `Log::exception($e)` |
+| `fast\Cli` | `fastphp/Cli.php` | 命令行分发，`app\command` 下命令自动发现 |
 | `fast\Session` `fast\Cookie` `fast\Db` `fast\Cache` | `fastphp/*.php` | 门面类，读 `config/` 下同名配置 |
 | `fast\tools\Validate` `fast\tools\Request` … | `fastphp/tools/*.php` | 全部工具类 |
 
