@@ -193,14 +193,22 @@ class Request {
 		return isset($this->server[$key]) ? $this->server[$key] : null;
 	}
 
+	/**
+	 * 客户端 IP
+	 * 安全默认：只信任 REMOTE_ADDR，防止伪造 X-Forwarded-For 绕过 IP 白名单/黑名单。
+	 * 部署在可信代理（nginx / CDN）后面时，在入口文件 define('FP_TRUST_PROXY', TRUE) 才会读取 XFF。
+	 */
 	public function ip(){
-		foreach(array('HTTP_X_FORWARDED_FOR', 'HTTP_CLIENT_IP', 'REMOTE_ADDR') as $key){
-			if(!empty($this->server[$key])){
-				$ips = explode(',', $this->server[$key]);
-				return trim($ips[0]);
+		if(defined('FP_TRUST_PROXY') && FP_TRUST_PROXY){
+			foreach(array('HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_CLIENT_IP') as $key){
+				if(!empty($this->server[$key])){
+					$ips = explode(',', $this->server[$key]);
+					$ip  = trim($ips[0]);
+					if(filter_var($ip, FILTER_VALIDATE_IP)){return $ip;}
+				}
 			}
 		}
-		return '0.0.0.0';
+		return isset($this->server['REMOTE_ADDR']) && $this->server['REMOTE_ADDR'] !== '' ? $this->server['REMOTE_ADDR'] : '0.0.0.0';
 	}
 
 	public function url(){

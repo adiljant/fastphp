@@ -14,9 +14,23 @@ php cli.php list            # 列出全部命令
 php cli.php help hello      # 查看单个命令
 php cli.php version         # 框架版本
 php cli.php hello Tom       # 执行命令，后面是自定义参数
+php cli.php migrate         # 执行待执行的数据库迁移
 ```
 
 退出码：`0` 表示成功，非 0 表示失败，可以直接用于 crontab、CI 或监控判断。
+
+## 数据库迁移
+
+框架内置 `migrate` 命令（`common/command/Migrate.php`），迁移文件放在 `app/migrations/` 或 `common/migrations/`，文件名即版本号：
+
+```bash
+php cli.php migrate               # 执行全部待执行迁移
+php cli.php migrate rollback      # 回滚最近一次
+php cli.php migrate status        # 已执行 / 待执行列表
+php cli.php migrate refresh       # 全部回滚后重新执行
+```
+
+文件格式与示例见「附录 → 数据库迁移」；仓库自带 `common/migrations/20261214000001_demo_tables.php`，新环境一条命令即可建好演示库表。
 
 ## 写一个命令
 

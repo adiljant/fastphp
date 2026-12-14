@@ -496,12 +496,13 @@ $this->display('auth/login');      // 显式指定，文件自己 include 需要
 | 页面出来了，但没有页头页脚 | 布局没生效 | 查配置格式（`config/view.php` vs `app/config.php`）、布局名与文件名、控制器是否 `$layout = false` |
 | 布局里正文是空的 | 忘了 `echo` | `<?php echo $content; ?>` |
 | 区块位置是空白 | `start()` 没配 `stop()`，或名字写错 | 区块名区分大小写，逐个核对 |
-| `$this->layout()` 报参数错误 | 不带参数调用会缺参 | 它只用于**设置**布局，读取请自行记录变量 |
+| 同一请求第二次渲染，布局变了 | 模板里 `$this->layout('base')` 会改写控制器 `$layout` 属性 | 需要固定布局时在方法开头显式 `$this->layout('main')` |
 | 模板里 `$layout` 是字符串 | 那是控制器属性（布局名） | 正文用 `$content`，区块用 `section()` |
 | 模板变量取到框架对象 | 裸变量把控制器属性全展开了 | 统一写 `$this->变量名` |
 | `part()` 之后少一块内容 | 片段路径写错，`part()` 返回 `false` | 路径相对 `views/`，或省略 `partials/` 前缀让它自动兜底 |
 | 第 11 层布局没了 | 上限 10 层 | 把中间层合并，别真的套十层 |
 | 同一请求第二次渲染，布局变了 | 模板里 `$this->layout('base')` 会改写控制器 `$layout` 属性 | 需要固定布局时在方法开头显式 `$this->layout('main')` |
+| 想知道当前用的是哪个布局 | — | `$this->layout()` 不传参数返回当前布局名（`null` 表示不套布局） |
 
 ## 11. 提示 / 跳转页模板
 
@@ -548,7 +549,7 @@ return array(
 | `return array('view' => array('layout' => 'main'))` | 单文件 `app/config.php` | 同样的作用，注意多包一层 |
 | `public $layout = 'main';` | 控制器 | 声明默认布局 |
 | `public $layout = false;` | 控制器 | 显式关闭布局 |
-| `$this->layout('blank');` | 控制器 / 模板 | 切换布局（必须传名字） |
+| `$this->layout('blank');` | 控制器 / 模板 | 切换布局；不传参数则返回当前布局名 |
 | `$this->start('name');` | 模板 | 开始捕获区块 |
 | `$this->stop();` | 模板 | 结束捕获 |
 | `$this->section('name', '默认值');` | 布局 | 输出区块 |

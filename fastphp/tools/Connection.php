@@ -18,6 +18,7 @@ class Connection {
 	protected $pdo;
 	protected $transactions = 0;
 	protected $log = true;
+	protected $retryFlag = false;
 
 	public function __construct($config, $name = 'db'){
 		$this->config = is_array($config) ? $config : array();
@@ -80,6 +81,8 @@ class Connection {
 
 	/**
 	 * 执行 SQL，返回 PDOStatement
+	 * 断线重连：MySQL 2006（server has gone away）/ 2013（lost connection）时自动重建连接并重试一次；
+	 * 事务中不重连（避免半提交状态），直接抛错。
 	 * @param string $sql
 	 * @param array  $bind 位置占位符参数
 	 */
@@ -87,21 +90,46 @@ class Connection {
 		$bind      = is_array($bind) ? array_values($bind) : array($bind);
 		$startTime = microtime(true);
 		try{
-			$stmt = $this->pdo()->prepare($sql);
-			foreach($bind as $k => $v){
-				$type = \PDO::PARAM_STR;
-				if(is_int($v)){$type = \PDO::PARAM_INT;}
-				elseif(is_bool($v)){$type = \PDO::PARAM_BOOL;}
-				elseif(is_null($v)){$type = \PDO::PARAM_NULL;}
-				$stmt->bindValue($k + 1, $v, $type);
-			}
-			$stmt->execute();
-			$this->record($sql, true, $startTime);
-			return $stmt;
+			return $this->runQuery($sql, $bind, $startTime);
 		}catch(\PDOException $e){
+			$info = $e->errorInfo;
+			$code = isset($info[1]) ? (int)$info[1] : 0;
+			$gone = in_array($code, array(2006, 2013), true)
+				|| stripos($e->getMessage(), 'server has gone away') !== false
+				|| stripos($e->getMessage(), 'lost connection') !== false;
+			if($gone && $this->transactions == 0 && !$this->retryFlag){
+				$this->retryFlag = true;
+				$this->pdo       = null;   // 强制下次 pdo() 重新建连
+				try{
+					return $this->runQuery($sql, $bind, $startTime);
+				}catch(\PDOException $e2){
+					// 重连后仍然失败：按普通失败记录并转成框架异常
+					$this->record($sql, false, $startTime, $e2->getMessage());
+					throw new \FastException('SQL 执行失败：'.$e2->getMessage().' [ SQL ] '.$sql);
+				}finally{
+					$this->retryFlag = false;
+				}
+			}
 			$this->record($sql, false, $startTime, $e->getMessage());
 			throw new \FastException('SQL 执行失败：'.$e->getMessage().' [ SQL ] '.$sql);
 		}
+	}
+
+	/**
+	 * 单次执行：prepare → 绑定 → execute → 记录日志
+	 */
+	protected function runQuery($sql, array $bind, $startTime){
+		$stmt = $this->pdo()->prepare($sql);
+		foreach($bind as $k => $v){
+			$type = \PDO::PARAM_STR;
+			if(is_int($v)){$type = \PDO::PARAM_INT;}
+			elseif(is_bool($v)){$type = \PDO::PARAM_BOOL;}
+			elseif(is_null($v)){$type = \PDO::PARAM_NULL;}
+			$stmt->bindValue($k + 1, $v, $type);
+		}
+		$stmt->execute();
+		$this->record($sql, true, $startTime);
+		return $stmt;
 	}
 
 	/**
@@ -178,15 +206,28 @@ class Connection {
 
 	/**
 	 * 闭包事务：异常自动回滚并继续抛出
+	 * MySQL 的 DDL（CREATE/DROP TABLE 等）会隐式提交事务，此时 commit 报
+	 * "no active transaction" 属正常情况，框架自动容忍并把事务计数归零。
 	 */
 	public function transaction(\Closure $callback){
 		$this->beginTransaction();
 		try{
 			$result = $callback($this);
-			$this->commit();
+			try{
+				$this->commit();
+			}catch(\PDOException $e){
+				if(stripos($e->getMessage(), 'no active transaction') === false && stripos($e->getMessage(), 'no active') === false){
+					throw $e;
+				}
+				$this->transactions = 0;   // DDL 已隐式提交，恢复初始状态
+			}
 			return $result;
 		}catch(\Throwable $e){
-			$this->rollback();
+			try{
+				$this->rollback();
+			}catch(\Throwable $e2){
+				$this->transactions = 0;   // 同上：事务可能已被隐式提交
+			}
 			throw $e;
 		}
 	}

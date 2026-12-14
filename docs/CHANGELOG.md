@@ -9,6 +9,46 @@
 
 在线版：<https://fastphp.hawaskar.com/changelog>
 
+## 2.5.0 — 2026-12-15
+
+安全加固 + 新增数据库迁移、关联存在查询、访问限流等能力。业务代码无需改动即可升级；涉及安全默认值的变化见下文「变更」段。
+
+### 修复（安全）
+
+- `lang()` 语言包路径注入：cookie `fastphp_lang` 改为字母白名单（`[A-Za-z]{2,8}`），非法值回落 `zh`，杜绝任意文件包含（配合上传可造成代码执行）。
+- Session cookie 安全属性全入口生效：`start_session()`、`set_session()`、`Captcha`、`Access` 与 `fast\Session` 门面统一应用 `config/session.php` 的 `HttpOnly` / `SameSite` / `Secure`（此前只有门面路径生效）。
+- `Request::ip()` 默认只信 `REMOTE_ADDR`，伪造 `X-Forwarded-For` 无法绕过 IP 白名单 / 黑名单；新增常量 `FP_TRUST_PROXY`，部署在可信代理后面时显式开启。
+- 验证器 `filemime` / `accept` 规则改为**以文件真实类型为准**（finfo / mime_content_type），伪造 `Content-Type` 无法绕过。
+- Markdown 协议过滤补上 `blob:` / `filesystem:` / `file:`。
+- 演示控制器 `selftest` / `acl` / `media` 的 `upload`、`thumb` 只在开发环境（`FP_DEBUG`）开放，生产环境一律 404。
+
+### 修复（功能）
+
+- 软删除模型的静态 `destroy()` 此前是**物理删除**，现改为置 `delete_time`（与实例 `delete()` 语义一致）。
+- `Session::flash()` 键名带前缀后与 `get()` / `has()` / `pull()` 不一致的问题修复。
+- 控制器 / 模板里 `$this->layout()` 无参调用不再报 `ArgumentCountError`，改为返回当前布局。
+- 错误处理分级修正：`E_WARNING` 记为 `warning` 而非 `error`；`@` 抑制的错误不再落盘；开发模式错误页正确输出 HTTP 500。
+- 缓存驱动语义统一：redis 缺键返回 `false`、`MemcacheCacher::set()` 返回布尔；redis 过期时间不再被强制截断到 30 天（memcache 受协议限制仍为 30 天）。
+- `templates/config.php`（出厂配置模板）补齐 `view` / `captcha` / `upload` / `image` / `markdown` / `session` / `cookie` 段，与 `fastphp/config.php` 对齐。
+- PHP 8.4 兼容：消除隐式 nullable 参数弃用；CI 矩阵扩展到 7.3–8.4。
+- 测试站点 `public/.htaccess` 恢复（此前被清空导致伪静态全部 404），新增 `public/nginx.htaccess`。
+
+### 新增
+
+- **数据库迁移**：`php cli.php migrate [rollback|status|refresh]`，迁移文件放 `app/migrations/`、`common/migrations/`，版本记录在 `fp_migration` 表；仓库自带演示数据迁移（建 cate / user / article / comment / tag / article_tag）。
+- **关联存在查询**：`Model::whereHas('关联', 闭包)` / `Model::has('关联')`，底层 `Query::whereExists()` / `whereNotExists()`（四种关联均支持）。
+- **断线重连**：MySQL 2006 / 2013 自动重建连接并重试当前 SQL 一次（事务中不重连），兑现文档此前已宣称的能力。
+- **密码助手**：`hash_password()` / `check_password()`（password_hash 封装）。
+- **访问限流**：`fast\tools\Throttle` 与 `throttle_hit()` / `throttle_attempts()` / `throttle_clear()` 助手（文件存储，登录 / 验证码防刷）。
+- **强制 HTTPS**：config `forceHttps`（或常量 `FP_FORCE_HTTPS`），HTTP 请求 301 跳转。
+- **路由请求方法限制**：`router.php` 第三项支持 `'method' => 'post'` / `array('get','post')`（不匹配返回 405）。
+- composer.json 增加 `autoload.psr-4`（`fast\` → `fastphp/`），与框架自带 autoload 共存。
+- 新增 `tests/security_fix_test.php`（14 项安全修复回归），`sql_compile_test` 增补 EXISTS 用例，`markdown_test` 增补协议拦截用例。
+
+### 文档
+
+- 文档站 `security/practice.md` 改为真正的安全实践（此前与 `advanced/performance.md` 标题内容互换），新增 session/cookie、可信代理、filemime、限流、HTTPS、密码哈希等章节；新增「附录 → 数据库迁移」页；`relation.md` 修正「嵌套预载」说法并新增 whereHas 章节；CLI、路由、安装、部署、助手速查同步更新；README 标题与自检项数修正。
+
 ## 2.4.0 — 2026-12-14
 
 提示页可换模板，`templates/` 目录下的页面模板统一成一套设计语言。

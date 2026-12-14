@@ -7,7 +7,7 @@ sidebar_position: 13
 
 
 
-* PHP >= 7.3，开启 `pdo_mysql`（MySQL）或 `pdo_sqlsrv`（SQL Server）、`mbstring`
+* PHP >= 7.3，开启 `pdo_mysql`、`mbstring`；用到验证码 / 图片处理时开 `gd`
 
 * Web 服务器：Nginx / Apache / IIS 均可；本地可用 `php -S`
 
@@ -61,6 +61,12 @@ return array(
 	'pre'          => 'fp_',        // 表前缀，没有就留空
 	'databaseType' => 'mysql',
 );
+```
+
+配好库之后执行数据库迁移（建表结构，含仓库自带的演示表）：
+
+```bash
+php cli.php migrate          # 执行全部待执行迁移（详见「附录 → 数据库迁移」）
 ```
 
 ## 写第一个控制器

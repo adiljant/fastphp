@@ -14,6 +14,15 @@ class Acl extends Base {
 		'admin'  => 'admin.enter',
 	);
 
+	// 安全修复：这是权限演示控制器（任何人可把自己登录成任意组），只在开发环境开放，生产环境一律 404
+	public function __init(){
+		parent::__init();
+		if(!FP_DEBUG){
+			http_response_code(404);
+			$this->error('页面不存在', null, 404);
+		}
+	}
+
 	public function index(){
 		$a = $this->access();
 		$this->json(array('uid' => $a->uid(), 'group' => $a->group(), 'login' => $a->isLogin()));

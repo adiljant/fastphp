@@ -14,6 +14,15 @@ class Selftest extends Base {
 	private $fail    = 0;
 	public  $trace   = false;
 
+	// 安全修复：自检会重建测试数据（truncate + insert），只在开发环境开放，生产环境一律 404
+	public function __init(){
+		parent::__init();
+		if(!FP_DEBUG){
+			http_response_code(404);
+			$this->error('页面不存在', null, 404);
+		}
+	}
+
 	public function index(){
 		$this->run();
 		$this->renderHtml();
@@ -365,6 +374,16 @@ class Selftest extends Base {
 			return $n == 3 ? true : 'destroy 影响行数='.$n;
 		});
 
+		$this->attempt('destroy 对软删除模型是软删除（withTrashed 仍可查）', function(){
+			$m = \app\model\Article::create(array('title' => '软删语义', 'cate_id' => 1, 'user_id' => 1, 'status' => 0), false);
+			\app\model\Article::destroy($m->id);
+			$inDb  = \app\model\Article::withTrashed()->where('id', $m->id)->count() === 1;
+			$hidden = \app\model\Article::where('id', $m->id)->count() === 0;
+			$row = \app\model\Article::withTrashed()->where('id', $m->id)->find();
+			if($row){$row->forceDelete();}
+			return ($inDb && $hidden) ? true : 'inDb='.var_export($inDb, true).' hidden='.var_export($hidden, true);
+		});
+
 		$this->attempt('toArray 追加 append 字段 url', function(){
 			$a   = \app\model\Article::get(1);
 			$arr = $a->toArray();
@@ -484,6 +503,26 @@ class Selftest extends Base {
 			foreach($list as $row){$map[(int)$row->id] = (int)$row->comments_count;}
 			return (isset($map[1]) && $map[1] === 2 && isset($map[2]) && $map[2] === 1)
 				? true : json_encode($map);
+		});
+
+		$this->attempt('has：只取有评论的文章', function(){
+			$ids = model('article')->has('comments')->order('id', 'asc')->column('id');
+			return array_map('intval', $ids) === array(1, 2) ? true : json_encode($ids);
+		});
+
+		$this->attempt('whereHas：关联上追加条件', function(){
+			// 评论里有「写得好」（id=1 的评论）的文章只有 1 号
+			$ids = model('article')->whereHas('comments', function($q){
+				$q->where('content', '写得好');
+			})->order('id', 'asc')->column('id');
+			return array_map('intval', $ids) === array(1) ? true : json_encode($ids);
+		});
+
+		$this->attempt('whereHas：多对多（有 php 标签的文章）', function(){
+			$ids = model('article')->whereHas('tags', function($q){
+				$q->where('name', 'php');
+			})->order('id', 'asc')->column('id');
+			return array_map('intval', $ids) === array(1) ? true : json_encode($ids);
 		});
 	}
 
@@ -869,16 +908,16 @@ class Selftest extends Base {
 	/* ================== 渲染 ================== */
 
 
-	/* ---------- 验证码 / 上传 / 图片 ---------- */
-
-	/* 配置目录：全局 config/ + 应用 config/ 逐层覆盖 */
+	/* ---------- 配置目录：全局 config/ + 应用 config/ 逐层覆盖 ---------- */
 	private function testConfigDir(){
 		$this->attempt('全局 config/ 生效（验证码宽 110）', function(){
 			return config('captcha.width') === 110;
 		});
 
-		$this->attempt('应用 config/ 覆盖全局（db 端口 3307）', function(){
-			return config('db.port') === 3307 && config('db.dbname') === 'fastphp_test';
+		$this->attempt('应用 config 未覆盖时沿用全局（db 端口/库名）', function(){
+			// app/config/db.php 留空 = 沿用全局 config/db.php + db.local.php，这里校验没有被应用层改动
+			$global = config_file_value(FP_ROOT.'/config/db.php');
+			return config('db.port') == $global['port'] && config('db.dbname') == $global['dbname'];
 		});
 
 		$this->attempt('应用 app.php 散键平铺覆盖', function(){

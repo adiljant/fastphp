@@ -9,6 +9,9 @@ return array(
 	// 生产环境自动关闭，老实返回 404；确需在生产打开时，入口文件 define('FP_ROUTE_FALLBACK', TRUE)
 	'routeFallback'  => true,
 
+	// 强制 HTTPS：true 时 HTTP 请求 301 跳转到 https
+	'forceHttps'     => false,
+
 	// 允许使用的缓存驱动
 	'allowCacheType' => array('file', 'memcache', 'redis'),
 	// 中间件（全局 / 按控制器分组 / 按控制器.方法）

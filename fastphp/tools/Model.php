@@ -464,7 +464,7 @@ abstract class Model implements \ArrayAccess {
 	}
 
 	/**
-	 * 按主键批量删除（软删除模型自动走软删除）
+	 * 按主键批量删除（软删除模型自动走软删除，与实例 delete() 语义一致）
 	 * Article::destroy(1) / Article::destroy(array(1, 2)) / Article::destroy('1,2')
 	 */
 	public static function destroy($ids){
@@ -479,6 +479,11 @@ abstract class Model implements \ArrayAccess {
 			}
 		}
 		if(empty($list)){return 0;}
+		// 软删除模型：置 delete_time，而不是物理删除（修复 2.4.0 之前 destroy 真删的语义 bug）
+		if($model->softDelete){
+			$value = $model->timestampType === 'datetime' ? date('Y-m-d H:i:s') : time();
+			return $model->newQuery()->whereIn($pk, $list)->update(array($model->deleteTime => $value));
+		}
 		return $model->newQuery()->where($pk, 'in', $list)->delete();
 	}
 
@@ -549,6 +554,44 @@ abstract class Model implements \ArrayAccess {
 	}
 
 	/**
+	 * 关联存在查询：只取「存在满足条件的关联数据」的主记录
+	 *   Article::has('comments')                                 有评论的文章
+	 *   Article::whereHas('comments', function($q){              有「已通过」评论的文章
+	 *       $q->where('status', 1);
+	 *   })->select();
+	 * @param string   $relation 关联方法名
+	 * @param \Closure|null $callback 对关联查询追加条件
+	 * @return \fast\tools\Query
+	 */
+	public static function whereHas($relation, ?\Closure $callback = null){
+		$model = new static();
+		$query = $model->newQuery();
+		return $model->buildHasQuery($query, $relation, $callback);
+	}
+
+	/**
+	 * whereHas 的无条件版本：只要存在关联数据
+	 */
+	public static function has($relation){
+		return static::whereHas($relation);
+	}
+
+	/**
+	 * 构建关联存在查询（EXISTS 子查询，避免 JOIN 带来重复行）
+	 */
+	protected function buildHasQuery($query, $relation, ?\Closure $callback = null){
+		$rel = $this->relation($relation);
+		if(!method_exists($rel, 'getWhereHasQuery')){
+			throw new \FastException('关联类型不支持 whereHas：'.$relation);
+		}
+		$sub = $rel->getWhereHasQuery($callback);
+		if(!$sub instanceof Query){
+			throw new \FastException('关联 '.$relation.' 无法构建 exists 子查询');
+		}
+		return $query->whereExists($sub);
+	}
+
+	/**
 	 * 保存前验证：模型里定义 $rule / $message / $field 即可
 	 */
 	protected function checkData(array $data, $scene = ''){
@@ -599,6 +642,13 @@ abstract class Model implements \ArrayAccess {
 	}
 
 	public function __call($method, $args){
+		// 实例级关联存在查询：$article->whereHas('comments', $cb) 等价于 Article::whereHas(...)
+		if($method === 'whereHas' || $method === 'has'){
+			$relation = isset($args[0]) ? $args[0] : '';
+			$callback = isset($args[1]) && $args[1] instanceof \Closure ? $args[1] : null;
+			$query = $this->newQuery();
+			return $this->buildHasQuery($query, $relation, $callback);
+		}
 		$scope = 'scope'.self::camelize($method);
 		if(method_exists($this, $scope)){
 			$query = $this->newQuery();
@@ -610,7 +660,7 @@ abstract class Model implements \ArrayAccess {
 
 	/* ======================= 写入 ======================= */
 
-	public function save(array $data = null){
+	public function save(?array $data = null){
 		if(!is_null($data)){$this->fill($data);}
 		// 模型定义了 $rule 时，保存前自动校验
 		if($this->autoValidate){$this->checkData($this->data);}
@@ -756,7 +806,7 @@ abstract class Model implements \ArrayAccess {
 
 	/* ======================= 延迟写入 ======================= */
 
-	public function lazySave(array $data = null){
+	public function lazySave(?array $data = null){
 		if(!is_null($data)){$this->fill($data);}
 		$pk = $this->getPk();
 		if(!isset($this->data[$pk])){

@@ -1,6 +1,6 @@
 # FastPHP 2.x 完整开发手册
 
-> 版本：2.4.0
+> 版本：2.5.0
 > 适用：PHP 7.3 ~ 8.2（已在 7.3.4 / 8.0.2 / 8.2.9 实测）
 > 定位：
 > **轻量、零强制依赖（只要求 PDO）、多入口、一个入口文件就能跑**
@@ -630,14 +630,18 @@ return array(
 
 | 文件 | 配置项 | 内容 |
 | --- | --- | --- |
-| `app.php` | （平铺顶层） | `routeFallback`、`allowCacheType` |
-| `db.php` | `db` | 数据库 |
+| `app.php` | （平铺顶层） | `routeFallback`、`forceHttps`、`allowCacheType`、`middleware` |
+| `db.php` | `db` | 数据库（本地凭据可放同目录 `db.local.php`，已在 .gitignore） |
 | `cache.php` | `cache` | 缓存 |
-| `view.php` | `view` | 布局 |
+| `view.php` | `view` | 布局与提示页模板 |
 | `captcha.php` | `captcha` | 验证码默认值 |
 | `upload.php` | `upload` | 上传默认值 |
 | `image.php` | `image` | 图片处理默认值 |
+| `markdown.php` | `markdown` | Markdown 解析默认值 |
 | `access.php` | `access` | 权限 |
+| `session.php` | `session` | session 与 cookie 安全属性 |
+| `cookie.php` | `cookie` | cookie 默认属性 |
+| `log.php` | `log` | 日志 |
 
 `app.php` 是例外：键直接落到顶层，不套 `app` 一层，所以 `sc('routeFallback')` 的老写法不用改。
 
@@ -878,6 +882,16 @@ return array(
 ```
 
 访问 `/?pathInfo=login` 就是 `User::login()`。
+
+额外参数里支持两个内置键：
+
+```php
+// 路由级验证：进入控制器前先过验证器（失败返回 422）
+'register' => array('user', 'register', array('validate' => 'User.add')),
+
+// 请求方法限制：单个 'post' 或 array('get','post')（支持 _method 覆盖，不匹配返回 405）
+'register' => array('user', 'register', array('method' => 'post')),
+```
 
 ### 5.4 路由兜底
 
@@ -1278,6 +1292,43 @@ print_r($GLOBALS['sql_log']);
 开发期把 `FP_ENV` 设为 `development`，页面底部会出现 trace 面板，列出 SQL、耗时、内存。
 
 
+
+### 8.11 数据库迁移
+
+迁移 = 「可执行、可回滚」的建表 / 改表脚本，按版本号排序执行，已执行版本记录在 `fp_migration` 表。文件放 `app/migrations/` 或 `common/migrations/`，文件名即版本号：
+
+```php
+// common/migrations/20261214000001_create_article.php
+return array(
+	'name' => '创建文章表',
+	'up'   => function ($conn) {
+		$pre = $conn->tablePrefix();   // 自动带 config/db.php 的表前缀
+		$conn->execute('CREATE TABLE `'.$pre.'article` (...) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+		return true;
+	},
+	'down' => function ($conn) {
+		$conn->execute('DROP TABLE `'.$conn->tablePrefix().'article`');
+		return true;
+	},
+);
+```
+
+命令：
+
+```bash
+php cli.php migrate               # 执行全部待执行迁移
+php cli.php migrate rollback      # 回滚最近一次
+php cli.php migrate status        # 已执行 / 待执行列表
+php cli.php migrate refresh       # 全部回滚后重新执行
+```
+
+> MySQL 的 DDL 会隐式提交事务，框架已做容错；数据迁移需要原子性时，在闭包里用 `$conn->transaction()` 包住 DML。
+
+仓库自带 `common/migrations/20261214000001_demo_tables.php`（cate / user / article / comment / tag / article_tag），新环境执行 `php cli.php migrate` 即可跑通博客示例与 `?pathInfo=selftest` 自检。
+
+### 8.12 断线重连
+
+连接被 MySQL 断开（2006 server has gone away / 2013 lost connection）时，框架自动重建连接并重试当前 SQL 一次；事务进行中不重连（避免半提交状态），直接抛异常。长驻 CLI 任务（守护进程、常驻队列）不用再手动处理空闲超时。
 
 ***
 
@@ -2031,6 +2082,27 @@ $article->tags()->sync(array(5, 6, 7));             // 对齐成这三条
 
 
 
+### 10.x 按关联筛选主表（has / whereHas）
+
+只取「存在满足条件的关联数据」的主记录，底层是 `EXISTS` 子查询（不会像 JOIN 那样产生重复行），四种关联都支持：
+
+```php
+// 有评论的文章
+Article::has('comments')->select();
+
+// 有「已通过」评论的文章
+Article::whereHas('comments', function($q){
+	$q->where('status', 1);
+})->select();
+
+// 有指定标签的文章（多对多，自动走中间表）
+Article::whereHas('tags', function($q){
+	$q->where('name', 'php');
+})->select();
+```
+
+注意：当前预载与懒加载只支持单层关联（`with('a.b')` 这类嵌套预载暂未提供），多层需要时在约束闭包里自行处理或分次 `with()`。
+
 ***
 
 ## 11. 视图与模板
@@ -2284,7 +2356,7 @@ class Article extends Controller {
 }
 ```
 
-`$this->layout('name')` 只用于**设置**布局，必须传名字；不带参数调用会因缺参报 `ArgumentCountError`，框架没有提供"读取当前布局名"的公开方法。
+`$this->layout('name')` 用于**设置**布局；不传参数调用会**返回当前布局名**（渲染过程中以视图上已生效的为准，`null` 表示不套布局）。
 
 模板里也能声明，写在文件第一行即可覆盖控制器的设置：
 
@@ -2371,7 +2443,7 @@ return array(
 | 页面出来了但没有页头页脚 | 布局没生效 | 查配置写法（`config/view.php` vs 单文件 `app/config.php`）、布局名与文件名、控制器是否 `$layout = false` |
 | 布局里正文是空的 | 忘了 `echo` | `<?php echo $content; ?>` |
 | 区块位置空白 | `start()` 没配 `stop()`，或名字写错 | 区块名区分大小写，逐个核对 |
-| `$this->layout()` 报参数错误 | 不带参数调用缺参 | 它只用于设置布局，读取请自己记录变量 |
+| `$this->layout()` 返回 `null` | 当前没有套布局 | 配置或控制器里给了布局名才会有值 |
 | 模板里 `$layout` 是字符串 | 那是控制器属性（布局名） | 正文用 `$content`，区块用 `section()` |
 | 模板变量取到框架对象 | 裸变量把控制器属性全展开了 | 统一写 `$this->变量名` |
 | `part()` 之后少一块内容 | 片段路径写错，`part()` 返回 `false` | 路径相对 `views/`，或省略 `partials/` 前缀让它自动兜底 |
@@ -3866,18 +3938,29 @@ db('article')->whereRaw('id = ?', array((int)$_GET['id']));
 
 ### 17.3 CSRF
 
-框架没内置 CSRF 中间件（保持轻量），但提供了 token 助手：
+框架提供两套机制，任选其一。**方案一（推荐）：Access 内置**——`config/access.php` 里 `'token' => true` 后：
+
+
+
+```php
+// 表单里（action 可区分不同表单）
+<?php echo access()->tokenField('login'); ?>
+// 控制器里校验（一次性 token）
+$this->access()->checkToken('login');
+```
+
+**方案二：token 助手**：
 
 
 
 ```php
 // 表单里
-<input type="hidden" name="_token" value="<?php echo setToken(); ?>">
-// 控制器里校验
-if(!hash_equals(getToken(), (string)$this->request()->post('_token'))){
-	$this->error('请求已过期，请刷新页面');
-}
+<input type="hidden" name="__token__" value="<?php echo token(); ?>">
+// 验证器规则里
+'__token__' => 'require|token'
 ```
+
+1.x 的 `setToken()` / `getToken()`（cookie 模式）仍可用，但新项目建议用上面两种。
 
 ### 17.4 上传
 
@@ -3926,6 +4009,55 @@ protected $readonly = array('user_id', 'is_admin', 'create_time');
 $article = model('article')->find($id);
 if($article->user_id != $_SESSION['uid']){$this->error('无权操作');}
 ```
+
+
+
+***
+
+### 17.11 Session / Cookie 安全属性
+
+`config/session.php`、`config/cookie.php` 默认 `httponly => true`、`samesite => 'Lax'`，HTTPS 请求下自动加 `Secure`。框架内**所有** session 启动路径（`fast\Session` 门面、`start_session()` / `set_session()` 助手、`Captcha`、`Access`）都统一应用这份配置；`set_cookie()` 助手同样带 `$httpOnly` / `$sameSite` 参数。登录成功后建议 `session_regenerate_id(true)`（`Access::login()` 已自动做）。
+
+### 17.12 IP 白名单与可信代理
+
+`Access::checkIp()` 默认只信 `REMOTE_ADDR`，**伪造 `X-Forwarded-For` 无效**。部署在 nginx / CDN 等可信代理后面时，入口文件：
+
+
+
+```php
+define('FP_TRUST_PROXY', true);   // 之后才读取 X-Forwarded-For / X-Real-IP
+```
+
+
+
+### 17.13 上传与 filemime
+
+验证器的 `filemime` / `accept` 规则以**文件真实类型**为准（finfo / mime_content_type），伪造 `Content-Type` 无法绕过；无检测手段时才回退客户端上报类型。配合 `Upload` 类（扩展名白名单 + 真实 MIME + `getimagesize` + `is_uploaded_file`）使用。
+
+### 17.14 密码与限流
+
+
+
+```php
+// 密码：永远用框架封装，不要自己 md5
+$hash = hash_password($pwd);                    // password_hash 自动加盐
+if(check_password($input, $row['pwd'])){ ... }  // 校验（防时序攻击）
+
+// 登录 / 验证码发送限流
+$ip = request()->ip();
+if(!throttle_hit('login:'.$ip, 5, 60)){
+	$this->error('尝试次数过多，请 1 分钟后再试', null, 429);
+}
+```
+
+
+
+### 17.15 强制 HTTPS 与其他默认防线
+
+- 全站 HTTPS：`config/app.php` 里 `'forceHttps' => true`（或入口 `define('FP_FORCE_HTTPS', true)`），HTTP 请求 301 跳转。
+- `lang()` 的语言名来自 cookie，框架已做字母白名单校验（`[A-Za-z]{2,8}`），非法值回落 `zh`，不存在路径注入风险。
+- Markdown 输出默认转义 HTML，并拦截 `javascript:` / `vbscript:` / `data:`（图片除外）/ `blob:` / `filesystem:` / `file:` 协议链接。
+- 上线前删除 `selftest`、`acl`、`media`（upload/thumb）等演示 / 测试控制器——它们只在开发环境（`FP_DEBUG`）开放，生产环境 404。
 
 
 
@@ -4015,7 +4147,11 @@ ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 
 * [ ] 表前缀、字符集（`utf8mb4`）与库一致
 
-* [ ] `routeFallback` 设为 `false`
+* [ ] `routeFallback` 设为 `false`（生产环境已自动关闭，见 5.4）
+
+* [ ] 删除演示 / 测试控制器：`selftest`、`acl`、`media` 的 `upload`/`thumb`（只在 `FP_DEBUG` 下开放）
+
+* [ ] 全站 HTTPS：`forceHttps => true`；部署在代理后面时入口 `define('FP_TRUST_PROXY', true)`
 
 * [ ] 上传目录、`sessions` 目录可写，且禁止执行 PHP
 
@@ -4029,18 +4165,22 @@ ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 
 ### 19.2 Nginx 站点配置
 
+站点根指向**项目根的 `public/`**（与 2.2 起的布局一致；Apache 用户直接用包内 `public/.htaccess`）：
+
 
 
 ```nginx
 server {
     listen       80;
     server_name  example.com;
-    root         /www/wwwroot/example.com;
+    root         /www/wwwroot/example.com/public;   # 站点根 = public/
     index        index.php index.html;
-    # 干净 URL
+    # 干净 URL：先分流后台和接口，剩下的交给主入口（等价包内 public/nginx.htaccess）
     location / {
         if (!-e $request_filename){
-            rewrite ^(.*)$ /index.php?pathInfo=$1 last;
+            rewrite ^/admin/(.*)$ /admin/index.php?pathInfo=$1 last;
+            rewrite ^/api/(.*)$   /api/index.php?pathInfo=$1 last;
+            rewrite ^(.*)$        /index.php?pathInfo=$1 last;
         }
     }
     location ~ .php(.*)$ {
@@ -4052,11 +4192,9 @@ server {
         fastcgi_param  PATH_TRANSLATED  $document_root$fastcgi_path_info;
         include        fastcgi_params;
     }
-    # 框架目录、备份目录、测试目录一律禁止访问
-    location ~* ^/(FastPHP|legacy_1.2.2|tests|docs)/ { deny all; }
-    location ~ /.(?!well-known) { deny all; }
+    # 框架、配置、应用目录都在 public/ 之外，浏览器访问不到，无需 deny
     # 上传目录禁止执行脚本
-    location ^~ /uploads/ {
+    location ^~ /upload/ {
         location ~ .php$ { deny all; }
     }
 }
@@ -4440,6 +4578,14 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `trim_all($str)`                                        | 递归去空格                                                    |
 | `data_to_option($data, $currentId)`                      | 生成 `<option>`                                            |
 | `is_selected($a, $b)`                                   | 输出 `selected`                                            |
+| `token($name)` / `token_field($name)`                   | 表单令牌值 / 隐藏域（存 session）                              |
+| `access()` / `auth($rule)`                              | 权限对象单例 / 只读权限判断                                    |
+| `hash_password($pwd)`                                   | 生成密码哈希（password_hash 封装，自动加盐）                      |
+| `check_password($pwd, $hash)`                           | 校验密码（password_verify + 防时序攻击）                       |
+| `throttle_hit($key, $limit, $window)`                   | 访问限流：窗口内未超限返回 true，超限返回 false                   |
+| `throttle_attempts($key)` / `throttle_clear($key)`      | 限流计数查询 / 清除                                         |
+| `captcha($config)` / `upload($config)` / `image($src, $font)` / `markdown($config)` | 验证码 / 上传 / 图片 / Markdown 实例 |
+| `log_write($level, $msg, $ctx)` / `log_info()` / `log_warning()` / `log_error()` | 写日志 |
 
 ### 22.2 常量
 
@@ -4447,7 +4593,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.4.0`       | 框架版本                          |
+| `FP_VERSION`       | `2.5.0`       | 框架版本                          |
 | `FP_COMMON`        | `<根>/common` | 公共应用目录（控制器基类 / 模型 / 验证器 / 命令 / 配置 / 函数） |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
@@ -4460,6 +4606,8 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `FP_SESSION_START` | `false`       | 是否自动 `session_start()`        |
 | `FP_SESSION_TYPE`  | `file`        | `file` / `memcache` / `redis` |
 | `FP_SESSION_DIR`   | `storage/sessions` | 文件型 session 目录（相对项目根）        |
+| `FP_TRUST_PROXY`   | `false`       | 是否部署在可信代理后面（true 才读 `X-Forwarded-For`） |
+| `FP_FORCE_HTTPS`   | `false`       | 是否强制 HTTPS（等价于 config 的 `forceHttps`） |
 | `FP_ROOT`          | 框架目录的上级      | 项目根，日志 / session / 全局配置的基准     |
 | `FP_WEB_ROOT`      | 项目根的 `public/` | Web 根目录（站点根）                   |
 | `FP_APP_NAME`      | `app`         | 当前应用名：`app` / `admin` / `api`   |
@@ -4477,16 +4625,17 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 类                                                                    | 作用                                                    |
 | -------------------------------------------------------------------- | ----------------------------------------------------- |
-| `\fast\tools\Connection`                                         | PDO 连接池、事务、savepoint                                  |
-| `\fast\tools\Query`                                              | 查询构造器                                                 |
+| `\fast\tools\Connection`                                         | PDO 连接池、事务、savepoint、断线重连                        |
+| `\fast\tools\Query`                                              | 查询构造器（含 `whereExists` / `whereNotExists`）          |
 | `\fast\tools\Database`                                           | 静态入口（`Database::table()` / `Database::transaction()`） |
-| `\fast\tools\Model`                                              | 模型基类                                                  |
+| `\fast\tools\Model`                                              | 模型基类（含 `whereHas` / `has`）                          |
 | `\fast\tools\Relation`                                           | 关联基类                                                  |
 | `\fast\tools\HasOne` / `HasMany` / `BelongsTo` / `BelongsToMany` | 四种关联                                                  |
 | `\fast\tools\Collection`                                         | 数据集                                                   |
-| `\fast\tools\Request`                                            | 请求                                                    |
+| `\fast\tools\Request`                                            | 请求（`ip()` 默认只信 `REMOTE_ADDR`）                      |
 | `\fast\tools\Response`                                           | 响应                                                    |
-| `\fast\tools\Validate`                                           | 验证器                                                   |
+| `\fast\tools\Validate`                                           | 验证器（`filemime` 以真实文件类型为准）                         |
+| `\fast\tools\Throttle`                                           | 访问限流                                                  |
 | `\fast\tools\page`                                               | 分页渲染                                                  |
 | `\fast\tools\dataChecker`                                        | 1.x 表单检查器（保留）                                         |
 | `\fast\tools\caches\*`                                           | file /redis/memcache 缓存                               |
@@ -4519,12 +4668,19 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 ***
 
-**版本 2.0.0・保持轻量，不保持停滞。**
+**版本 2.5.0・保持轻量，不保持停滞。**
 ## 23. 更新日志
 
 完整版见同目录 [CHANGELOG.md](./CHANGELOG.md)，线上地址 <https://fastphp.hawaskar.com/changelog>。格式参考 Keep a Changelog，版本号遵循语义化版本。
 
-### 23.1 2.0.0（2026-12-12）
+### 23.1 2.5.0（2026-12-15，安全修复与新能力）
+
+- 安全：`lang()` 语言包 cookie 白名单（修任意文件包含）；session cookie 的 HttpOnly / SameSite / Secure 全入口生效；`Request::ip()` 默认只信 `REMOTE_ADDR`（`FP_TRUST_PROXY` 显式开启）；`filemime` 以真实文件类型为准；Markdown 拦截 `blob:` / `filesystem:` / `file:`；演示控制器仅开发环境开放。
+- 功能：软删除模型 `destroy()` 改软删除；`Session::flash()` 前缀一致；`layout()` 无参返回当前布局；错误分级与 500 状态修正；缓存驱动语义统一；`templates/config.php` 补齐配置段；PHP 8.4 兼容。
+- 新增：数据库迁移 `php cli.php migrate`；`whereHas()` / `has()` 关联存在查询；断线重连；`hash_password()` / `check_password()`；`Throttle` 限流；`forceHttps`；路由 `method` 限制；composer PSR-4；`public/nginx.htaccess`。
+- 详见 [CHANGELOG.md](./CHANGELOG.md) 2.5.0 一节。
+
+### 23.2 2.0.0（2026-12-12）
 
 基于 phpGrace 1.2.2 重写，保留纯原生 PHP、零依赖、无 Composer、单文件入口的宗旨。
 
@@ -4552,6 +4708,6 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 - 1.x 全部函数别名；旧框架缩写前缀命名统一为 `cost()` / `set_cookie()` / `get_cookie()` / `remove_cookie()`；类名后缀。
 
-### 23.2 1.2.2
+### 23.3 1.2.2
 
 上一代 phpGrace 的最后一个版本，仅作迁移基线保留，不再维护。升级见第 20 章。

@@ -217,7 +217,21 @@ db('article')->where('id = ? and status = ?', array(1, 1))->find();
 | `whereLike / whereNotLike` | 模糊 |
 | `whereRaw($sql,$bind)` | 原生片段 + 绑定 |
 | `whereGroup(function($q){...})` | 条件分组，自动加括号 |
+| `whereExists($query)` / `whereNotExists($query)` | EXISTS / NOT EXISTS 子查询（接收 Query 或闭包），绑定参数按出现顺序自动合并到外层 |
 | `when($cond, fn, fn)` | 条件成立才追加，常用于动态筛选 |
+
+```php
+// EXISTS 子查询：有「已发布评论」的文章
+$sub = db('comment')->whereRaw('comment.article_id = article.id')->where('status', 1);
+db('article')->whereExists($sub)->select();
+
+// 等价闭包写法
+db('article')->whereExists(function($q){
+	$q->table('comment')->whereRaw('comment.article_id = article.id')->where('status', 1);
+})->select();
+```
+
+> 模型层的 `Model::whereHas()` / `Model::has()` 就是基于 `whereExists` 实现的（见 6.6 节）。
 
 ```php
 db('article')
@@ -599,6 +613,9 @@ $m->trashed();           // true
 $m->restore();           // 恢复
 $m->forceDelete();       // 真删
 
+// 批量删除同样是软删除（与实例 delete() 语义一致）
+Article::destroy(array(1, 2, 3));   // 置 delete_time，而不是物理删除
+
 // 查询侧
 $list = model('article')->select();                    // 自动加 delete_time IS NULL
 $list = model('article')->withTrashed()->select();     // 含已删
@@ -768,6 +785,30 @@ $article->tags()->detach(3);                       // 去掉一个
 $article->tags()->detach();                        // 全清
 $article->tags()->sync(array(5, 6, 7));            // 对齐成这三个
 ```
+
+### 6.6 关联存在查询（whereHas / has）
+
+只取「存在满足条件的关联数据」的主记录，底层是 `EXISTS` 子查询（`Query::whereExists()`），不会像 JOIN 那样产生重复行：
+
+```php
+// 有评论的文章
+Article::has('comments')->select();
+
+// 有「状态=已通过」的评论的文章
+Article::whereHas('comments', function($q){
+	$q->where('status', 1);
+})->select();
+
+// 有指定标签的文章（多对多，走中间表）
+Article::whereHas('tags', function($q){
+	$q->where('name', 'php');
+})->select();
+
+// 实例上也能用
+model('article')->whereHas('user', function($q){ $q->where('status', 1); })->select();
+```
+
+四种关联（`hasOne` / `hasMany` / `belongsTo` / `belongsToMany`）都支持；约束闭包作用于关联查询，自动带上关联模型的软删除过滤。
 
 ---
 
@@ -1063,15 +1104,31 @@ list($data, $pager) = db('article')->page(15)->select();           // 每页 15 
 | 函数 | 说明 |
 |---|---|
 | `db($table, $conf = 'db')` | 取查询对象 |
-| `model($name)` | 取模型实例：`model('article')` → `app/model/article.php` 里的 `class Article`；框架自带模型在 `fastphp/models` |
+| `model($name)` | 取模型实例：`app/model` 优先，再回落 `common/model`；也接受 `app\model\X` 全名 |
 | `request()` | Request 单例 |
-| `response()` | 新的 Response 实例 |
-| `validate($rules, $messages)` | 新的 Validate 实例 |
+| `response($data, $code)` | 新的 Response 实例（数组 / 对象自动 JSON） |
+| `validate($rules, $messages)` | 新的 Validate 实例；传字符串时加载验证器（`'User.add'` 带场景） |
 | `collect($items)` | 包装成 Collection |
 | `e($str)` | HTML 转义输出 |
+| `config($key)` | 读配置，支持点语法 `config('db.host')` |
+| `sc($key1, $key2)` / `c($key1, $key2)` | 读配置（出厂 + common + 全局 + 应用四层合并） |
 | `access()` | Access 单例，权限控制入口 |
 | `auth($rule)` | 权限判断，只返回 bool，不终止请求 |
-| `cache_name()` / `set_session()` / `remove_session()` | 缓存命名、session 读写删 |
+| `token($name)` / `token_field($name)` | 表单令牌值 / 隐藏域（存 session） |
+| `set_token()` / `get_token()` | 1.x 的 cookie 模式 CSRF token |
+| `set_session()` / `get_session()` / `remove_session()` | session 读写删 |
+| `set_cookie($name,$val,$expire,$path,$domain,$secure,$httpOnly,$sameSite)` | 写 cookie（HttpOnly / SameSite 默认开启） |
+| `get_cookie()` / `remove_cookie()` | cookie 读 / 删 |
+| `hash_password($pwd)` | 生成密码哈希（`password_hash` 封装，自动加盐） |
+| `check_password($pwd, $hash)` | 校验密码（`password_verify` + 防时序攻击） |
+| `throttle_hit($key, $limit, $window)` | 访问限流：窗口内未超限返回 `true`，超限返回 `false` |
+| `throttle_attempts($key)` / `throttle_clear($key)` | 限流计数查询 / 清除 |
+| `captcha($config)` / `upload($config)` / `image($src, $font)` / `markdown($config)` | 验证码 / 上传 / 图片 / Markdown 实例 |
+| `log_write($level, $msg, $ctx)` / `log_info()` / `log_warning()` / `log_error()` | 写日志 |
+| `u($c, $m, $params, $page)` | 生成 URL |
+| `p($var)` / `cost()` | 调试打印 / 耗时内存 |
+| `lang($key)` | 语言包（先 `common/lang`，再应用 `lang/`；cookie 语言名已做白名单校验） |
+| `post($name, $value)` / `trim_all($str)` / `data_to_option()` / `is_selected()` | 1.x 遗留表单助手 |
 
 ---
 

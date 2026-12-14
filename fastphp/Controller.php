@@ -132,6 +132,11 @@ class Controller{
 		);
 		if(isset($map[$method])){
 			$view = $this->getView();
+			// 无参调用 $this->layout() 查询当前布局（渲染过程中以视图上已生效的为准），避免 setLayout() 缺参报 ArgumentCountError
+			if($method === 'layout' && empty($args)){
+				$current = $view->getLayout();
+				return is_null($current) ? $this->resolveLayout() : $current;
+			}
 			// 控制器或模板里显式声明过布局，就记到属性上，优先级高于配置文件
 			if($method === 'layout' && !empty($args)){$this->layout = $args[0];}
 			return call_user_func_array(array($view, $map[$method]), $args);

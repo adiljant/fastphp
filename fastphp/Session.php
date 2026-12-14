@@ -54,33 +54,11 @@ class Session {
 
 	/**
 	 * 启动前设置 session cookie 属性：HttpOnly / SameSite / Secure
-	 * 配置见 config/session.php；HTTPS 请求下 secure 自动为 true
+	 * 与全局助手 start_session()/set_session() 共用同一份实现（helpers.php 的 fp_session_cookie_params），
+	 * 保证两个入口的安全属性一致。
 	 */
 	protected static function cookieParams(){
-		static $done = false;
-		if($done){return;}
-		$done = true;
-		if(headers_sent()){return;}
-		$conf   = self::conf();
-		$params = session_get_cookie_params();
-		$life   = isset($conf['lifetime']) ? (int)$conf['lifetime'] : $params['lifetime'];
-		$path   = (isset($conf['path']) && $conf['path'] !== '') ? $conf['path'] : $params['path'];
-		$domain = isset($conf['domain']) ? $conf['domain'] : $params['domain'];
-		$secure = !empty($conf['secure']) || (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off');
-		$http   = array_key_exists('httponly', $conf) ? (bool)$conf['httponly'] : true;
-		$same   = (isset($conf['samesite']) && $conf['samesite'] !== '') ? $conf['samesite'] : 'Lax';
-		if(PHP_VERSION_ID >= 70300){
-			session_set_cookie_params(array(
-				'lifetime' => $life,
-				'path'     => $path,
-				'domain'   => $domain,
-				'secure'   => $secure,
-				'httponly' => $http,
-				'samesite' => $same
-			));
-		}else{
-			session_set_cookie_params($life, $path, $domain, $secure, $http);
-		}
+		if(function_exists('fp_session_cookie_params')){\fp_session_cookie_params();}
 	}
 
 	protected static function key($name){
@@ -161,13 +139,14 @@ class Session {
 		self::ensure();
 		$flash = isset($_SESSION['__flash']) ? $_SESSION['__flash'] : array();
 		if($value === null){
-			if(!isset($flash[$name])){return null;}
-			$val = $flash[$name];
-			unset($flash[$name]);
+			$key = self::key($name);
+			if(!isset($flash[$key])){return null;}
+			$val = $flash[$key];
+			unset($flash[$key]);
 			$_SESSION['__flash'] = $flash;
 			return $val;
 		}
-		$flash[$name] = $value;
+		$flash[self::key($name)] = $value;
 		$_SESSION['__flash'] = $flash;
 		return true;
 	}

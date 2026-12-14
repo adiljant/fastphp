@@ -5,30 +5,30 @@ sidebar_position: 11
 
 # 下载 FastPHP
 
-当前稳定版 **2.4.0**（2026-12-14）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
+当前稳定版 **2.5.0**（2026-12-15）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
 
 ## 1. 本地下载（立即可用）
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
-| [FastPHP-2.4.0-framework.zip](/download/FastPHP-2.4.0-framework.zip) | 纯框架：`public/`（入口 + 静态 + 上传）+ `fastphp/` + 公共应用 `common/` + 最小 `app` 骨架 + `admin`/`api` 多应用示例 + `cli.php` | 193.0 KB / 137 个文件 |
-| [FastPHP-2.4.0-docs.zip](/download/FastPHP-2.4.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 372.5 KB / 52 个文件 |
+| [FastPHP-2.5.0-framework.zip](/download/FastPHP-2.5.0-framework.zip) | 纯框架：`public/`（入口 + 静态 + 上传）+ `fastphp/` + 公共应用 `common/`（含 `migrate` 命令与演示迁移）+ 最小 `app` 骨架 + `admin`/`api` 多应用示例 + `cli.php` | 206.1 KB / 141 个文件 |
+| [FastPHP-2.5.0-docs.zip](/download/FastPHP-2.5.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 388.4 KB / 54 个文件 |
 
 校验值（SHA256）：
 
 ```text
-framework  8094fd2e2da2a7873d319088217076b1cf442c0b9447b2d4a8f5fab583f89ae3
-docs       d9678da29a06030e821a3ead36d6bc7354b9340d24202907631adef53e959d50
+framework  7dc84c272b4d8990add21784fed48979d2e168e3470d0cf458ae78c3d8cc8be7
+docs       6ace0e5397d7b5e729fa1335efc3f93e7999aef59dc74ed2da297cbbd436fbc6
 ```
 
 下载后核对：
 
 ```bash
 # Windows PowerShell
-Get-FileHash .\FastPHP-2.4.0-framework.zip -Algorithm SHA256
+Get-FileHash .\FastPHP-2.5.0-framework.zip -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 FastPHP-2.4.0-framework.zip
+shasum -a 256 FastPHP-2.5.0-framework.zip
 ```
 
 解压后就是这样：
@@ -74,9 +74,9 @@ composer require fastphp/fastphp
 
 ## 版本与要求
 
-| 项目 | 2.4.0 |
+| 项目 | 2.5.0 |
 | --- | --- |
-| 发布日期 | 2026-12-14 |
+| 发布日期 | 2026-12-15 |
 | PHP | >= 7.3，推荐 8.0+ |
 | 必需扩展 | 无；使用数据库需 `pdo_mysql` |
 | 可选扩展 | `mbstring`、`openssl`、`curl`、`fileinfo`、`gd`、`zip`、`exif`、`opcache` |
@@ -92,7 +92,7 @@ composer require fastphp/fastphp
 
 ## 升级注意
 
-从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.4.0 把提示页改成模板渲染：`success()` / `error()` 页面模式走 `fastphp/templates/jump.php`，可用 `config/view.php` 的 `jump` 键替换，接口模式行为不变，业务代码不需要改；2.3.0 只加了 `common/` 公共应用（没有该目录时行为与 2.2.0 完全一致）；2.2.0 补了日志、500 页、CLI 与环境开关，入口文件建议把 `FP_DEBUG` / `FP_SHOWERROR` 换成一行 `define('FP_ENV', 'development')`。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
+从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.5.0 是安全加固版：`lang()` / `filemime` / `Request::ip()` / Markdown 协议过滤都收紧了默认行为（详见「安全实践」），并新增 `php cli.php migrate` 数据库迁移、`has()` / `whereHas()` 关联存在查询、`Throttle` 限流；老项目升级只需注意「可信代理」与「自定义 language cookie」两处。2.4.0 把提示页改成模板渲染：`success()` / `error()` 页面模式走 `fastphp/templates/jump.php`，可用 `config/view.php` 的 `jump` 键替换，接口模式行为不变，业务代码不需要改；2.3.0 只加了 `common/` 公共应用（没有该目录时行为与 2.2.0 完全一致）；2.2.0 补了日志、500 页、CLI 与环境开关，入口文件建议把 `FP_DEBUG` / `FP_SHOWERROR` 换成一行 `define('FP_ENV', 'development')`。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
 
 ## 关于仓库与官网
 

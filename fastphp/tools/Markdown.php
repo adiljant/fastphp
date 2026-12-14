@@ -845,6 +845,8 @@ class Markdown{
 		$check = str_replace('&amp;', '&', $check);
 		$check = preg_replace('/[\x00-\x20]/', '', $check);
 		if(preg_match('/^(javascript|vbscript):/', $check)){return '#';}
+		// 禁止 blob: / filesystem: / file:（blob 可承载脚本，filesystem 可指向本地文件）
+		if(preg_match('/^(blob|filesystem|file):/', $check)){return '#';}
 		if(preg_match('/^data:/', $check)){
 			if($isImage && preg_match('~^data:image/(png|jpeg|jpg|gif|webp|svg\+xml);base64,~', $check)){return $u;}
 			return '#';

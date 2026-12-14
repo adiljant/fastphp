@@ -4,7 +4,7 @@
 
 FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即路由 / 函数式助手 / 轻量」这些传统风格的前提下，按 ThinkPHP 的现代工程实践重写的一版。它不是 1.x 的补丁包，API 命名与基类都对齐了 ThinkPHP，旧别名一律不再提供。
 
-- 版本：2.0.0
+- 版本：2.4.0
 - 环境：PHP 7.3+（推荐 8.1+），只需 PDO 与对应数据库驱动，不需要 Composer
 - 许可：见 `composer.json`
 
@@ -32,7 +32,7 @@ db('article')
     ->select();
 ```
 
-**模型能力**：获取器、修改器、搜索器、字段映射、自动时间戳、虚拟模型、实体模型、模型事件、只读字段、查询范围、数据集 `Collection`、JSON 字段、延迟写入、软删除、关联（`hasOne` / `hasMany` / `belongsTo` / `belongsToMany`，支持 `with()` 预载与 `withCount()`）。
+**模型能力**：获取器、修改器、搜索器、字段映射、自动时间戳、虚拟模型、实体模型、模型事件、只读字段、查询范围、数据集 `Collection`、JSON 字段、延迟写入、软删除、关联（`hasOne` / `hasMany` / `belongsTo` / `belongsToMany`，支持 `with()` 预载、`withCount()`、`has()` / `whereHas()` 关联存在查询）。
 
 **请求响应**：`Request` 支持点语法取参、参数合并、类型转换；`Response` 统一 JSON / 跳转 / 下载 / 状态码。
 
@@ -40,7 +40,9 @@ db('article')
 
 **权限控制**：`Access` 参考 Typecho 的权限设计，覆盖登录态、用户组权限（支持 `post.*` 通配）、CSRF token、IP 白黑名单、资源归属判断；权限表可写配置，也可直接读库。
 
-**其它**：文件 / Memcache / Redis 三种缓存驱动、分页 `page()` / `paginate()`、语言包、trace 调试面板、脚手架 `create_app()`（首次访问自动生成 app 目录）。
+**其它**：文件 / Memcache / Redis 三种缓存驱动、分页 `page()` / `paginate()`、语言包、trace 调试面板、脚手架 `create_app()`（首次访问自动生成 app 目录）、数据库迁移 `php cli.php migrate`、密码哈希助手、访问限流 `Throttle`、断线重连。
+
+**安全默认**：值绑定 + 标识符白名单防注入；`e()` 输出转义防 XSS；上传扩展名 / 真实 MIME / `is_uploaded_file` 三重校验；session / cookie 默认 `HttpOnly` + `SameSite=Lax`；`Request::ip()` 默认只信 `REMOTE_ADDR`（`FP_TRUST_PROXY` 显式开启才读 XFF）；Markdown 拦截 `javascript:` / `data:` / `blob:` 等危险协议。
 
 ---
 
@@ -49,7 +51,7 @@ db('article')
 1. 把包解压到**项目根**，Web 服务器的站点根指到里面的 `public/`（框架、配置、应用目录在它之外，浏览器访问不到）。
 2. 配好伪静态：Apache 用包内 `public/.htaccess`；Nginx 站点根指向 `public/` 后，把 `/admin/*`、`/api/*` 分流到各自入口，再兜底到 `index.php`。
 3. 浏览器访问站点。首次访问会自动生成 `app/` 骨架并显示欢迎页；后台 `/admin/`，接口 `/api/`。
-4. 需要数据库时，改 `config/db.php`（全局），只改本站写 `app/config/db.php`。
+4. 需要数据库时，改 `config/db.php`（全局），只改本站写 `app/config/db.php`；然后 `php cli.php migrate` 执行数据库迁移（含演示表）。
 
 ```php
 // app/config.php
@@ -148,13 +150,29 @@ class Article extends \fast\tools\Validate { }
 ## 自检
 
 ```bash
-php tests/sql_compile_test.php   # 12 项，SQL 构造与安全
+php tests/sql_compile_test.php   # 14 项，SQL 构造与安全（含 EXISTS 子查询）
 php tests/unit_test.php          # 40 项，模型 / 验证 / 请求响应
+php tests/view_test.php          # 24 项，布局与模板继承
+php tests/markdown_test.php      # 78 项，Markdown 解析与协议过滤
+php tests/validate_tp_test.php   # 115 项，ThinkPHP 风格验证器
+php tests/media_test.php         # 75 项，验证码 / 上传 / 图片
+php tests/facade_test.php        # 34 项，Session / Cookie / Cache / Db 门面
+php tests/config_dir_test.php    # 25 项，配置四层合并
+php tests/common_test.php        # 34 项，common 公共应用
+php tests/config_scaffold_test.php # 14 项，配置模板生成
+php tests/cli_test.php           # 18 项，命令行入口
 php tests/access_test.php        # 64 项，权限控制
-php tests/access_http_test.php   # 24 项，需站点已运行
+php tests/access_http_test.php   # 24 项，需站点已运行（默认 http://testframework.com）
+php tests/cache_test.php         # 13 项，缓存与防击穿
+php tests/env_test.php           # 11 项，环境推导
+php tests/log_test.php           # 21 项，日志
+php tests/middleware_test.php    # 9 项，中间件管道
+php tests/multi_app_test.php     # 25 项，多入口布局
+php tests/security_fix_test.php  # 14 项，安全修复回归
+php tests/slow_sql_test.php      # 5 项，需数据库（用 FP_TEST_DB_* 环境变量指定）
 ```
 
-需要数据库的端到端自检：配好 `app/config/db.php` 后访问 `?pathInfo=selftest&probe=yes`，112 项断言。
+需要数据库的端到端自检：`php cli.php migrate` 建好演示表后访问 `?pathInfo=selftest&probe=yes`，116 项断言。
 
 ---
 

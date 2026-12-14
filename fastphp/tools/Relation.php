@@ -35,7 +35,7 @@ abstract class Relation {
 	/**
 	 * 预加载
 	 */
-	abstract public function eagerLoad(array $models, \Closure $constraint = null);
+	abstract public function eagerLoad(array $models, ?\Closure $constraint = null);
 
 	/**
 	 * withCount 统计
@@ -60,7 +60,7 @@ abstract class Relation {
 		return isset($data[$field]) ? $data[$field] : null;
 	}
 
-	protected function applyConstraint($query, \Closure $constraint = null){
+	protected function applyConstraint($query, ?\Closure $constraint = null){
 		if($constraint){call_user_func($constraint, $query);}
 		return $query;
 	}

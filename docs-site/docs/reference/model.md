@@ -51,6 +51,25 @@ $row = Article::find(1);
 $new = Article::create(array('title' => 'x', 'status' => 1)); // 返回模型对象
 ```
 
+### 关联存在查询（whereHas / has）
+
+只取「存在满足条件的关联数据」的主记录，用 `EXISTS` 子查询实现，不会因 JOIN 产生重复行：
+
+```php
+// 有评论的文章
+Article::has('comments')->select();
+
+// 有「状态=已通过」的评论的文章
+Article::whereHas('comments', function($q){
+	$q->where('status', 1);
+})->select();
+
+// 实例上也能用
+model('article')->whereHas('tags', function($q){ $q->where('name', 'php'); })->select();
+```
+
+四种关联（`hasOne` / `hasMany` / `belongsTo` / `belongsToMany`）都支持，约束闭包作用于关联查询（自动带软删除过滤）。
+
 ### 获取器（读时加工）
 
 ```php
@@ -235,6 +254,9 @@ $m->delete();            // UPDATE ... SET delete_time = now()
 $m->trashed();           // true
 $m->restore();           // 恢复
 $m->forceDelete();       // 真删
+
+// 批量删除同样是软删除（与实例 delete() 语义一致）
+Article::destroy(array(1, 2, 3));   // 置 delete_time，而不是物理删除
 
 // 查询侧
 $list = model('article')->select();                    // 自动加 delete_time IS NULL

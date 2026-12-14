@@ -16,7 +16,7 @@ define('FP_INDEX_FILE_NAME' , 'index.php');
 // 页面后缀
 if(!defined('FP_SUFFIX')){define('FP_SUFFIX' , false);}
 // 框架版本
-define('FP_VERSION'         ,  '2.4.0');
+define('FP_VERSION'         ,  '2.5.0');
 // 系统分隔符
 define('FP_DS'              ,  DIRECTORY_SEPARATOR);
 // 框架核心目录所在位置
@@ -58,8 +58,12 @@ if(!defined('FP_SESSION_DIR')){define('FP_SESSION_DIR' , FP_ROOT.FP_DS.'storage'
 if(!defined('FP_SESSION_TYPE')){define('FP_SESSION_TYPE' , 'file');}
 // 是否全应用启动 session
 if(!defined('FP_SESSION_START')){define('FP_SESSION_START' , false);}
-//session 类似为 memcache 或 redis 时，对应的主机地址 [memcache 11211 redis 6379]
+// session 类似为 memcache 或 redis 时，对应的主机地址 [memcache 11211 redis 6379]
 if(!defined('FP_SESSION_HOST')){define('FP_SESSION_HOST' , 'tcp://127.0.0.1:11211');}
+// 是否部署在可信代理后面（true 时 Request::ip() 才读取 X-Forwarded-For，防止伪造 IP）
+if(!defined('FP_TRUST_PROXY')){define('FP_TRUST_PROXY' , false);}
+// 强制 HTTPS：false 不强制；true 时 HTTP 请求 301 到 https（也可在 config/app.php 写 'forceHttps' => true）
+if(!defined('FP_FORCE_HTTPS')){define('FP_FORCE_HTTPS' , false);}
 
 // Web 根目录与应用目录
 // 推荐布局：public 作为站点根，入口之外的文件都落在 Web 根之外，不会被直接访问。
@@ -174,6 +178,16 @@ try{
 	$includedFiles = get_included_files();
 	if(count($includedFiles) < 3){exit;}
 	if(PHP_SAPI !== 'cli'){header('content-type:text/html; charset=utf-8');}
+	// 强制 HTTPS（config/app.php 的 forceHttps，或入口 define('FP_FORCE_HTTPS', true)）
+	$forceHttps = defined('FP_FORCE_HTTPS') ? FP_FORCE_HTTPS : (bool)sc('forceHttps');
+	if($forceHttps && PHP_SAPI !== 'cli' && !headers_sent()){
+		$proto = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) : '';
+		$https = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') || $proto === 'https';
+		if(!$https && !empty($_SERVER['HTTP_HOST'])){
+			header('Location: https://'.$_SERVER['HTTP_HOST'].(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/'), true, 301);
+			exit;
+		}
+	}
 	if(FP_SESSION_START){start_session();}
 	if(!is_dir(FP_PATH)){include FP_IN.'create.php'; create_app();}
 	$router = router();

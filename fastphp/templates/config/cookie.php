@@ -5,5 +5,6 @@ return array(
     'path'     => '/',
     'domain'   => '',
     'secure'   => false,
-    'httponly' => true
+    'httponly' => true,
+    'samesite' => 'Lax'
 );

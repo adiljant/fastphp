@@ -25,6 +25,54 @@ return array(
 	// 路由兜底：控制器/方法不存在时是否静默回退到 index（1.x 行为）
 	// 生产环境建议 false，返回 404 而不是把错误 url 当首页内容输出
 	'routeFallback'      => true,
+	// 强制 HTTPS：true 时 HTTP 请求 301 跳转到 https（入口 define('FP_FORCE_HTTPS', true) 也可）
+	'forceHttps'         => false,
+	// 视图（布局在这里统一开启；控制器 $layout 属性、模板 $this->layout() 可逐级覆盖）
+	// layout : 默认布局名，对应 views/layouts/{name}.php；null / '' / false 都表示不套布局
+	'view'              => array(
+		'layout'        => null,
+	),
+	// 验证码（fast\tools\Captcha 的默认值；构造时传数组只覆盖对应键）
+	'captcha'           => array(
+		'length'        => 4,             // 字符个数
+		'width'         => 110,           // 宽
+		'height'        => 36,            // 高
+		'charset'       => 'abcdefghkmnprstuvwxyzABCDEFGHKMNPRSTUVWXYZ23456789',
+		'fontsize'      => 16,            // 字号
+		'font'          => null,          // 字体文件，null 用框架自带
+		'line'          => 6,             // 干扰线
+		'dot'           => 80,            // 干扰点
+		'angle'         => 30,            // 单字最大倾斜角度
+		'session'       => 'fp_captcha',  // session 键名
+		'ttl'           => 300            // 有效期（秒）
+	),
+	// 文件上传（fast\tools\Upload 的默认值；构造时传数组只覆盖对应键）
+	'upload'            => array(
+		'maxSize'       => 2097152,       // 2M，0 表示不限
+		'exts'          => array('jpg', 'jpeg', 'png', 'gif', 'webp'),
+		'savePath'      => 'public/upload',
+		'urlPath'       => '/upload',
+		'autoSub'       => true,           // 按 年/月/日 分目录
+		'autoName'      => true,           // 随机文件名
+		'replace'       => true,           // 同名覆盖
+		'checkMime'     => true            // 校验真实 MIME
+	),
+	// 图片处理（fast\tools\Image 的默认值）
+	'image'             => array(
+		'quality'       => 90,
+		'font'          => null            // 水印字体，null 用框架自带
+	),
+	// Markdown 解析（fast\tools\Markdown 的默认值；config/markdown.php 可覆盖）
+	'markdown'          => array(
+		'allowHtml'     => false,   // 是否允许正文 HTML 原样输出
+		'breaks'        => true,    // 单个换行转 <br>
+		'headingId'     => 'slug',  // 标题 id：slug | number | none
+		'headingPrefix' => '',      // 标题 id 前缀
+		'toc'           => true,    // 收集标题供 toc() 使用
+		'autoLink'      => true,    // 裸 URL 自动成链接
+		'highlight'     => false,   // 代码块轻量着色（php/js/sql/python）
+		'xhtml'         => false    // 自闭合标签输出 <br />
+	),
 	// 缓存设置
 	'cache'             => array(
 		'type'          => 'file',
@@ -56,5 +104,26 @@ return array(
 		'tokenOnce' => true,        // token 是否一次性
 		'ipAllow'   => array(),     // IP 白名单，支持 192.168.* 与 10.0.0.0/8
 		'ipDeny'    => array()      // IP 黑名单
+	),
+	// session 设置（对应 fast\Session 门面）
+	'session'           => array(
+		'prefix'    => '',      // 键名前缀，多应用共用一个 session 时用它隔离
+		'autostart' => false,   // 首次读写时是否自动 session_start（常量 FP_SESSION_START 也能开启）
+		'lifetime'  => 0,       // Cookie 有效期（秒），0 表示关闭浏览器即失效
+		'path'      => '/',     // Cookie 作用路径
+		'domain'    => '',      // Cookie 作用域，空表示当前域名
+		'secure'    => false,   // true 只走 HTTPS；留 false 时框架会在 HTTPS 请求下自动置 true
+		'httponly'  => true,    // 禁止 JS 读取 session cookie（防 XSS 窃取）
+		'samesite'  => 'Lax'    // Lax / Strict / None（None 必须同时 secure=true）
+	),
+	// cookie 设置（对应 fast\Cookie 门面与 set_cookie() 助手）
+	'cookie'            => array(
+		'prefix'   => '',       // 键名前缀
+		'expire'   => 0,        // 0 表示会话级，其它值为秒数
+		'path'     => '/',
+		'domain'   => '',
+		'secure'   => false,    // 仅 https 传输
+		'httponly' => true,     // 禁止 JS 读取
+		'samesite' => 'Lax'     // Lax / Strict / None
 	)
 );

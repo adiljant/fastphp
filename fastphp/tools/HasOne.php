@@ -19,7 +19,7 @@ class HasOne extends Relation {
 		return $this->related->newQuery()->where($this->foreignKey, $value)->find();
 	}
 
-	public function eagerLoad(array $models, \Closure $constraint = null){
+	public function eagerLoad(array $models, ?\Closure $constraint = null){
 		$keys = $this->keysOf($models, $this->localKey);
 		$map  = array();
 		if(!empty($keys)){
@@ -49,5 +49,17 @@ class HasOne extends Relation {
 			$key = $this->valueOf($model, $this->localKey);
 			$model->setAttr($this->countKey(), isset($counts[$key]) ? $counts[$key] : 0);
 		}
+	}
+
+	/**
+	 * whereHas 用的关联 EXISTS 子查询：
+	 * SELECT 1 FROM 关联表 WHERE 关联表.外键 = 主表.主键 [AND 约束]
+	 */
+	public function getWhereHasQuery(?\Closure $constraint = null){
+		$q = $this->related->newQuery();
+		$parentTable = $q->prefixedTable($this->parent->getTableName());
+		$q->whereRaw($q->quoteField($this->foreignKey).' = '.$q->quoteField($parentTable.'.'.$this->localKey));
+		$this->applyConstraint($q, $constraint);
+		return $q;
 	}
 }

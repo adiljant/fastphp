@@ -68,12 +68,23 @@ function fp_error_page($title = '服务器开小差了')
  */
 function fp_log_error($type, $message, $file, $line)
 {
+	// @ 抑制的错误（error_reporting() === 0）不落盘，避免日志被噪音淹没
+	if(error_reporting() === 0){
+		return false;
+	}
 	$key = $type . '|' . $message . '|' . $file . '|' . $line;
 	if (isset($GLOBALS['__fp_logged'][$key])) {
 		return false;
 	}
 	$GLOBALS['__fp_logged'][$key] = true;
-	$level = in_array($type, array(E_DEPRECATED, E_USER_DEPRECATED, E_NOTICE, E_USER_NOTICE), true) ? 'notice' : 'error';
+	// 正确分级：notice / warning / error（E_WARNING 不再被记成 error）
+	if (in_array($type, array(E_DEPRECATED, E_USER_DEPRECATED, E_NOTICE, E_USER_NOTICE), true)) {
+		$level = 'notice';
+	} elseif (in_array($type, array(E_WARNING, E_USER_WARNING, E_CORE_WARNING, E_COMPILE_WARNING), true)) {
+		$level = 'warning';
+	} else {
+		$level = 'error';
+	}
 	if (class_exists('fast\\Log')) {
 		\fast\Log::write($level, $message, array(
 			'request_id' => \fast\Log::requestId(),
@@ -126,6 +137,9 @@ function error_handler($code, $message, $file, $line)
 	if (!defined('systemErrors')) {
 		define('systemErrors', json_encode(array($code, $message, $file, $line)));
 	}
+	if (!headers_sent()) {
+		http_response_code(500);
+	}
 	include(FP_IN . 'templates' . FP_DS . 'error.php');
 	exit;
 }
@@ -154,6 +168,9 @@ register_shutdown_function(function () {
 		return;
 	}
 	define('systemErrors', json_encode(array($error['type'], $error['message'], $error['file'], $error['line'])));
+	if (!headers_sent()) {
+		http_response_code(500);
+	}
 	include(FP_IN . 'templates' . FP_DS . 'error.php');
 });
 

@@ -33,14 +33,13 @@ class RedisCacher {
 
 	public function get($name){
 		$cacheData = $this->rdCacher->get($name);
-		if($cacheData === false || $cacheData === null || $cacheData === ''){return null;}
+		if($cacheData === false || $cacheData === null || $cacheData === ''){return false;}
 		return unserialize($cacheData);
 	}
 
 	public function set($name, $val, $expire = 3600){
 		$expire = (int)$expire;
 		if($expire < 1){$expire = 1;}
-		if($expire > 2592000){$expire = 2592000;}
 		return $this->rdCacher->setex($name, $expire, serialize($val));
 	}
 

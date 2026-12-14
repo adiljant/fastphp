@@ -6,7 +6,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.4.0
+ * @version   2.5.0
  */
 return array(
 	//数据库配置
@@ -25,6 +25,8 @@ return array(
 	// 路由兜底：控制器/方法不存在时是否静默回退到 index（1.x 行为）
 	// 生产环境建议 false，返回 404 而不是把错误 url 当首页内容输出
 	'routeFallback'      => true,
+	// 强制 HTTPS：true 时 HTTP 请求 301 跳转到 https（入口 define('FP_FORCE_HTTPS', true) 也可）
+	'forceHttps'         => false,
 	// 视图（布局在这里统一开启；控制器 $layout 属性、模板 $this->layout() 可逐级覆盖）
 	// layout : 默认布局名，对应 views/layouts/{name}.php；null / '' / false 都表示不套布局
 	// 分组隔离：app / admin / api 三个入口各有自己的 app/config.php，改各自的这一项互不影响
@@ -126,6 +128,7 @@ return array(
 		'path'     => '/',
 		'domain'   => '',
 		'secure'   => false,    // 仅 https 传输
-		'httponly' => true      // 禁止 JS 读取
+		'httponly' => true,     // 禁止 JS 读取
+		'samesite' => 'Lax'     // Lax / Strict / None（None 必须同时 secure=true）
 	)
 );

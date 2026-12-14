@@ -38,12 +38,12 @@ class MemcacheCacher {
 	}
 	
 	public function set($name, $val, $expire = 3600){
+		// memcached 协议限制：过期时间最长 30 天
 		if($expire > 2592000){$expire = 2592000;}
 		if($this->type == 'memcached'){
-			$this->memcacher->set($name, $val, $expire);
-		}else{
-			$this->memcacher->set($name, $val, MEMCACHE_COMPRESSED, $expire);
+			return $this->memcacher->set($name, $val, $expire);
 		}
+		return $this->memcacher->set($name, $val, MEMCACHE_COMPRESSED, $expire);
 	}
 	
 	public function removeCache($name){

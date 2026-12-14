@@ -41,6 +41,7 @@ db('article')->where('id = ? and status = ?', array(1, 1))->find();
 | `whereLike / whereNotLike` | 模糊 |
 | `whereRaw($sql,$bind)` | 原生片段 + 绑定 |
 | `whereGroup(function($q){...})` | 条件分组，自动加括号 |
+| `whereExists($query)` / `whereNotExists($query)` | EXISTS / NOT EXISTS 子查询（接收 Query 或闭包），绑定参数自动合并 |
 | `when($cond, fn, fn)` | 条件成立才追加，常用于动态筛选 |
 
 ```php

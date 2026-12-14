@@ -522,6 +522,8 @@ class Access {
 			if(!is_dir($dir)){@mkdir($dir, 0777, true);}
 		}
 		if(is_dir($dir) && is_writable($dir)){@session_save_path($dir);}
+		// 与 start_session() 共用同一份 cookie 安全属性（HttpOnly / SameSite / Secure）
+		if(function_exists('fp_session_cookie_params')){fp_session_cookie_params();}
 		@session_start();
 		@session_write_close();
 		$this->sessionReady = true;
@@ -534,6 +536,7 @@ class Access {
 				if(is_null($value)){unset($_SESSION[$key]);}else{$_SESSION[$key] = $value;}
 				return $this;
 			}
+			if(function_exists('fp_session_cookie_params')){fp_session_cookie_params();}
 			@session_start();
 		}
 		if(is_null($value)){unset($_SESSION[$key]);}else{$_SESSION[$key] = $value;}

@@ -98,6 +98,9 @@ ok('默认转义 HTML', $m->parse('<script>alert(1)</script>') === '<p>&lt;scrip
 ok('allowHtml 保留标签', strpos(md(array('allowHtml' => true))->parse('<b>保留</b> 和 **粗**'), '<b>保留</b>') !== false);
 ok('javascript: 协议被拦', strpos($m->parse('[x](javascript:alert(1))'), 'href="#"') !== false);
 ok('实体绕过的 javascript: 也被拦', strpos($m->parse('[x](java&#x73;cript:alert(1))'), 'href="#"') !== false);
+ok('blob: 协议被拦', strpos($m->parse('[x](blob:https://a.com/1)'), 'href="#"') !== false);
+ok('filesystem: 协议被拦', strpos($m->parse('[x](filesystem:file:///etc/passwd)'), 'href="#"') !== false);
+ok('file: 协议被拦', strpos($m->parse('[x](file:///etc/passwd)'), 'href="#"') !== false);
 ok('普通相对链接不被拦', strpos($m->parse('[x](/post/1)'), 'href="/post/1"') !== false);
 
 /* ---------------- 9. 标题 id 与目录 ---------------- */

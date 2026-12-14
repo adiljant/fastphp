@@ -7,7 +7,7 @@
         "mvc",
         "lightweight"
     ],
-    "version": "2.4.0",
+    "version": "2.5.0",
     "authors": [
         {
             "name": "adiljan",
@@ -17,6 +17,11 @@
     ],
     "require": {
         "php": ">=7.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "fast\\": "fastphp/"
+        }
     },
     "license": "Apache-2.0",
     "homepage": "https://fastphp.hawaskar.com",

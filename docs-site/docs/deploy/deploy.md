@@ -15,6 +15,12 @@ sidebar_position: 51
 
 * [ ] 确认 `routeFallback`：生产环境已自动关闭，错误 URL 返回真 404
 
+* [ ] **删除演示 / 测试控制器**：`selftest`、`acl`、`media` 的 `upload`/`thumb` 等带副作用的示例只在开发环境开放，上线前从应用目录删除
+
+* [ ] 全站 HTTPS：config/app.php 里 `'forceHttps' => true`（HTTP 自动 301 到 https）
+
+* [ ] 部署在 nginx / CDN 等代理后面时，入口 `define('FP_TRUST_PROXY', true)`；否则保持默认（只信 `REMOTE_ADDR`，防伪造 IP）
+
 * [ ] Web 服务器站点根指向**项目根的 `public/`**（不是项目根，也不是 `public/` 的上一层）
 
 * [ ] `public/upload`、`storage/` 可写；上传目录的 `.htaccess` / Nginx `deny` 已在包里
@@ -23,7 +29,7 @@ sidebar_position: 51
 
 * [ ] 开了 OPcache
 
-* [ ] 数据库已建索引
+* [ ] 数据库已建索引（表结构变更用 `php cli.php migrate` 管理）
 
 * [ ] 备份策略就位
 
@@ -91,7 +97,7 @@ server {
 
 ## Apache
 
-`public/.htaccess`（框架包里已经带了）：
+`public/.htaccess`（框架包里已经带了；Nginx 用户可参考包内 `public/nginx.htaccess`，把其中的 rewrite 段放进站点的 `location /`）：
 
 
 

@@ -34,6 +34,13 @@ sidebar_position: 70
 | `upload($config = array())` | 上传实例，`upload()->one('file')` |
 | `image($src, $font = null)` | 图片处理实例，`image($src)->thumb(200)->save()` |
 | `markdown($config = array())` | Markdown 实例，`markdown()->parse($text)` / `->html()` / `->toc()` |
+| `hash_password($pwd)` | 生成密码哈希（`password_hash` 封装，自动加盐） |
+| `check_password($pwd, $hash)` | 校验密码（`password_verify` + 防时序攻击） |
+| `throttle_hit($key, $limit, $window)` | 访问限流：窗口内未超限返回 `true`，超限返回 `false` |
+| `throttle_attempts($key)` / `throttle_clear($key)` | 限流计数查询 / 清除 |
+| `token($name)` / `token_field($name)` | 表单令牌值 / 隐藏域（存 session） |
+| `access()` / `auth($rule)` | 权限对象单例 / 只读权限判断 |
+| `log_write($level, $msg, $ctx)` / `log_info` / `log_warning` / `log_error` | 写日志 |
 
 ## 常量
 
@@ -41,7 +48,7 @@ sidebar_position: 70
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.3.0`       | 框架版本                          |
+| `FP_VERSION`       | `2.5.0`       | 框架版本                          |
 | `FP_COMMON`        | `<根>/common` | 公共应用目录（控制器基类 / 模型 / 验证器 / 命令 / 配置 / 函数） |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
@@ -54,6 +61,8 @@ sidebar_position: 70
 | `FP_SESSION_START` | `false`       | 是否自动 `session_start()`        |
 | `FP_SESSION_TYPE`  | `file`        | `file` / `memcache` / `redis` |
 | `FP_SESSION_DIR`   | `storage/sessions` | 文件型 session 目录（相对项目根）        |
+| `FP_TRUST_PROXY`   | `false`       | 是否部署在可信代理后面（true 才读 `X-Forwarded-For`） |
+| `FP_FORCE_HTTPS`   | `false`       | 是否强制 HTTPS（等价于 config 的 `forceHttps`） |
 | `FP_ROOT`          | 框架目录的上级      | 项目根，日志 / session / 全局配置的基准     |
 | `FP_WEB_ROOT`      | 项目根的 `public/` | Web 根目录（站点根）                   |
 | `FP_APP_NAME`      | `app`         | 当前应用名：`app` / `admin` / `api`   |
@@ -71,16 +80,17 @@ sidebar_position: 70
 
 | 类                                                                    | 作用                                                    |
 | -------------------------------------------------------------------- | ----------------------------------------------------- |
-| `\fast\tools\Connection`                                         | PDO 连接池、事务、savepoint                                  |
-| `\fast\tools\Query`                                              | 查询构造器                                                 |
+| `\fast\tools\Connection`                                         | PDO 连接池、事务、savepoint、断线重连                        |
+| `\fast\tools\Query`                                              | 查询构造器（含 `whereExists` / `whereNotExists`）          |
 | `\fast\tools\Database`                                           | 静态入口（`Database::table()` / `Database::transaction()`） |
-| `\fast\tools\Model`                                              | 模型基类                                                  |
+| `\fast\tools\Model`                                              | 模型基类（含 `whereHas` / `has`）                          |
 | `\fast\tools\Relation`                                           | 关联基类                                                  |
 | `\fast\tools\HasOne` / `HasMany` / `BelongsTo` / `BelongsToMany` | 四种关联                                                  |
 | `\fast\tools\Collection`                                         | 数据集                                                   |
-| `\fast\tools\Request`                                            | 请求                                                    |
+| `\fast\tools\Request`                                            | 请求（`ip()` 默认只信 `REMOTE_ADDR`）                      |
 | `\fast\tools\Response`                                           | 响应                                                    |
-| `\fast\tools\Validate`                                           | 验证器                                                   |
+| `\fast\tools\Validate`                                           | 验证器（`filemime` 以真实文件类型为准）                         |
+| `\fast\tools\Throttle`                                           | 访问限流                                                  |
 | `\fast\tools\page`                                               | 分页渲染                                                  |
 | `\fast\tools\dataChecker`                                        | 1.x 表单检查器（保留）                                         |
 | `\fast\tools\caches\*`                                           | file /redis/memcache 缓存                               |
@@ -113,4 +123,4 @@ sidebar_position: 70
 
 ***
 
-**版本 2.3.0・保持轻量，不保持停滞。**
+**版本 2.5.0・保持轻量，不保持停滞。**

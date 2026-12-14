@@ -120,6 +120,22 @@ try{
 	$pass++; echo "[ OK ] 危险字段被拦截: ".$e->getMessage()."\n";
 }
 
+// 12 EXISTS 子查询（whereHas 底层）
+$sub = new Query('comment', null, null, '');
+$sub->whereRaw('`comment`.`article_id` = `article`.`id`')->where('status', 1);
+$q = new Query('article');
+$q->where('cate_id', 1)->whereExists($sub);
+check('whereExists 子查询',
+	$q->toSql(),
+	'SELECT * FROM `article` WHERE `cate_id` = ? AND EXISTS (SELECT 1 FROM `comment` WHERE `comment`.`article_id` = `article`.`id` AND `status` = ?)',
+	$q->getBindings(), array(1, 1));
+
+$q = new Query('article');
+$q->whereNotExists(function($w){ $w->table('comment')->whereRaw('`comment`.`article_id` = `article`.`id`'); });
+check('whereNotExists 闭包写法',
+	$q->toSql(),
+	'SELECT * FROM `article` WHERE NOT EXISTS (SELECT 1 FROM `comment` WHERE `comment`.`article_id` = `article`.`id`)');
+
 echo "\n----------------------------\n";
 echo "通过 {$pass} 项，失败 {$fail} 项\n";
 exit($fail > 0 ? 1 : 0);

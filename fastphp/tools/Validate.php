@@ -167,7 +167,7 @@ class Validate {
 	 * scene('edit')                    —— 使用 $scene 里定义的场景
 	 * scene('edit', array('name'))     —— 临时定义场景
 	 */
-	public function scene($name, array $fields = null){
+	public function scene($name, ?array $fields = null){
 		if(!is_null($fields)){$this->scene[$name] = $fields;}
 		$this->currentScene = $name;
 		return $this;
@@ -516,16 +516,24 @@ class Validate {
 	protected function checkFileMime($value, $param){
 		if(!is_array($value)){return false;}
 		$allow = array_map('strtolower', array_map('trim', explode(',', $param)));
-		$mime  = isset($value['type']) ? strtolower($value['type']) : '';
-		if($mime !== '' && in_array($mime, $allow, true)){return true;}
-		// 兜底：按临时文件真实类型判断
-		if(function_exists('finfo_open') && isset($value['tmp_name']) && is_file($value['tmp_name'])){
-			$fi = finfo_open(FILEINFO_MIME_TYPE);
-			$real = strtolower((string)finfo_file($fi, $value['tmp_name']));
-			finfo_close($fi);
+		// 安全修复：以文件真实类型为准，客户端上报的 Content-Type 只在没有检测手段时兜底，
+		// 防止「PHP 文件 + 伪造 image/jpeg 请求头」绕过 filemime / accept 校验
+		$real = '';
+		if(isset($value['tmp_name']) && is_file($value['tmp_name'])){
+			if(function_exists('finfo_open')){
+				$fi = finfo_open(FILEINFO_MIME_TYPE);
+				$real = strtolower((string)finfo_file($fi, $value['tmp_name']));
+				finfo_close($fi);
+			}elseif(function_exists('mime_content_type')){
+				$real = strtolower((string)mime_content_type($value['tmp_name']));
+			}
+		}
+		if($real !== ''){
 			return in_array($real, $allow, true);
 		}
-		return false;
+		// 无 finfo 环境才退化为客户端上报类型
+		$mime  = isset($value['type']) ? strtolower($value['type']) : '';
+		return $mime !== '' && in_array($mime, $allow, true);
 	}
 
 	protected function fileExt($file){

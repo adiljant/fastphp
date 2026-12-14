@@ -91,6 +91,13 @@ class Query {
 		return $this->prefix.$table;
 	}
 
+	/**
+	 * 给表名应用前缀（供关联的 EXISTS 子查询等场景使用）
+	 */
+	public function prefixedTable($table){
+		return $this->applyPrefix($table);
+	}
+
 	public function table($table, $alias = null){
 		$this->table = $this->resolveTable($table);
 		if(!is_null($alias)){$this->alias = $alias;}
@@ -250,9 +257,32 @@ class Query {
 	}
 
 	/**
+	 * EXISTS 子查询条件：whereExists($query) 或 whereExists(function($q){ $q->...; })
+	 * 绑定参数会按子查询的出现顺序合并到外层
+	 */
+	public function whereExists($query, $bool = 'AND', $not = false){
+		if($query instanceof \Closure){
+			// 子查询沿用外层的连接与表前缀，闭包里 table('xxx') 才能拿到正确的表名
+			$sub = new self('', null, $this->conn, $this->prefix);
+			call_user_func($query, $sub);
+			$query = $sub;
+		}
+		if(!$query instanceof self){
+			throw new \FastException('whereExists 需要一个 Query 对象或闭包');
+		}
+		$sql = ($not ? 'NOT EXISTS' : 'EXISTS').' (SELECT 1'
+			.$query->buildFrom().$query->buildWhere().$query->buildGroup().$query->buildHaving().')';
+		return $this->addRaw($bool, $sql, $query->allBindings());
+	}
+
+	public function whereNotExists($query, $bool = 'AND'){
+		return $this->whereExists($query, $bool, true);
+	}
+
+	/**
 	 * 条件成立时才追加
 	 */
-	public function when($condition, \Closure $callback, \Closure $otherwise = null){
+	public function when($condition, \Closure $callback, ?\Closure $otherwise = null){
 		if($condition){
 			call_user_func($callback, $this, $condition);
 		}elseif($otherwise){

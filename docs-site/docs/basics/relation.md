@@ -57,7 +57,7 @@ foreach($list as $row){
 
 预载先收集所有父级主键，再用**一条** `IN` 查询把子数据捞回来。10 条文章从 1+20 条 SQL 降到 3 条。
 
-支持嵌套：`with(array('comments.user'))`。
+> 当前预载与懒加载只支持单层关联；嵌套预载（`a.b`）暂未提供，需要多层时在约束闭包里自行处理或分次 `with()`。
 
 ## 统计关联数量
 
@@ -69,6 +69,31 @@ foreach($list as $row){
 	echo $row->comments_count;
 }
 ```
+
+## 按关联筛选主表（has / whereHas）
+
+
+
+```php
+// 有评论的文章
+$list = model('article')->has('comments')->select();
+
+// 有「已通过」评论的文章
+$list = model('article')->whereHas('comments', function($q){
+	$q->where('status', 1);
+})->select();
+
+// 有指定标签的文章（多对多）
+$list = model('article')->whereHas('tags', function($q){
+	$q->where('name', 'php');
+})->select();
+```
+
+
+
+底层是 `EXISTS` 子查询（`Query::whereExists()`），不会像 JOIN 那样产生重复行，四种关联都支持。
+
+
 
 ## 关联写入（多对多）
 

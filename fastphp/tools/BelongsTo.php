@@ -21,7 +21,7 @@ class BelongsTo extends Relation {
 		return $this->related->newQuery()->where($this->ownerKey, $value)->find();
 	}
 
-	public function eagerLoad(array $models, \Closure $constraint = null){
+	public function eagerLoad(array $models, ?\Closure $constraint = null){
 		$keys = $this->keysOf($models, $this->foreignKey);
 		$map  = array();
 		if(!empty($keys)){
@@ -49,5 +49,17 @@ class BelongsTo extends Relation {
 			$key = $this->valueOf($model, $this->foreignKey);
 			$model->setAttr($this->countKey(), isset($found[$key]) ? 1 : 0);
 		}
+	}
+
+	/**
+	 * whereHas 用的关联 EXISTS 子查询：
+	 * SELECT 1 FROM 关联表 WHERE 关联表.主键 = 主表.外键 [AND 约束]
+	 */
+	public function getWhereHasQuery(?\Closure $constraint = null){
+		$q = $this->related->newQuery();
+		$parentTable = $q->prefixedTable($this->parent->getTableName());
+		$q->whereRaw($q->quoteField($this->ownerKey).' = '.$q->quoteField($parentTable.'.'.$this->foreignKey));
+		$this->applyConstraint($q, $constraint);
+		return $q;
 	}
 }

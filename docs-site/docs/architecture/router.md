@@ -63,6 +63,16 @@ return array(
 
 访问 `/?pathInfo=login` 就是 `User::login()`。
 
+额外参数里支持两个内置键：
+
+```php
+// 路由级验证：进入控制器前先过验证器（失败返回 422）
+'register' => array('user', 'register', array('validate' => 'User.add')),
+
+// 请求方法限制：单个 'post' 或 array('get', 'post')（支持 _method 覆盖，不匹配返回 405）
+'register' => array('user', 'register', array('method' => 'post')),
+```
+
 ## 路由兜底
 
 默认行为：控制器或方法不存在时回落到 `index`，输出首页。生产环境建议关掉：

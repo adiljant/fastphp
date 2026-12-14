@@ -290,6 +290,18 @@ function router(){
 				}
 				unset($extra['validate']);
 			}
+			// 路由请求方法限制：'login' => array('Auth','login', array('method' => 'post'))
+			// 支持单个 'post' 或多个 array('get','post')，支持 _method 覆盖
+			if(!empty($extra['method'])){
+				$methods = array_map('strtoupper', (array)$extra['method']);
+				$current = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+				if(!empty($_POST['_method'])){$current = strtoupper($_POST['_method']);}
+				if(!in_array($current, $methods, true)){
+					http_response_code(405);
+					throw new \FastException('请求方式不允许，需要 '.implode('/', $methods));
+				}
+				unset($extra['method']);
+			}
 			if(!empty($extra)){$newRouter = array_merge($newRouter, $extra);}
 			define("FP_PAGE",  1);
 			return $newRouter;
@@ -473,9 +485,53 @@ function cost(){
 }
 
 /**
+ * 按 config/session.php 设置 session cookie 参数（HttpOnly / SameSite / Secure / path / domain / lifetime）
+ * 与 fast\Session 门面共用同一份逻辑，保证无论走哪个入口启动 session，安全属性都一致生效。
+ * 每个请求只执行一次；headers 已输出时跳过（此时 session 本身也无法正常启动）。
+ */
+function fp_session_cookie_params(){
+	static $done = false;
+	if($done){return;}
+	$done = true;
+	if(headers_sent()){return;}
+	$conf = function_exists('sc') ? sc('session') : null;
+	if(!is_array($conf)){$conf = array();}
+	$defaults = array(
+		'lifetime'  => 0,
+		'path'      => '/',
+		'domain'    => '',
+		'secure'    => false,
+		'httponly'  => true,
+		'samesite'  => 'Lax'
+	);
+	$conf   = array_merge($defaults, $conf);
+	$params = session_get_cookie_params();
+	$life   = isset($conf['lifetime']) ? (int)$conf['lifetime'] : $params['lifetime'];
+	$path   = (isset($conf['path']) && $conf['path'] !== '') ? $conf['path'] : $params['path'];
+	$domain = isset($conf['domain']) ? $conf['domain'] : $params['domain'];
+	// 显式 secure=true，或当前是 HTTPS 请求时自动置 true
+	$secure = !empty($conf['secure']) || (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off');
+	$http   = array_key_exists('httponly', $conf) ? (bool)$conf['httponly'] : true;
+	$same   = (isset($conf['samesite']) && $conf['samesite'] !== '') ? $conf['samesite'] : 'Lax';
+	if(PHP_VERSION_ID >= 70300){
+		session_set_cookie_params(array(
+			'lifetime' => $life,
+			'path'     => $path,
+			'domain'   => $domain,
+			'secure'   => $secure,
+			'httponly' => $http,
+			'samesite' => $same
+		));
+	}else{
+		session_set_cookie_params($life, $path, $domain, $secure, $http);
+	}
+}
+
+/**
  * 开启 session
  */
 function start_session(){
+	fp_session_cookie_params();
 	switch(FP_SESSION_TYPE){
 		case 'file' :
 			if(!is_dir(FP_SESSION_DIR)){mkdir(FP_SESSION_DIR, 0777, true);}
@@ -503,7 +559,7 @@ function start_session(){
  * @param $val  对应的值
  */
 function set_session($name, $val){
-	if(session_status() !== PHP_SESSION_ACTIVE){session_start();}
+	if(session_status() !== PHP_SESSION_ACTIVE){fp_session_cookie_params(); session_start();}
 	if(is_array($val)){
 		foreach($val as $k => $v){$_SESSION[$k] = $v;}
 	}else{
@@ -526,7 +582,7 @@ function get_session($name){
  * @param $name session 名称
  */
 function remove_session($name){
-	if(session_status() !== PHP_SESSION_ACTIVE){session_start();}
+	if(session_status() !== PHP_SESSION_ACTIVE){fp_session_cookie_params(); session_start();}
 	if(is_array($name)){
 		foreach($name as $k){
 			if(isset($_SESSION[$k])){unset($_SESSION[$k]);}
@@ -541,11 +597,34 @@ function remove_session($name){
  * 设置 cookie
  * @param $name   cookie 名称
  * @param $val    对应的值
- * @param $expire 有效时间
+ * @param $expire 有效时间（秒，加到当前时间上）
+ * @param $path   作用路径
+ * @param $domain 作用域
+ * @param $secure 仅 HTTPS（null 取 config/cookie.php）
+ * @param $httpOnly 禁止 JS 读取（null 取 config/cookie.php，默认 true）
+ * @param $sameSite Lax / Strict / None（null 取 config/cookie.php，默认 Lax）
  */
-function set_cookie($name, $val, $expire = 31536000){
-	$expire += time();
-	@setcookie($name, $val, $expire, '/');
+function set_cookie($name, $val, $expire = 31536000, $path = null, $domain = null, $secure = null, $httpOnly = null, $sameSite = null){
+	$conf = function_exists('sc') ? sc('cookie') : null;
+	if(!is_array($conf)){$conf = array();}
+	$path     = ($path === null)     ? (isset($conf['path']) ? $conf['path'] : '/') : $path;
+	$domain   = ($domain === null)   ? (isset($conf['domain']) ? $conf['domain'] : '') : $domain;
+	$secure   = ($secure === null)   ? !empty($conf['secure']) : (bool)$secure;
+	$httpOnly = ($httpOnly === null) ? (array_key_exists('httponly', $conf) ? (bool)$conf['httponly'] : true) : (bool)$httpOnly;
+	$sameSite = ($sameSite === null) ? (isset($conf['samesite']) ? $conf['samesite'] : 'Lax') : $sameSite;
+	$expire   = (int)$expire + time();
+	if(PHP_VERSION_ID >= 70300){
+		@setcookie($name, $val, array(
+			'expires'  => $expire,
+			'path'     => $path,
+			'domain'   => $domain,
+			'secure'   => $secure,
+			'httponly' => $httpOnly,
+			'samesite' => $sameSite
+		));
+	}else{
+		@setcookie($name, $val, $expire, $path, $domain, $secure, $httpOnly);
+	}
 	$_COOKIE[$name] = $val;
 }
 
@@ -561,7 +640,9 @@ function get_cookie($name){if(isset($_COOKIE[$name])){return $_COOKIE[$name];} r
  * @param $name cookie 名称
  */
 function remove_cookie($name){
-	setcookie($name, 'null', time() - 1000, '/');
+	$conf = function_exists('sc') ? sc('cookie') : null;
+	$path = (is_array($conf) && isset($conf['path'])) ? $conf['path'] : '/';
+	setcookie($name, 'null', time() - 1000, $path);
 }
 
 /**
@@ -572,7 +653,9 @@ function remove_cookie($name){
 function lang($key){
 	static $Lang = null;
 	if(is_null($Lang)){
+		// 语言名只能由字母组成（安全修复：cookie 可控，直接拼路径存在任意文件包含漏洞）
 		$langName = empty($_COOKIE['fastphp_lang']) ? 'zh' : $_COOKIE['fastphp_lang'];
+		if(!is_string($langName) || !preg_match('/^[A-Za-z]{2,8}$/', $langName)){$langName = 'zh';}
 		// 公共语言包先读，应用语言包后读：同键时应用覆盖公共
 		$files = array();
 		if(defined('FP_COMMON')){$files[] = FP_COMMON.'/'.FP_LANG_PACKAGE.'/'.$langName.'.php';}
@@ -779,4 +862,50 @@ function middleware_resolve($controller, $method, $router = array()){
 		$list = array_merge($list, (array)$router['middleware']);
 	}
 	return $list;
+}
+
+/**
+ * 生成密码哈希（password_hash 封装，自动加盐、算法随 PHP 版本升级）
+ * @param string $password 明文密码
+ * @return string|false
+ */
+function hash_password($password){
+	return password_hash((string)$password, PASSWORD_DEFAULT);
+}
+
+/**
+ * 校验密码是否与哈希匹配（hash_equals 防时序攻击）
+ * @param string $password 明文密码
+ * @param string $hash     hash_password() 生成的哈希
+ * @return bool
+ */
+function check_password($password, $hash){
+	if(!is_string($hash) || $hash === ''){return false;}
+	return password_verify((string)$password, $hash);
+}
+
+/**
+ * 访问限流：同一 key 在 window 秒内最多 limit 次
+ * 登录、验证码发送、接口防刷等场景用；命中返回 true（放行），超限返回 false
+ * @param string $key    限流标识（如 'login:'.$ip）
+ * @param int    $limit  窗口内最大次数
+ * @param int    $window 窗口秒数
+ * @return bool
+ */
+function throttle_hit($key, $limit = 5, $window = 60){
+	return \fast\tools\Throttle::hit($key, $limit, $window);
+}
+
+/**
+ * 清除某个 key 的限流计数
+ */
+function throttle_clear($key){
+	return \fast\tools\Throttle::clear($key);
+}
+
+/**
+ * 查询某个 key 当前窗口内的已用次数
+ */
+function throttle_attempts($key){
+	return \fast\tools\Throttle::attempts($key);
 }

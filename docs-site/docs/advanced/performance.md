@@ -3,106 +3,67 @@ title: 性能实践
 sidebar_position: 41
 ---
 
-## SQL 注入
-
-
-
-* 所有值走 `?` 绑定，默认 `EMULATE_PREPARES = false`
-
-* 字段名、表名、`order` 字段、`raw` 片段过白名单，含 `;`、`--`、`/*`、`#` 直接抛 `FastException`
-
-**不要**这样写：
-
-
+## 别在循环里查库
 
 ```php
-db('article')->whereRaw("id = ".$_GET['id']);      // 错
-```
-
-**要**这样写：
-
-
-
-```php
-db('article')->where('id', (int)$_GET['id']);
-db('article')->whereRaw('id = ?', array((int)$_GET['id']));
-```
-
-## XSS
-
-输出到 HTML 一律 `e()`：
-
-
-
-```php
-<?php echo e($row['title']); ?>
-```
-
-不要把 1.x 的 `FP_POST_FILTER` 当成主要防线 —— 它会破坏数据（把引号删掉），只在遗留项目里开。
-
-## CSRF
-
-框架没内置 CSRF 中间件（保持轻量），但提供了 token 助手：
-
-
-
-```php
-// 表单里
-<input type="hidden" name="_token" value="<?php echo setToken(); ?>">
-// 控制器里校验
-if(!hash_equals(getToken(), (string)$this->request()->post('_token'))){
-	$this->error('请求已过期，请刷新页面');
+// 错：N+1
+foreach($list as $row){
+	$user = db('user')->where('id', $row['user_id'])->find();
 }
+// 对：预载
+$list = model('article')->with(array('user'))->select();
+// 或者：一次取出再内存关联
+$users = db('user')->whereIn('id', array_column($list, 'user_id'))->column('nickname', 'id');
 ```
 
-## 上传
+## 大数据量
 
+* 导出 / 批处理：用 `cursor()` 或 `chunk()`，不要 `select()` 全量
 
+* 批量插入：`insertAll()`，自动分 200 条一批
 
-```php
-$file = $this->request()->file('avatar');
-if($file && $file['error'] === UPLOAD_ERR_OK){
-	$ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-	if(!in_array($ext, array('jpg', 'png', 'webp'))){$this->error('只允许图片');}
-	if($file['size'] > 2 * 1024 * 1024){$this->error('不能超过 2MB');}
-	$name = date('Ym').'/'.md5_file($file['tmp_name']).'.'.$ext;
-	$dir  = FP_PATH.'/../uploads/'.dirname($name);
-	if(!is_dir($dir)){mkdir($dir, 0777, true);}
-	move_uploaded_file($file['tmp_name'], FP_PATH.'/../uploads/'.$name);
-}
+* 只取需要的列：`field('id, title')`
+
+## 延迟写入
+
+浏览量、最后活跃时间这类「允许最终一致」的写操作，用 `lazySave()` 合并成一次 UPDATE。
+
+## 缓存策略
+
+| 数据            | 建议                           |
+| ------------- | ---------------------------- |
+| 导航、分类树        | 文件缓存 1 小时                    |
+| 首页列表          | 文件缓存 5 分钟                    |
+| 详情页           | 缓存 10 分钟，更新时 `removeCache()` |
+| 用户 session 相关 | 不缓存                          |
+
+高并发回源用 `Cache::remember()`，内置文件锁防击穿。
+
+## OPcache
+
+生产环境务必开：
+
+```ini
+zend_extension=opcache
+opcache.enable=1
+opcache.memory_consumption=128
+opcache.max_accelerated_files=10000
+opcache.validate_timestamps=0   ; 上线后关掉，改代码要 reload
 ```
 
-要点：**白名单扩展名**、**大小上限**、**重命名**、**上传目录禁止执行 PHP**。
+## 索引
 
-Nginx 里给上传目录加：
+框架帮你写出正确的 SQL，但索引得自己建。常见：
 
-
-
-```nginx
-location ^~ /uploads/ {
-    location ~ .php$ { deny all; }
-}
+```sql
+ALTER TABLE fp_article ADD INDEX idx_status_id (status, id);
+ALTER TABLE fp_article ADD INDEX idx_cate_status (cate_id, status);
+ALTER TABLE fp_comment ADD INDEX idx_article (article_id, id);
 ```
 
-## 越权
+## 连接复用与断线重连
 
-用模型的 `$readonly` 挡住批量赋值里的敏感字段：
-
-
-
-```php
-protected $readonly = array('user_id', 'is_admin', 'create_time');
-```
-
-再加一层业务校验：
-
-
-
-```php
-$article = model('article')->find($id);
-if($article->user_id != $_SESSION['uid']){$this->error('无权操作');}
-```
-
-
+同一请求内同名连接只建一次（按配置名复用 PDO）；连接被 MySQL 断开（2006 / 2013）时，框架自动重建连接并重试当前 SQL 一次，长驻 CLI 任务不会因为空闲超时中断。
 
 ***
+

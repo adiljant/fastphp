@@ -545,3 +545,54 @@ docs/FastPHP-2.x-变更记录.md        本文件
 - `npm install && npm start` 本地预览（http://localhost:3000）
 - `npm run build` 输出纯静态站点，可直接放到 Nginx / Apache / 对象存储
 - 侧边栏分七类：开始、架构、基础、进阶、安全与部署、API 参考、附录
+
+---
+
+## 14. 2.5.0 安全、缺陷修复与新能力（2026-12-15）
+
+针对 2.4.0 全面审查（静态走查 + 测试站点 testframework.com 实测 + 约 700 项断言）发现的问题逐项修复：
+
+### 14.1 安全修复
+
+| # | 位置 | 问题 | 修复 |
+|---|---|---|---|
+| 1 | `helpers.php lang()` | cookie `fastphp_lang` 直接拼进 include 路径，**任意文件包含**（配合图片马可代码执行） | cookie 值改字母白名单 `[A-Za-z]{2,8}`，非法值回落 `zh` |
+| 2 | `helpers.php start_session()` 等 | session cookie 的 HttpOnly / SameSite / Secure 只在 `fast\Session` 门面生效，助手函数、Captcha、Access 路径裸 `session_start()`（实测无 HttpOnly） | 抽公共 `fp_session_cookie_params()`，所有 session 启动路径统一应用 `config/session.php` |
+| 3 | `Request::ip()` | 优先读 `X-Forwarded-For`，任何人可伪造，`Access` 的 IP 白黑名单形同虚设 | 默认只信 `REMOTE_ADDR`；新增 `FP_TRUST_PROXY`，可信代理部署时显式开启 |
+| 4 | `Validate::checkFileMime()` | 客户端 `Content-Type` 命中白名单即放行，**伪造类型可绕过** | 先以 finfo / mime_content_type 真实类型为准，检测手段缺失才回退客户端类型 |
+| 5 | `Markdown::safeUrl()` | 未拦 `blob:` / `filesystem:` / `file:` | 三种协议一律输出 `#` |
+| 6 | 演示控制器 | `selftest`（无鉴权 truncate 库表）、`acl`（任何人可登录成 admin）、`media` 的 upload/thumb（无鉴权） | 全部只在 `FP_DEBUG`（开发环境）开放，生产环境 404；文档上线清单加入「删除演示控制器」 |
+
+### 14.2 缺陷修复
+
+| # | 位置 | 问题 | 修复 |
+|---|---|---|---|
+| 1 | `Model::destroy()` | 软删除模型走 `Query::delete()`，是**物理删除**，与实例 `delete()` 语义矛盾 | 软删除模型改为 `UPDATE delete_time`，真删请用 `withTrashed()` + `forceDelete()` |
+| 2 | `Session::flash()` | flash 存无前缀键、get/has 查带前缀键，prefix 非空时读不出 | flash 统一用 `key()` 加前缀 |
+| 3 | `Controller::__call()` | `$this->layout()` 无参调用 → `ArgumentCountError` 500 | 无参调用返回当前布局 |
+| 4 | `bootstrap.php` | `E_WARNING` 记成 error；`@` 抑制的错误照样落盘；开发模式错误页状态码 200 | 分级改 warning；`error_reporting()==0` 跳过；错误页输出 500 |
+| 5 | `RedisCacher::set()` | 过期时间硬截断 30 天，`Cache::forever()` 名不副实 | 去掉 redis 截断（memcache 受协议限制保留）；`MemcacheCacher::set()` 补返回值；redis 缺键统一返回 `false` |
+| 6 | `templates/config.php` | 出厂模板缺 view/captcha/upload/image/markdown/session/cookie 段，重建后配置层默认值丢失 | 与 `fastphp/config.php` 全量对齐 |
+| 7 | PHP 8.4 兼容 | 隐式 nullable 参数弃用（`\Closure $x = null` 等） | 全部改 `?\Closure` / `?array`；CI 矩阵扩展 7.3–8.4 |
+| 8 | 站点伪静态 | 测试站点 `public/.htaccess` 被清空，`/demo/index`、`/admin/`、`/api/` 全部 404 | 恢复 `.htaccess`（含 admin/api 分流），新增 `public/nginx.htaccess` |
+| 9 | `media.php` 示例 | `urlPath='/public/upload/demo'`，Web 根就是 public/，返回链接必 404 | 改为 `/upload/demo` |
+
+### 14.3 遗漏补齐
+
+| 项 | 说明 |
+|---|---|
+| 数据库迁移 | `common/command/Migrate.php`：`migrate` / `rollback` / `status` / `refresh`，`fp_migration` 表记账；自带演示数据迁移（cate/user/article/comment/tag/article_tag，自动带表前缀） |
+| 关联存在查询 | `Model::whereHas()` / `Model::has()` + `Query::whereExists()` / `whereNotExists()`，四种关联都支持，EXISTS 子查询避免 JOIN 重复行 |
+| 断线重连 | `Connection::query()` 捕获 MySQL 2006/2013，重建连接重试一次（事务中不重连）——兑现文档一直宣称的能力 |
+| 密码助手 | `hash_password()` / `check_password()` |
+| 访问限流 | `fast\tools\Throttle` + `throttle_hit()` / `throttle_attempts()` / `throttle_clear()` |
+| 强制 HTTPS | config `forceHttps` / 常量 `FP_FORCE_HTTPS`，HTTP 301 跳转 |
+| 路由方法限制 | `router.php` 第三项 `'method' => 'post'` / `array('get','post')`，不匹配 405 |
+| Composer | `autoload.psr-4`：`fast\` → `fastphp/`；CI 矩阵 7.3–8.4 |
+| 测试 | 新增 `security_fix_test.php` 14 项；`sql_compile_test` +2 项 EXISTS；`markdown_test` +3 项协议拦截；`selftest` +4 项（whereHas ×3、destroy 软删除语义）→ 116 项 |
+
+### 14.4 验证
+
+- 19 个测试脚本全部通过（约 720 项断言，含 DB 与 HTTP 端到端）
+- `php cli.php migrate` 在 testframework_com 库建表成功，站点自检 `?pathInfo=selftest` 116 项全绿
+- 线上复测：伪静态 `/demo/index`、`/admin/`、`/api/` 全部 200；session cookie 带 `HttpOnly; SameSite=Lax`；`lang()` 穿越 cookie 无法再读到配置文件

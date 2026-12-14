@@ -1,0 +1,8 @@
+# FastPHP Nginx 伪静态（站点根指向 public/）
+# 直接放进 nginx 站点的 location / 里（等价配置见 docs-site/docs/deploy/deploy.md）
+if (!-e $request_filename){
+    rewrite ^/admin/(.*)$ /admin/index.php?pathInfo=$1 last;
+    rewrite ^/api/(.*)$   /api/index.php?pathInfo=$1 last;
+    rewrite ^(.*)$        /index.php?pathInfo=$1 last;
+}
+# 上传目录禁止执行脚本（location ^~ /upload/ { location ~ .php$ { deny all; } }）

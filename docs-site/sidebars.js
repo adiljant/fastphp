@@ -65,6 +65,7 @@ const sidebars = {
       collapsed: true,
       items: [
         'appendix/helpers',
+        'appendix/migrations',
         'appendix/troubleshooting',
         'appendix/migrate',
         'changelog',
