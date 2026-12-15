@@ -28,7 +28,7 @@ app/config/                  应用：只覆盖要改的键（admin、api 各自
 └── ...
 ```
 
-## 四层怎么合并
+## 分层怎么合并
 
 ```text
 fastphp/config.php     出厂默认（别改）
@@ -42,6 +42,9 @@ config/                全局配置（改这里 = 所有应用生效）
         │
         ▼
 app/config/            应用配置（同名键覆盖全局）
+        │
+        ▼
+config_set()           运行时覆盖（只在本请求内存里，见下节）
         │
         ▼
 sc('db', 'host')       运行时读到的最终值
@@ -135,9 +138,46 @@ config('db.host');        // 点语法取单项，等价 sc('db', 'host')
 config('routeFallback');  // 顶层散键同样能取
 ```
 
-`config()` 多一种点语法写法，只读不写；`sc()` / `c()` 保持两参数老写法。三个读的是同一份合并结果。
+`config()` 多一种点语法写法；`sc()` / `c()` 保持两参数老写法。三个读的是同一份合并结果。
 
-配置有静态缓存，同一个请求里只加载一次；改完文件刷新页面就生效，不用重启 PHP。
+文件层只加载一次（静态缓存），改完文件刷新页面就生效，不用重启 PHP。需要在不改文件的前提下临时改值，用下面这组运行时函数。
+
+## 运行时覆盖配置
+
+文件层之上还有一层「运行时覆盖」，只在当前请求的内存里，**不写任何文件**：
+
+```php
+<?php
+config_set('view.jump', 'admin/app/views/jump.php');   // 点语法写入
+config('view.jump');                                    // 立刻读到新值
+
+config_set(array(                                      // 批量写入
+    'site.name'   => '演示站',
+    'markdown.hardwrap' => true,
+));
+
+config_set('view.jump', null, true);   // 第三个参数 true = 撤销覆盖，回落文件值
+config_reset();                        // 清空全部运行时覆盖
+config_reset('site.name');             // 只撤销一项
+```
+
+`config_set()` 返回写入前的有效值（批量写入返回「键 => 旧值」数组），需要回滚时直接用它：
+
+```php
+<?php
+$old = config_set('view.jump', 'views/jump_mobile.php');
+// ... 渲染 ...
+config_set('view.jump', $old);   // 还原
+```
+
+优先级：**运行时覆盖 > 应用 `config/` > 全局 `config/` > `common/config/` > 出厂默认**。数组值按深度合并，只改你写的那几个键，不会整体替换整段。
+
+典型用法：后台某个控制器换一套跳转提示页、多站点按域名切 `site.name`、测试与 CLI 里临时指向另一个库。
+
+:::warning 两个边界
+- **对已实例化的对象不生效**。`Upload`、`Captcha` 在构造时已经把配置合并进自己的属性，之后再 `config_set` 不会回溯；这类物件仍用构造参数 `new Upload(array('maxSize' => 5))`。
+- **CLI 下会跨命令残留**。web 每个请求一个进程，覆盖自然重置；`cli.php` 在同一个进程里连续跑多条命令时，记得在命令末尾 `config_reset()`，测试用例之间也要重置。
+:::
 
 ## 常用配置项
 

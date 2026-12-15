@@ -20,6 +20,8 @@ sidebar_position: 70
 | `config($key)`                                         | 读配置，支持点语法：`config('db.host')`                            |
 | `c($key1, $key2)`                                      | 读配置，与 `sc()` 等价                                        |
 | `sc($key1, $key2)`                                     | 读配置（出厂 + `common/config` + 全局 `config/` + 应用 `config/` 合并结果）                |
+| `config_set($key, $value, $remove)`                    | 运行时写配置（点语法；支持数组批量；`$remove=true` 撤销覆盖），返回旧值            |
+| `config_reset($key)`                                   | 清空运行时覆盖（不传参清全部，传键只撤销该项）                                |
 | `p($var)`                                              | 打印调试                                                     |
 | `lang($key)`                                           | 语言包（先 `common/lang`，再应用 `lang/`，同键应用覆盖）                    |
 | `set_token()` / `get_token()`                            | CSRF token                                               |
@@ -48,7 +50,7 @@ sidebar_position: 70
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.5.0`       | 框架版本                          |
+| `FP_VERSION`       | `2.6.0`       | 框架版本                          |
 | `FP_COMMON`        | `<根>/common` | 公共应用目录（控制器基类 / 模型 / 验证器 / 命令 / 配置 / 函数） |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
@@ -123,4 +125,4 @@ sidebar_position: 70
 
 ***
 
-**版本 2.5.0・保持轻量，不保持停滞。**
+**版本 2.6.0・保持轻量，不保持停滞。**

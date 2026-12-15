@@ -596,3 +596,31 @@ docs/FastPHP-2.x-变更记录.md        本文件
 - 19 个测试脚本全部通过（约 720 项断言，含 DB 与 HTTP 端到端）
 - `php cli.php migrate` 在 testframework_com 库建表成功，站点自检 `?pathInfo=selftest` 116 项全绿
 - 线上复测：伪静态 `/demo/index`、`/admin/`、`/api/` 全部 200；session cookie 带 `HttpOnly; SameSite=Lax`；`lang()` 穿越 cookie 无法再读到配置文件
+
+---
+
+## 15. 2.6.0 运行时配置（2026-12-16）
+
+### 15.1 新增
+
+| 项 | 说明 |
+|---|---|
+| `config_set($key, $value = null, $remove = false)` | 运行时覆盖配置。点语法写入（`view.jump`）、数组批量写入，返回写入前的有效值；`$remove = true` 撤销覆盖、回落文件值 |
+| `config_reset($key = null)` | 清空运行时覆盖；不传参清全部，传键（支持数组）只撤销指定项 |
+| `fp_config_runtime()` | 内部函数，返回覆盖层数组的引用，供上面两个函数写入，业务代码不用调 |
+
+### 15.2 改动
+
+- `sc()`：把原来的 `static $config` 拆成 `static $base`（文件四层，仍是只加载一次）+ 运行时覆盖层，读取时 `array_replace_recursive` 合并。
+- 未调用 `config_set()` 时 `empty($runtime)` 直接返回 `$base`，无合并开销，性能与 2.5.0 一致。
+- `c()` / `config()` 无需改动，自动继承新语义；`config()` 从「只读」变成「可被运行时覆盖影响」，不调 `config_set` 时结果不变。
+
+### 15.3 边界
+
+- 已实例化对象不回溯：`Upload`、`Captcha`、`Image` 在构造时已把配置合并进 `$this->config`，之后 `config_set` 不影响它。
+- CLI 跨命令残留：`cli.php` 同一进程连跑多条命令时，命令末尾要 `config_reset()`；测试用例之间同样要重置。
+
+### 15.4 验证
+
+- 新增 `tests/config_runtime_test.php` 33 项断言：单键/批量写入、旧值返回、点语法读取、深度合并、撤销回落、`config_reset` 清零、已实例化对象不回溯、空 key 容错。
+- PHP 7.3 / 8.2 双版本运行均 33/33 通过；`php -l` 全量无语法错误。

@@ -6,7 +6,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.5.0
+ * @version   2.6.0
  */
 return array(
 	//数据库配置

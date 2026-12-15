@@ -1,4 +1,4 @@
-# FastPHP 2.5
+# FastPHP 2.6
 
 [![CI](https://github.com/adiljant/fastphp/actions/workflows/ci.yml/badge.svg)](https://github.com/adiljant/fastphp/actions/workflows/ci.yml)
 
@@ -6,7 +6,7 @@
 
 FastPHP 1.x 停更多年，2.0 是在保留「单入口 / 零依赖 / 目录即路由 / 函数式助手 / 轻量」这些传统风格的前提下，按 ThinkPHP 的现代工程实践重写的一版。它不是 1.x 的补丁包，API 命名与基类都对齐了 ThinkPHP，旧别名一律不再提供。
 
-- 版本：2.5.0
+- 版本：2.6.0
 - 环境：PHP 7.3+（推荐 8.1+），只需 PDO 与对应数据库驱动，不需要 Composer
 - 官网：<https://fastphp.hawaskar.com>
 - GitHub：<https://github.com/adiljant/fastphp>

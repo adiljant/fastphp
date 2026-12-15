@@ -345,42 +345,131 @@ function c($key1 = null, $key2 = null){
 
 /**
  * 全局配置：出厂默认 + 项目 config 目录 + 应用 config 目录，逐层深合并
+ * 文件层之上还有一层「运行时覆盖」，由 config_set() 写入、config_reset() 撤销
  * @param $key1 配置名称1（如 'db'），为空时返回全部配置
  * @param $key2 配置名称2（如 'host'）
  * @return 对应配置值
  */
 function sc($key1 = null, $key2 = null){
-	static $config = null;
-	if($config == null){
+	static $base = null;
+	if($base === null){
 		$sep  = defined('FP_DS') ? FP_DS : DIRECTORY_SEPARATOR;
 		$root = defined('FP_ROOT') ? FP_ROOT : dirname(FP_IN);
 
 		// 1. 出厂默认：fastphp/config.php（升级时整目录覆盖，不改）
-		$config = is_file(FP_IN.'config.php') ? (array)config_file_value(FP_IN.'config.php') : array();
+		$base = is_file(FP_IN.'config.php') ? (array)config_file_value(FP_IN.'config.php') : array();
 
 		// 2. 公共配置：<站点根>/common/config，对所有应用有效（优先级低于站点根 config/）
 		if(defined('FP_COMMON')){
-			$config = array_replace_recursive($config, config_load(FP_COMMON.$sep.'config'));
+			$base = array_replace_recursive($base, config_load(FP_COMMON.$sep.'config'));
 		}
 
 		// 3. 全局配置：项目根目录 config/，对所有应用有效
-		$config = array_replace_recursive($config, config_load($root.$sep.'config'));
+		$base = array_replace_recursive($base, config_load($root.$sep.'config'));
 
 		// 4. 应用配置：入口应用目录下的 config/（以及 2.0 单文件 config.php，兼容老项目）
 		if(defined('FP_PATH')){
 			if(is_file(FP_PATH.$sep.'config.php')){
 				$appConf = config_file_value(FP_PATH.$sep.'config.php');
 				if(is_array($appConf)){
-					$config = array_replace_recursive($config, $appConf);
+					$base = array_replace_recursive($base, $appConf);
 				}
 			}
-			$config = array_replace_recursive($config, config_load(FP_PATH.$sep.'config'));
+			$base = array_replace_recursive($base, config_load(FP_PATH.$sep.'config'));
 		}
 	}
+	$runtime = &fp_config_runtime();
+	// 只有显式写过运行时配置才做合并，平时这条路径零开销
+	$config  = empty($runtime) ? $base : array_replace_recursive($base, $runtime);
 	if(is_null($key1)){return $config;}
 	if(is_null($key2)){if(isset($config[$key1])){return $config[$key1];} return null;}
 	if(isset($config[$key1][$key2])){return $config[$key1][$key2];}
 	return null;
+}
+
+/**
+ * 运行时配置覆盖层（内部使用）
+ * 返回引用，config_set() / config_reset() 才能直接写入
+ * @return array
+ */
+function &fp_config_runtime()
+{
+	static $runtime = array();
+	return $runtime;
+}
+
+/**
+ * 运行时写配置（ThinkPHP Config::set 风格，支持点语法）
+ * ------------------------------------------------------------------
+ * 只改当前请求内存里的覆盖层，不写任何配置文件；请求结束即失效。
+ * 生效范围：之后所有 sc() / config() 调用；已经 new 出来的对象
+ * （Upload、Captcha 等在构造时合并过配置）不会回溯。
+ * 数组值按「深度合并」处理，不会整体替换上一层配置。
+ *
+ *     config_set('view.jump', 'admin/app/views/jump.php');
+ *     config_set(array('cache.type' => 'redis', 'log.level' => 'error'));
+ *     config_set('view.jump', null, true);          // 撤销覆盖，回落到文件值
+ *
+ * @param string|array $key    配置名（点语法），传数组表示批量写入
+ * @param mixed        $value  新的值
+ * @param bool         $remove true 表示撤销这条覆盖（此时 $value 忽略）
+ * @return mixed 写入前的有效值；批量写入时返回「键 => 旧值」的数组
+ */
+function config_set($key, $value = null, $remove = false)
+{
+	if(is_array($key)){
+		$old = array();
+		foreach($key as $k => $v){
+			$old[$k] = config_set($k, $v, $remove);
+		}
+		return $old;
+	}
+	$key = (string)$key;
+	if($key === ''){return null;}
+	$old     = config($key);
+	$runtime = &fp_config_runtime();
+	$path    = explode('.', $key);
+	$leaf    = array_pop($path);
+
+	if($remove){
+		$ref = &$runtime;
+		foreach($path as $seg){
+			if(!isset($ref[$seg]) || !is_array($ref[$seg])){return $old;}
+			$ref = &$ref[$seg];
+		}
+		if(isset($ref[$leaf])){unset($ref[$leaf]);}
+		return $old;
+	}
+
+	$ref = &$runtime;
+	foreach($path as $seg){
+		if(!isset($ref[$seg]) || !is_array($ref[$seg])){$ref[$seg] = array();}
+		$ref = &$ref[$seg];
+	}
+	$ref[$leaf] = $value;
+	return $old;
+}
+
+/**
+ * 清空运行时配置覆盖
+ * ------------------------------------------------------------------
+ * 不传参数清空全部；传配置名（支持点语法、数组）只撤销指定项。
+ * CLI 常驻进程、测试用例之间务必调用，避免上一条命令的覆盖残留。
+ *
+ * @param string|array|null $key
+ * @return bool
+ */
+function config_reset($key = null)
+{
+	if(is_null($key)){
+		$runtime = &fp_config_runtime();
+		$runtime = array();
+		return true;
+	}
+	foreach((array)$key as $k){
+		config_set($k, null, true);
+	}
+	return true;
 }
 
 /**

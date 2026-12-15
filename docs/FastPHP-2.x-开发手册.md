@@ -1,6 +1,6 @@
 # FastPHP 2.x 完整开发手册
 
-> 版本：2.5.0
+> 版本：2.6.0
 > 适用：PHP 7.3 ~ 8.2（已在 7.3.4 / 8.0.2 / 8.2.9 实测）
 > 定位：
 > **轻量、零强制依赖（只要求 PDO）、多入口、一个入口文件就能跑**
@@ -591,11 +591,12 @@ app/config/                应用配置：只写要覆盖的键（admin、api �
 └── ...
 ```
 
-### 4.1 三层与合并顺序
+### 4.1 文件层与合并顺序
 
 | 层 | 位置 | 作用 | 升级时 |
 | --- | --- | --- | --- |
 | 出厂默认 | `fastphp/config.php` | 框架自带兜底 | 整目录覆盖，**不要改** |
+| 公共配置 | `common/config/` | 多应用共用（低于全局 `config/`） | 保留你的值 |
 | 全局配置 | `config/` | 所有应用共用 | 保留你的值 |
 | 应用配置 | `<应用目录>/config/` | 只对本应用生效 | 保留你的值 |
 
@@ -603,13 +604,16 @@ app/config/                应用配置：只写要覆盖的键（admin、api �
 fastphp/config.php     出厂默认
         │  array_replace_recursive
         ▼
+common/config/         公共（多应用共享）
+        │
+        ▼
 config/                全局
         │
         ▼
 app/config/            应用（同名键覆盖）
         │
         ▼
-sc('db', 'host')       最终值
+sc('db', 'host')       文件层最终值（运行时覆盖见 4.8）
 ```
 
 后一层只覆盖它写了的键，其余自动继承。所以应用配置不用抄整份：
@@ -671,7 +675,7 @@ config('db.host');     // 点语法，等价 sc('db', 'host')
 config('routeFallback'); // 顶层散键也能取
 ```
 
-有静态缓存，同一请求只加载一次；改完文件刷新即生效，不用重启 PHP。
+文件层有静态缓存，同一请求只加载一次；改完文件刷新即生效，不用重启 PHP。要在不碰文件的前提下临时改值，用 `config_set()`（见 4.8）。
 
 > 1.x 的 `c()` 只读 `app/config.php`，读不到框架默认值。2.0 起 `c()`、`sc()`、`config()` 读同一份合并结果，旧代码不用改。
 
@@ -793,6 +797,7 @@ require './fastphp/FastPHP.php';
 | 想改什么 | 改哪里 |
 | --- | --- |
 | 数据库、缓存、权限、布局、上传 | `config/`（全局）或 `<应用目录>/config/`（单应用） |
+| 只在本请求内临时改值，不动文件 | `config_set()` / `config_reset()`（见 4.8） |
 | 调试、错误显示、视图形态、路由开关 | 入口 `index.php` 的 `define` |
 | 框架出厂默认 | `fastphp/config.php`（不要动） |
 
@@ -815,7 +820,36 @@ sc('site', 'name');       // 我的站点
 config('site.perPage');   // 15
 ```
 
-### 4.8 三个常见坑
+### 4.8 运行时覆盖配置
+
+不改文件、只在当前请求的内存里临时改配置：
+
+```php
+<?php
+config_set('view.jump', 'admin/app/views/jump.php');   // 点语法写入
+config('view.jump');                                    // 立刻读到新值
+
+config_set(array(                                      // 批量写入
+	'site.name' => '演示站',
+	'markdown.hardwrap' => true,
+));
+
+config_set('view.jump', null, true);   // 第三参 true = 撤销覆盖，回落文件值
+config_reset();                        // 清空全部运行时覆盖
+config_reset('site.name');             // 只撤销一项
+```
+
+- 返回值是写入前的有效值（批量写入返回「键 => 旧值」），可用来还原。
+- 优先级：**运行时 > 应用 `config/` > 全局 `config/` > `common/config/` > 出厂默认**。
+- 数组值深度合并，只改写了的那几个键，不会整体替换整段。
+- 典型用途：后台换一套跳转提示页、多站点按域名切站点名、测试与 CLI 临时指向另一个库。
+
+两个边界：
+
+1. **已实例化的对象不回溯**。`Upload`、`Captcha` 在构造时已经把配置合并进属性，之后再 `config_set` 不会影响它；这类对象仍用构造参数。
+2. **CLI 下会跨命令残留**。web 每请求一个进程，覆盖自然重置；`cli.php` 同一进程连跑多条命令时，命令末尾要 `config_reset()`，测试用例之间也要重置。
+
+### 4.9 三个常见坑
 
 1. **改了没反应**：先确认改的是当前入口读的那份。`admin` 跑的是 `admin/app/config/`，改根目录 `app/config/` 的没用。
 2. **`app.php` 别套段名**：`config/app.php` 里直接 `return array('routeFallback' => false)`；套一层 `'app' => array(...)` 会读不到。
@@ -4593,7 +4627,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.5.0`       | 框架版本                          |
+| `FP_VERSION`       | `2.6.0`       | 框架版本                          |
 | `FP_COMMON`        | `<根>/common` | 公共应用目录（控制器基类 / 模型 / 验证器 / 命令 / 配置 / 函数） |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
@@ -4668,19 +4702,27 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 ***
 
-**版本 2.5.0・保持轻量，不保持停滞。**
+**版本 2.6.0・保持轻量，不保持停滞。**
 ## 23. 更新日志
 
 完整版见同目录 [CHANGELOG.md](./CHANGELOG.md)，线上地址 <https://fastphp.hawaskar.com/changelog>。格式参考 Keep a Changelog，版本号遵循语义化版本。
 
-### 23.1 2.5.0（2026-12-15，安全修复与新能力）
+### 23.1 2.6.0（2026-12-16，运行时配置）
+
+- 新增 `config_set($key, $value, $remove = false)`：运行时覆盖配置，支持点语法、数组批量、撤销覆盖，返回写入前的有效值。
+- 新增 `config_reset($key = null)`：清空运行时覆盖（不传参清全部）。
+- `sc()` / `c()` / `config()` 读取时自动合并运行时覆盖层，优先级高于所有配置文件；未写过覆盖时零开销。
+- 边界：已实例化的 `Upload` / `Captcha` 不回溯；CLI 常驻进程需 `config_reset()` 防残留。
+- 详见 [CHANGELOG.md](./CHANGELOG.md) 2.6.0 一节。
+
+### 23.2 2.5.0（2026-12-15，安全修复与新能力）
 
 - 安全：`lang()` 语言包 cookie 白名单（修任意文件包含）；session cookie 的 HttpOnly / SameSite / Secure 全入口生效；`Request::ip()` 默认只信 `REMOTE_ADDR`（`FP_TRUST_PROXY` 显式开启）；`filemime` 以真实文件类型为准；Markdown 拦截 `blob:` / `filesystem:` / `file:`；演示控制器仅开发环境开放。
 - 功能：软删除模型 `destroy()` 改软删除；`Session::flash()` 前缀一致；`layout()` 无参返回当前布局；错误分级与 500 状态修正；缓存驱动语义统一；`templates/config.php` 补齐配置段；PHP 8.4 兼容。
 - 新增：数据库迁移 `php cli.php migrate`；`whereHas()` / `has()` 关联存在查询；断线重连；`hash_password()` / `check_password()`；`Throttle` 限流；`forceHttps`；路由 `method` 限制；composer PSR-4；`public/nginx.htaccess`。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.5.0 一节。
 
-### 23.2 2.0.0（2026-12-12）
+### 23.3 2.0.0（2026-12-12）
 
 基于 phpGrace 1.2.2 重写，保留纯原生 PHP、零依赖、无 Composer、单文件入口的宗旨。
 
@@ -4708,6 +4750,6 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 - 1.x 全部函数别名；旧框架缩写前缀命名统一为 `cost()` / `set_cookie()` / `get_cookie()` / `remove_cookie()`；类名后缀。
 
-### 23.3 1.2.2
+### 23.4 1.2.2
 
 上一代 phpGrace 的最后一个版本，仅作迁移基线保留，不再维护。升级见第 20 章。
