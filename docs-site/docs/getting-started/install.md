@@ -155,4 +155,4 @@ composer dump-autoload -o
 
 之后 `require 'vendor/autoload.php'` 就能 `class_exists('fast\Controller')`、`new \fast\tools\Page(...)`；框架自带的 autoload 仍会先注册，两者不冲突。
 
-仓库根的 `composer.json` 声明包名 `adiljant/fastphp`、`type: project`，运行依赖只有 `php >= 7.3`、`ext-json`、`ext-pdo`。仓库未登记 Packagist，整包引入请用 VCS 仓库 + `dev-main`，或直接下载 zip。
+仓库根的 `composer.json` 声明包名 `adiljant/fastphp`、`type: project`，运行依赖只有 `php >= 7.3`、`ext-json`、`ext-pdo`。仓库未登记 Packagist，整包引入请用 VCS 仓库（已打 `v2.6.0` 标签，`^2.6` 可用），或直接下载 zip。

@@ -12,13 +12,13 @@ sidebar_position: 11
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
 | [FastPHP-2.6.0-framework.zip](/download/FastPHP-2.6.0-framework.zip) | 纯框架：`public/`（入口 + 静态 + 上传）+ `fastphp/` + 公共应用 `common/`（含 `migrate` 命令与演示迁移）+ 最小 `app` 骨架 + `admin`/`api` 多应用示例 + `cli.php` | 207.6 KB / 141 个文件 |
-| [FastPHP-2.6.0-docs.zip](/download/FastPHP-2.6.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 399.1 KB / 54 个文件 |
+| [FastPHP-2.6.0-docs.zip](/download/FastPHP-2.6.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 399.7 KB / 54 个文件 |
 
 校验值（SHA256）：
 
 ```text
 framework  56fe2d32438d2d183c39492a24ca0875cd0b143abe405a6532b864a6f2cf8fbf
-docs       7048e255ea7e32b77a58d7a917ddc229de94ff9b0eda5572efc872ce92e7cb9d
+docs       fe3172504ba5b1ec8d6515f1da3d4ebbd440b1e2a3ed39ecb4c699cf3cdc0331
 ```
 
 下载后核对：
@@ -82,11 +82,11 @@ git clone https://gitee.com/adiljant/fastphp.git
 composer dump-autoload -o
 ```
 
-整包引入（未登记 Packagist，用 VCS 仓库；发布后会打 `v2.6.0` 标签，届时可写 `^2.6`）：
+整包引入（未登记 Packagist，用 VCS 仓库；已打 `v2.6.0` 标签，可直接写 `^2.6`）：
 
 ```bash
 composer config repositories.fastphp vcs https://github.com/adiljant/fastphp
-composer require adiljant/fastphp:dev-main
+composer require adiljant/fastphp:^2.6
 ```
 
 ## 版本与要求

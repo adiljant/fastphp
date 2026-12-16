@@ -297,11 +297,11 @@ git clone https://gitee.com/adiljant/fastphp.git
 composer dump-autoload -o
 ```
 
-要整包引入时用 VCS 仓库（发布后打 `v2.6.0` 标签，届时可写 `^2.6`）：
+要整包引入时用 VCS 仓库（已发布 `v2.6.0` 标签，可直接写 `^2.6`）：
 
 ```bash
 composer config repositories.fastphp vcs https://github.com/adiljant/fastphp
-composer require adiljant/fastphp:dev-main
+composer require adiljant/fastphp:^2.6
 ```
 
 这几种方式拿到的 `fastphp/` 完全一致，区别只在于本地包不含示例模型、文档与测试。
