@@ -1,32 +1,75 @@
 {
     "name": "adiljant/fastphp",
-    "description": "FastPHP 2.x - 轻量、零强制依赖、多入口的 PHP 框架（数据库分层 / 关联查询 / 模型特性 / Request-Response-Validate）",
+    "description": "FastPHP 2.x - 轻量、零依赖、多入口的 PHP 框架（数据库分层 / 关联查询 / 模型特性 / Request-Response-Validate）",
+    "type": "project",
     "keywords": [
         "fastphp",
         "framework",
         "mvc",
-        "lightweight"
+        "lightweight",
+        "php-framework",
+        "psr-4"
     ],
+    "homepage": "https://fastphp.hawaskar.com",
+    "license": "Apache-2.0",
     "version": "2.6.0",
     "authors": [
         {
             "name": "adiljan",
             "email": "1394025288@qq.com",
-            "homepage": "https://fastphp.hawaskar.com"
+            "homepage": "https://fastphp.hawaskar.com",
+            "role": "Developer"
         }
     ],
+    "support": {
+        "issues": "https://github.com/adiljant/fastphp/issues",
+        "source": "https://github.com/adiljant/fastphp",
+        "docs": "https://fastphp.hawaskar.com"
+    },
     "require": {
-        "php": ">=7.3"
+        "php": ">=7.3",
+        "ext-json": "*",
+        "ext-pdo": "*"
+    },
+    "suggest": {
+        "ext-mbstring": "多字节字符串处理（中文/RTL 文本截取、验证码备注等）",
+        "ext-fileinfo": "Upload 按真实 MIME 校验上传文件类型",
+        "ext-pdo_mysql": "使用 MySQL / MariaDB 数据库时必需",
+        "ext-pdo_sqlite": "使用 SQLite 数据库时必需",
+        "ext-gd": "验证码图片、水印与缩略图处理",
+        "ext-redis": "cache.type = redis 时必需",
+        "ext-memcache": "cache.type = memcache 时必需"
     },
     "autoload": {
         "psr-4": {
             "fast\\": "fastphp/"
+        },
+        "exclude-from-classmap": [
+            "/fastphp/bootstrap.php",
+            "/fastphp/FastPHP.php"
+        ]
+    },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true,
+        "preferred-install": "dist"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.6.x-dev"
         }
     },
-    "license": "Apache-2.0",
-    "homepage": "https://fastphp.hawaskar.com",
-    "support": {
-        "issues": "https://github.com/adiljant/fastphp/issues",
-        "source": "https://github.com/adiljant/fastphp"
+    "archive": {
+        "exclude": [
+            "/tests",
+            "/docs",
+            "/docs-site",
+            "/build",
+            "/*.zip",
+            "/.github",
+            "/.gitignore"
+        ]
     }
 }

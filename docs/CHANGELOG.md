@@ -18,6 +18,7 @@
 - **运行时覆盖配置** `config_set($key, $value = null, $remove = false)`：按点语法在内存里覆盖任意配置项，数组值深度合并，返回写入前的有效值；`$remove = true` 撤销覆盖、回落文件值；传数组可批量写入。
 - **清空运行时覆盖** `config_reset($key = null)`：不传参清空全部，传键（支持数组）只撤销指定项。
 - `sc()` / `c()` / `config()` 读取时自动合并「文件层 + 运行时层」，优先级：运行时 > 应用 `config/` > 全局 `config/` > `common/config/` > 出厂默认。未使用过 `config_set()` 时不做任何合并，性能与 2.5.0 一致。
+- **Composer 包描述**：`composer.json` 补全为可发布形态——`type: project`、`require` 声明 `php >= 7.3` / `ext-json` / `ext-pdo`、`suggest` 列出 `mbstring` / `fileinfo` / `gd` / `pdo_mysql` / `redis` / `memcache`、`autoload.psr-4` 映射 `fast\` 并用 `exclude-from-classmap` 排除 `bootstrap.php` / `FastPHP.php`、`archive.exclude` 剔除测试与文档。`composer validate --strict` 通过，`composer dump-autoload -o` 注册 40 个类且无 PSR-4 告警。
 
 ### 变更
 

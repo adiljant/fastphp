@@ -11,14 +11,14 @@ sidebar_position: 11
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
-| [FastPHP-2.6.0-framework.zip](/download/FastPHP-2.6.0-framework.zip) | 纯框架：`public/`（入口 + 静态 + 上传）+ `fastphp/` + 公共应用 `common/`（含 `migrate` 命令与演示迁移）+ 最小 `app` 骨架 + `admin`/`api` 多应用示例 + `cli.php` | 207.0 KB / 141 个文件 |
-| [FastPHP-2.6.0-docs.zip](/download/FastPHP-2.6.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 397.4 KB / 54 个文件 |
+| [FastPHP-2.6.0-framework.zip](/download/FastPHP-2.6.0-framework.zip) | 纯框架：`public/`（入口 + 静态 + 上传）+ `fastphp/` + 公共应用 `common/`（含 `migrate` 命令与演示迁移）+ 最小 `app` 骨架 + `admin`/`api` 多应用示例 + `cli.php` | 207.6 KB / 141 个文件 |
+| [FastPHP-2.6.0-docs.zip](/download/FastPHP-2.6.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 399.1 KB / 54 个文件 |
 
 校验值（SHA256）：
 
 ```text
-framework  a1cd9dfd45afc00807d8f6a81d898da26ab60176c8d45eb469c8dfb01d06ec3a
-docs       7bf8125718c20b2a914dfee9464f99da973cb49d36d6eb522a6d8a4a755e3c96
+framework  56fe2d32438d2d183c39492a24ca0875cd0b143abe405a6532b864a6f2cf8fbf
+docs       7048e255ea7e32b77a58d7a917ddc229de94ff9b0eda5572efc872ce92e7cb9d
 ```
 
 下载后核对：
@@ -66,11 +66,28 @@ git clone https://gitee.com/adiljant/fastphp.git
 
 ## 4. Composer
 
-```bash
-composer require fastphp/fastphp
+框架零强制依赖，正常使用不需要 Composer。仓库根的 `composer.json` 声明包名 `adiljant/fastphp`、`type: project`，运行依赖只有 `php >= 7.3`、`ext-json`、`ext-pdo`。
+
+只用 Composer 管第三方包时，入口文件会自动加载 `vendor/autoload.php`（见[安装](/docs/getting-started/install)）。想让 Composer 也认识 `fast\` 命名空间，框架仍放项目根：
+
+```json
+{
+    "autoload": {
+        "psr-4": { "fast\\": "fastphp/" }
+    }
+}
 ```
 
-框架零强制依赖，不用 Composer 也能完整运行；包名以 Packagist 上登记的为准。
+```bash
+composer dump-autoload -o
+```
+
+整包引入（未登记 Packagist，用 VCS 仓库；发布后会打 `v2.6.0` 标签，届时可写 `^2.6`）：
+
+```bash
+composer config repositories.fastphp vcs https://github.com/adiljant/fastphp
+composer require adiljant/fastphp:dev-main
+```
 
 ## 版本与要求
 
@@ -78,8 +95,8 @@ composer require fastphp/fastphp
 | --- | --- |
 | 发布日期 | 2026-12-16 |
 | PHP | >= 7.3，推荐 8.0+ |
-| 必需扩展 | 无；使用数据库需 `pdo_mysql` |
-| 可选扩展 | `mbstring`、`openssl`、`curl`、`fileinfo`、`gd`、`zip`、`exif`、`opcache` |
+| 必需扩展 | `ext-json`、`ext-pdo`（PHP 8 默认开启）；数据库另需 `pdo_mysql` |
+| 可选扩展 | `mbstring`（多字节截取）、`gd`（验证码 / 水印缩略）、`fileinfo`（上传真实 MIME）、`redis` / `memcache`（对应缓存驱动） |
 | 许可 | Apache-2.0 |
 
 ## 包里有什么
@@ -100,4 +117,4 @@ composer require fastphp/fastphp
 - GitHub：<https://github.com/adiljant/fastphp>
 - Gitee：<https://gitee.com/adiljant/fastphp>（国内访问更快）
 - 作者：adiljan
-- Composer：包名以 Packagist 登记为准，未发布前请用上面的本地 zip 或 Git 方式。
+- Composer：包名 `adiljant/fastphp`，未登记 Packagist；见上文第 4 节，或直接用 zip / Git 方式。

@@ -138,3 +138,21 @@ include __DIR__.'/../fastphp/FastPHP.php';
 ```
 
 `public/index.php`、`public/admin/index.php`、`public/api/index.php` 三个入口都已内置这段判断：没有 `vendor/` 就跳过，有就加载，两套 autoload 互不干扰。
+
+想让 Composer 也认识 `fast\` 命名空间（框架仍放在项目根、不进 `vendor/`），在项目根加一份 `composer.json`：
+
+```json
+{
+    "autoload": {
+        "psr-4": { "fast\\": "fastphp/" }
+    }
+}
+```
+
+```bash
+composer dump-autoload -o
+```
+
+之后 `require 'vendor/autoload.php'` 就能 `class_exists('fast\Controller')`、`new \fast\tools\Page(...)`；框架自带的 autoload 仍会先注册，两者不冲突。
+
+仓库根的 `composer.json` 声明包名 `adiljant/fastphp`、`type: project`，运行依赖只有 `php >= 7.3`、`ext-json`、`ext-pdo`。仓库未登记 Packagist，整包引入请用 VCS 仓库 + `dev-main`，或直接下载 zip。

@@ -19,6 +19,7 @@ sidebar_position: 73
 - **`config_set($key, $value = null, $remove = false)`**：在内存里覆盖任意配置项，支持点语法（`view.jump`）与数组批量写入，返回写入前的有效值；`$remove = true` 撤销覆盖、回落文件值。
 - **`config_reset($key = null)`**：清空运行时覆盖；不传参清全部，传键只撤销指定项。
 - `sc()` / `c()` / `config()` 读取时自动合并运行时覆盖层，优先级：运行时 > 应用 `config/` > 全局 `config/` > `common/config/` > 出厂默认。没调用 `config_set()` 时不做合并，性能与 2.5.0 一致。
+- **Composer 包描述**：[`composer.json`](https://github.com/adiljant/fastphp/blob/main/composer.json) 补全为可发布形态——`type: project`，`require` 只有 `php >= 7.3` / `ext-json` / `ext-pdo`，`suggest` 列出 `mbstring` / `fileinfo` / `gd` / `pdo_mysql` / `redis` / `memcache`，`autoload.psr-4` 映射 `fast\`，`exclude-from-classmap` 排除 `bootstrap.php` / `FastPHP.php`，`archive.exclude` 剔除测试与文档。`composer dump-autoload -o` 注册 40 个类、无 PSR-4 告警。
 
 ### 变更
 

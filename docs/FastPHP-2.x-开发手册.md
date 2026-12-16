@@ -281,19 +281,38 @@ git clone https://github.com/adiljant/fastphp.git
 git clone https://gitee.com/adiljant/fastphp.git
 ```
 
-**Composer**（框架零依赖，不用也行）：
+**Composer**（可选集成，框架零依赖，不用也行）：
 
-```bash
-composer require fastphp/fastphp
+仓库根的 `composer.json` 声明包名 `adiljant/fastphp`、`type: project`，运行依赖只有 `php >= 7.3`、`ext-json`、`ext-pdo`；`mbstring`、`fileinfo`、`gd`、`pdo_mysql`、`redis`、`memcache` 列为建议扩展。仓库尚未登记 Packagist，推荐「框架放项目根 + 只用 Composer 管命名空间」：
+
+```json
+{
+    "autoload": {
+        "psr-4": { "fast\\": "fastphp/" }
+    }
+}
 ```
 
-三种方式拿到的 `fastphp/` 完全一致，区别只在于本地包不含示例模型、文档与测试。
+```bash
+composer dump-autoload -o
+```
+
+要整包引入时用 VCS 仓库（发布后打 `v2.6.0` 标签，届时可写 `^2.6`）：
+
+```bash
+composer config repositories.fastphp vcs https://github.com/adiljant/fastphp
+composer require adiljant/fastphp:dev-main
+```
+
+这几种方式拿到的 `fastphp/` 完全一致，区别只在于本地包不含示例模型、文档与测试。
 
 ### 2.2 环境要求
 
 
 
 * PHP >= 7.3，开启 `pdo_mysql`（MySQL）或 `pdo_sqlsrv`（SQL Server）、`mbstring`
+
+* Composer 声明的必需扩展：`ext-json`、`ext-pdo`（PHP 8 默认开启）；`gd` 用于验证码与水印/缩略图，`fileinfo` 用于上传真实 MIME 校验
 
 * Web 服务器：Nginx / Apache / IIS 均可；本地可用 `php -S`
 
@@ -315,6 +334,7 @@ composer require fastphp/fastphp
 │   └── upload/     上传落盘
 ├── fastphp/
 ├── config/
+├── composer.json   ← 可选：PSR-4 映射与第三方包
 ├── cli.php
 └── app/            ← 第一次访问会自动创建
 ```
