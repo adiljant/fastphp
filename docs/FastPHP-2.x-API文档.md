@@ -1077,7 +1077,17 @@ $result = db('article')->where('status', 1)->paginate(15);
 
 $result = model('article')->where('status', 1)->paginate(15);
 $result['data'];        // Collection
-$result['pager']->pager();   // 分页 HTML
+
+$pager = $result['pager'];   // \fast\tools\Page 对象
+$pager->currentPage;         // 当前页
+$pager->maxPage;             // 总页数
+$pager->firstPage;           // 第 1 页 URL
+$pager->prePage;             // 上一页 URL（第 1 页仍指向 page_1，自行判断禁用）
+$pager->nextPage;            // 下一页 URL（末页仍指向末页）
+$pager->lastPage;            // 末页 URL
+$pager->listPage;            // 页码窗口 array(页码 => URL)，最多 6 项
+$pager->skipPager();         // 跳转下拉 HTML
+// 注意：pager() 返回的是 array(first, prev, listPage, next, last)，不是 HTML
 
 // 需要分页对象时
 $rows = db('article')->page(15)->select();   // 返回 array(数据, 分页对象)

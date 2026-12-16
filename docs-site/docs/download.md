@@ -12,13 +12,13 @@ sidebar_position: 11
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
 | [FastPHP-2.6.0-framework.zip](/download/FastPHP-2.6.0-framework.zip) | 纯框架：`public/`（入口 + 静态 + 上传）+ `fastphp/` + 公共应用 `common/`（含 `migrate` 命令与演示迁移）+ 最小 `app` 骨架 + `admin`/`api` 多应用示例 + `cli.php` | 207.0 KB / 141 个文件 |
-| [FastPHP-2.6.0-docs.zip](/download/FastPHP-2.6.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 392.0 KB / 54 个文件 |
+| [FastPHP-2.6.0-docs.zip](/download/FastPHP-2.6.0-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 397.4 KB / 54 个文件 |
 
 校验值（SHA256）：
 
 ```text
 framework  a1cd9dfd45afc00807d8f6a81d898da26ab60176c8d45eb469c8dfb01d06ec3a
-docs       c988a254af8e862533c6ccc37733167a703cdc97d015ab827b3f2bb94332fc00
+docs       7bf8125718c20b2a914dfee9464f99da973cb49d36d6eb522a6d8a4a755e3c96
 ```
 
 下载后核对：

@@ -3115,65 +3115,161 @@ Db::name('article')->where('status', 1)->select();
 
 ## 14. 分页
 
-### 14.1 两种写法
+分页由三块组成：取数（`paginate()` / `page()->select()`）、分页对象（`\fast\tools\Page`）、模板拼 HTML。页码计算和偏移量框架已经处理，模板只负责渲染 URL。
 
-**新式（推荐）**：
-
-
+### 14.1 取数：`paginate()`
 
 ```php
-$result = db('article')->where('status', 1)->order('id', 'desc')->paginate(15);
-$result['data'];    // 当前页数据
-$result['total'];   // 总条数
-$result['page'];    // 当前页
-$result['size'];    // 每页条数
-$result['pages'];   // 总页数
-$result['pager'];   // 分页对象
+<?php
+$r = db('article')->where('status', 1)->order('id', 'desc')->paginate(12);
+
+$r['data'];    // 当前页数据
+$r['total'];   // 总条数
+$r['page'];    // 当前页（已修正边界，最小 1）
+$r['size'];    // 每页条数
+$r['pages'];   // 总页数（空数据为 0）
+$r['pager'];   // 分页对象
 ```
 
-模型场景返回的 `data` 是 `Collection`（元素是模型对象）；纯 `db()` 场景返回二维数组。
+模型场景一样：`Article::where('status', 1)->paginate(12)`，`data` 是 `Collection`；纯 `db()` 是二维数组。
 
-**另一种取数方式**：
-
-
+页码默认取 URL 的 `page_N`（路由解析成 `FP_PAGE`），也可显式指定：
 
 ```php
-list($data, $pager) = db('article')->page(15)->select();
+<?php
+$q = db('article')->where('status', 1);
+$q->paginate(12, 3);                            // 强制第 3 页
+$q->paginate(12, (int)request()->get('p', 1));  // 自定义 ?p=3
 ```
 
-### 14.2 `page()` 的两种语义
-
-
+### 14.2 取数：`page()->select()`
 
 ```php
-db('article')->page(15)->select();        // 每页 15 条 → array(数据, 分页对象)
-db('article')->page(2, 15)->select();     // 第 2 页每页 15 条 → 直接返回行数组
+<?php
+list($data, $pager) = db('article')->where('status', 1)->page(12)->select();
 ```
 
-双参形态页码是你指定的，所以不再返回分页对象。
+单参 `page(12)` 是「每页 12 条」，`select()` 返回 `array(数据, 分页对象)`。双参 `page(2, 12)` 页码由你指定，只返回行数组，没有分页对象。
 
-### 14.3 输出分页 HTML
-
-
+### 14.3 取数：`dataList()` 老写法
 
 ```php
-echo $pager->pager();
+<?php
+$this->db = db('article');
+$list = $this->dataList(12);   // 分页对象自动放进 $this->pager
 ```
 
-样式在 `fastphp/tools/page.php` 里，想改外观就改这个文件的 HTML 片段，或者自己按 `page` / `pages` / `total` 拼。
+### 14.4 分页对象属性
 
-### 14.4 GROUP BY 场景的总数
+| 属性 | 类型 | 含义 | 边界 |
+| --- | --- | --- | --- |
+| `totalRows` | int | 总记录数 | 空表 `0` |
+| `eachPage` | int | 每页条数 | 传入值 |
+| `maxPage` | int | 总页数 | 空表 `0` |
+| `currentPage` | int | 当前页 | 从 1 开始，越界会被修正 |
+| `firstPage` | string | 第 1 页 URL | 始终有效 |
+| `prePage` | string | 上一页 URL | 第 1 页仍指向 `page_1` |
+| `nextPage` | string | 下一页 URL | 末页仍指向末页 |
+| `lastPage` | string | 末页 URL | 始终有效 |
+| `listPage` | array | 页码窗口 `页码 => URL` | 最多 6 项 |
+| `skipPage` | string | 跳转下拉 HTML | 用 `skipPager()` |
+| `currentUrl` | string | 分页基地址 | `FP_SROOT` + 控制器/方法 + 额外段 |
 
-1.x 在 `group by` 时 `count()` 会算错。2.0 改成「包一层子查询再 count」，所以：
+方法：`pager()` 返回 `array(firstPage, prePage, listPage, nextPage, lastPage)`（**是数组**）；`skipPager()` 返回下拉框 HTML。
 
-
+### 14.5 模板：上一页 / 下一页
 
 ```php
+<?php if($pager->maxPage > 1): ?>
+<nav class="tc-pager" aria-label="分页">
+  <?php if($pager->currentPage > 1): ?>
+    <a href="<?= e($pager->prePage) ?>" rel="prev">‹ 上一页</a>
+  <?php else: ?>
+    <span class="is-disabled">‹ 上一页</span>
+  <?php endif; ?>
+
+  <span><?= $pager->currentPage ?> / <?= $pager->maxPage ?></span>
+
+  <?php if($pager->currentPage < $pager->maxPage): ?>
+    <a href="<?= e($pager->nextPage) ?>" rel="next">下一页 ›</a>
+  <?php else: ?>
+    <span class="is-disabled">下一页 ›</span>
+  <?php endif; ?>
+</nav>
+<?php endif; ?>
+```
+
+### 14.6 模板：数字页码 + 首尾省略
+
+```php
+<?php if($pager->maxPage > 1): ?>
+<nav class="tc-pager">
+  <?php if($pager->currentPage > 3): ?>
+    <a href="<?= e($pager->firstPage) ?>">1</a><span>…</span>
+  <?php endif; ?>
+
+  <?php foreach($pager->listPage as $page => $url): ?>
+    <a href="<?= e($url) ?>" class="<?= $page === $pager->currentPage ? 'is-active' : '' ?>"><?= $page ?></a>
+  <?php endforeach; ?>
+
+  <?php if($pager->currentPage < $pager->maxPage - 2): ?>
+    <span>…</span><a href="<?= e($pager->lastPage) ?>"><?= $pager->maxPage ?></a>
+  <?php endif; ?>
+</nav>
+<?php endif; ?>
+```
+
+### 14.7 Bootstrap 5 / RTL
+
+```php
+<?php $hasPrev = $pager->currentPage > 1; ?>
+<?php $hasNext = $pager->currentPage < $pager->maxPage; ?>
+<ul class="pagination pagination-sm justify-content-center mb-0">
+  <li class="page-item <?= $hasPrev ? '' : 'disabled' ?>">
+    <a class="page-link" href="<?= $hasPrev ? e($pager->prePage) : '#' ?>" rel="prev">›</a>
+  </li>
+  <?php foreach($pager->listPage as $page => $url): ?>
+    <li class="page-item <?= $page === $pager->currentPage ? 'active' : '' ?>">
+      <a class="page-link" href="<?= e($url) ?>"><?= $page ?></a>
+    </li>
+  <?php endforeach; ?>
+  <li class="page-item <?= $hasNext ? '' : 'disabled' ?>">
+    <a class="page-link" href="<?= $hasNext ? e($pager->nextPage) : '#' ?>" rel="next">‹</a>
+  </li>
+</ul>
+```
+
+RTL 下 `.pagination` 自动从右往左排列，箭头方向按语言习惯反过来即可。
+
+### 14.8 链接规则
+
+```text
+/article/list/page_3              # 默认
+/article/list/page_3.html         # define('FP_SUFFIX', '.html')
+/article/list/page_3?cate=2       # 当前 GET 参数自动保留
+```
+
+- 链接由 `currentUrl` + `page_N` + 后缀 + 查询串拼成，子目录部署与 `/admin/` 入口都不用改。
+- `page_N` 解析成 `FP_PAGE` 常量，不进 `$this->gets`；`pathInfo` 在路由阶段已移除，不会污染 URL。
+- 手写某页链接用 `u('article', 'list', '', 3)`，同样带后缀。
+- 需要 SEO 信号时在 `<head>` 输出 `<link rel="prev">` / `<link rel="next">`，值取 `prePage` / `nextPage`。
+
+### 14.9 GROUP BY 的总数
+
+```php
+<?php
 $r = db('article')->field('cate_id, count(*) as c')->group('cate_id')->paginate(10);
-$r['total'];   // 分类数，正确
+$r['total'];   // 分类数，正确（内部包一层子查询再 count）
 ```
 
+### 14.10 常见坑
 
+- `echo $pager->pager()` 是错的：`pager()` 返回数组，`echo` 会输出 `Array`。要取属性或用 `list()` 拆。
+- 第 1 页的 `prePage`、末页的 `nextPage` 不会自动为空，禁用态要按 `currentPage` 判断。
+- 空数据时 `maxPage = 0`，先 `if($pager->maxPage > 1)` 再输出。
+- `page(2, 15)` 没有分页对象，要对象就用单参 `page(15)` 或 `paginate()`。
+- 页大小只写一处，模板里显示用 `$pager->eachPage`。
+- 筛选表单用 `method="get"`，POST 提交翻页会丢条件。
 
 ***
 
