@@ -57,6 +57,7 @@ sidebar_position: 70
 | `FP_SHOWERROR`     | 由 `FP_ENV` 推导 | 是否显示错误详情，显式 define 可覆盖 |
 | `FP_VIEW_TYPE`     | `file`        | `file` / `dir` 模板布局           |
 | `FP_AUTO_DISPLAY`  | `true`        | 方法结束后是否自动渲染模板                 |
+| `FP_API`           | 未定义（兼容判断）     | `true` 时 `success()` / `error()` / 鉴权拒绝输出 JSON；`false` 输出页面 |
 | `FP_ROUTE`         | `false`       | 是否启用 `app/router.php`         |
 | `FP_POST_FILTER`   | `false`       | 是否对 POST/GET 做删引号过滤           |
 | `FP_CLOSE_CACHE`   | `false`       | 是否停用缓存                        |

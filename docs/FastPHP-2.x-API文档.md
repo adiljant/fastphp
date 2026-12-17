@@ -73,7 +73,7 @@ class Index extends Base{
 ├── public/                Web 根目录（站点只指到这里）
 │   ├── index.php          入口一（PC 站点）
 │   ├── admin/index.php    入口二（后台，应用目录 admin/app/）
-│   ├── api/index.php      入口三（接口，FP_AUTO_DISPLAY = false）
+│   ├── api/index.php      入口三（接口，FP_API = true）
 │   ├── static/            静态资源
 │   └── upload/            上传落盘
 ├── cli.php                命令行入口
@@ -1241,15 +1241,16 @@ define('FP_VIEW_TYPE', 'dir');   // views/article/detail.php      （推荐，�
 
 `fetch('article/list')` 这种显式传参不受 `FP_VIEW_TYPE` 影响，直接按 `views/` 下的相对路径取。
 
-### 14.5 关闭自动渲染
+### 14.5 关闭自动渲染与接口模式
 
-API 入口通常在 `public/api/index.php` 里：
+API 入口通常在 `public/api/index.php` 里同时关闭视图、声明接口模式：
 
 ```php
-define('FP_AUTO_DISPLAY', false);
+define('FP_API', true);             // 响应格式：success() / error() 出 JSON
+define('FP_AUTO_DISPLAY', false);   // 不自动渲染视图
 ```
 
-此后控制器方法里的 `$this->json(...)` / `success()` / `error()` 直接输出并结束，不会再去找模板。
+页面应用（后台等）即使为了手动 `display()` 关掉自动渲染，也要写 `define('FP_API', false);`——这样 `success()` / `error()` 仍然出提示页，只有 AJAX 或 `Accept: application/json` 的请求才转 JSON。老入口没写 `FP_API` 时，框架沿用「`FP_AUTO_DISPLAY = false` 即接口」的兼容判断。
 
 ### 14.6 路由兜底开关
 
@@ -1422,7 +1423,7 @@ class Article extends Controller {
 
 | 条件 | 输出 |
 |---|---|
-| `FP_AUTO_DISPLAY = false` / Ajax / `Accept: application/json` | JSON `{"code":403,"msg":"...","data":null}` |
+| `FP_API = true` / Ajax / `Accept: application/json` | JSON `{"code":403,"msg":"...","data":null}` |
 | 未登录 + 规则 `*` | HTTP 401 |
 | 页面请求 + 配置了 `loginUrl` / `denyUrl` | 302 跳转 |
 | 页面请求 + 未配置跳转 | 抛 `FastException`，走框架错误页 |

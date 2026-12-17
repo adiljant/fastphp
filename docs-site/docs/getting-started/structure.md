@@ -141,11 +141,12 @@ define('FP_PATH', __DIR__.'/../app');   // 入口里先定义就优先生效
 ```php
 <?php
 define('FP_ENV',          'production');
-define('FP_AUTO_DISPLAY', false);   // 不找模板，方法里直接输出 JSON
+define('FP_API',          true);     // 接口模式：success() / error() 输出 JSON
+define('FP_AUTO_DISPLAY', false);    // 不找模板，方法里直接输出
 include __DIR__.'/../../fastphp/FastPHP.php';
 ```
 
-之后控制器里 `$this->json(...)`、`$this->success(...)` 都是纯 JSON，不会再多渲染一次模板。
+之后控制器里 `$this->json(...)`、`$this->success(...)` 都是纯 JSON，不会再多渲染一次模板。页面应用（如后台）则写 `define('FP_API', false);`，即使为了手动 `display()` 关掉 `FP_AUTO_DISPLAY`，`error()` 出的也是提示页。
 
 ***
 

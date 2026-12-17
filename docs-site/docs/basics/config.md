@@ -303,7 +303,8 @@ return array(
 define('FP_ENV',          'development');  // 开发期；上线改 'production'，调试与报错一起关
 define('FP_VIEW_TYPE',    'dir');   // 视图用目录形式 views/控制器/方法.php
 define('FP_ROUTE',        FALSE);   // 是否启用 app/router.php 自定义路由
-define('FP_AUTO_DISPLAY', TRUE);    // 方法结束后自动渲染模板，接口项目设 false
+define('FP_AUTO_DISPLAY', TRUE);    // 方法结束后自动渲染模板；页面应用手动 display() 时可设 false
+define('FP_API',          FALSE);   // 响应格式：true 接口（success/error 出 JSON），false 页面（出提示页）
 define('FP_SESSION_START', FALSE);  // 是否全应用自动 session_start()
 
 require './fastphp/FastPHP.php';

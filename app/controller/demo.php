@@ -31,7 +31,7 @@ class Demo extends Base{
 
 	public function api(){
 		// 1.x 已有能力：直接输出 JSON 并终止（{"status":"ok","data":{...}}）
-		// 若在 api 入口（FP_AUTO_DISPLAY = false）或 ajax / Accept: application/json 请求下，
+		// 若在 api 入口（FP_API = true）或 ajax / Accept: application/json 请求下，
 		// 用下面的 success() 也会自动走 JSON 分支，返回 {"code":0,"msg":"ok","data":{...}}
 		$this->json(array(
 			'version'    => FP_VERSION,

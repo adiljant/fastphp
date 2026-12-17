@@ -10,6 +10,7 @@
  */
 define('FP_ENV'       , 'development'); // 运行环境 development 开发 / production 生产（调试与报错由它推导）
 define('FP_VIEW_TYPE', 'dir'); // 模板路径模式 [ 目录模式 ]
+define('FP_API'      , false); // 页面应用：success() / error() 出提示页，不走 JSON
 // 项目里如果用 Composer 装了依赖，先加载它的 autoload，再进框架
 if(is_file(__DIR__.'/../vendor/autoload.php')){require_once __DIR__.'/../vendor/autoload.php';}
 include __DIR__.'/../fastphp/FastPHP.php';

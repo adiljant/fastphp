@@ -77,7 +77,7 @@ trait Respond {
 	}
 
 	/**
-	 * 成功返回：接口（FP_AUTO_DISPLAY = false / ajax / json）返回 JSON，页面返回提示页
+	 * 成功返回：接口（FP_API = true / ajax / json）返回 JSON，页面返回提示页
 	 */
 	public function success($msg = '操作成功', $data = null, $url = null){
 		return $this->renderResult(0, $msg, $data, $url, 200);
@@ -142,7 +142,13 @@ trait Respond {
 	// 当前请求是否期望 JSON
 
 	protected function wantsJson(){
-		if(defined('FP_AUTO_DISPLAY') && !FP_AUTO_DISPLAY){return true;}
+		// 接口模式由入口显式声明 FP_API，与是否自动渲染视图（FP_AUTO_DISPLAY）解耦
+		if(defined('FP_API')){
+			if(FP_API){return true;}
+		}elseif(defined('FP_AUTO_DISPLAY') && !FP_AUTO_DISPLAY){
+			// 兼容 2.7 及更早的入口：当时用“关闭自动渲染”代表接口模式
+			return true;
+		}
 		if(!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest'){return true;}
 		if(isset($_SERVER['HTTP_ACCEPT']) && stripos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false){return true;}
 		if(isset($_SERVER['CONTENT_TYPE']) && stripos($_SERVER['CONTENT_TYPE'], 'application/json') !== false){return true;}

@@ -101,7 +101,7 @@ if($this->access()->can('post.add')){ ... }
 
 | 场景 | 结果 |
 | --- | --- |
-| 接口 / Ajax / `FP_AUTO_DISPLAY = false` | JSON `{"code":403,"msg":"..."}`，HTTP 403 |
+| 接口（`FP_API = true`）/ Ajax / JSON 请求 | JSON `{"code":403,"msg":"..."}`，HTTP 403 |
 | 未登录，且规则是 `*` | HTTP 401 |
 | 普通页面请求 | 跳 `loginUrl` / `denyUrl`；都没配就抛 FastException 走错误页 |
 

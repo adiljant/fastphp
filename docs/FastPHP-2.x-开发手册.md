@@ -529,11 +529,12 @@ define('FP_PATH', __DIR__.'/../app');   // 入口里先定义就优先生效
 ```php
 <?php
 define('FP_ENV',          'production');
-define('FP_AUTO_DISPLAY', false);   // 不找模板，方法里直接输出 JSON
+define('FP_API',          true);    // 接口模式：success() / error() 输出 JSON
+define('FP_AUTO_DISPLAY', false);   // 不找模板，方法里直接输出
 include __DIR__.'/../../fastphp/FastPHP.php';
 ```
 
-之后控制器里 `$this->json(...)`、`$this->success(...)` 都是纯 JSON，不会再多渲染一次模板。
+之后控制器里 `$this->json(...)`、`$this->success(...)` 都是纯 JSON，不会再多渲染一次模板；页面应用写 `define('FP_API', false);`，即使关掉自动渲染，`error()` 出的仍是提示页。
 
 ### 3.4 公共应用 common/
 
@@ -807,6 +808,7 @@ define('FP_ENV',          'development');
 define('FP_VIEW_TYPE',    'dir');
 define('FP_ROUTE',        FALSE);
 define('FP_AUTO_DISPLAY', TRUE);
+define('FP_API',          FALSE);   // true 接口（JSON 响应），false 页面（提示页）
 define('FP_SESSION_START', FALSE);
 
 require './fastphp/FastPHP.php';
@@ -1032,7 +1034,21 @@ $this->success('保存成功', array('id' => 3), '/article');
 $this->error('标题不能为空');               // 接口出 JSON，页面出提示页
 ```
 
-`success()` / `error()` 会自动判断：AJAX、`FP_AUTO_DISPLAY = false`、`Accept: application/json` 三种情况出 JSON，其余出带跳转的提示页。提示页不是硬编码字符串，而是渲染 `fastphp/templates/jump.php`，用 `config/view.php` 的 `jump` 键可以换成自己的模板（详见 11.12）。
+`success()` / `error()` 会自动判断响应格式：`FP_API = true`、AJAX、`Accept: application/json`、JSON 请求体四种情况出 JSON，其余出带跳转的提示页。提示页不是硬编码字符串，而是渲染 `fastphp/templates/jump.php`，用 `config/view.php` 的 `jump` 键可以换成自己的模板（详见 11.12）。
+
+`FP_API`（响应格式）与 `FP_AUTO_DISPLAY`（是否自动渲染视图）是两件事，入口里分开写：
+
+```php
+// 接口应用 public/api/index.php
+define('FP_API', true);
+define('FP_AUTO_DISPLAY', false);
+
+// 页面应用 public/admin/index.php（控制器里手动 display()）
+define('FP_API', false);
+define('FP_AUTO_DISPLAY', false);
+```
+
+老入口没写 `FP_API` 时，框架继续按「`FP_AUTO_DISPLAY = false` 即接口」判断，升级不改变既有行为。
 
 ### 6.4 常用属性
 
@@ -3939,7 +3955,7 @@ if($this->access()->can('post.add')){ ... }
 
 | 场景 | 结果 |
 | --- | --- |
-| 接口 / Ajax / `FP_AUTO_DISPLAY = false` | JSON `{"code":403,"msg":"..."}`，HTTP 403 |
+| 接口（`FP_API = true`）/ Ajax / JSON 请求 | JSON `{"code":403,"msg":"..."}`，HTTP 403 |
 | 未登录，且规则是 `*` | HTTP 401 |
 | 普通页面请求 | 跳 `loginUrl` / `denyUrl`；都没配就抛 FastException 走错误页 |
 
@@ -4801,6 +4817,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 | `FP_SHOWERROR`     | 由 `FP_ENV` 推导 | 是否显示错误详情，显式 define 可覆盖 |
 | `FP_VIEW_TYPE`     | `file`        | `file` / `dir` 模板布局           |
 | `FP_AUTO_DISPLAY`  | `true`        | 方法结束后是否自动渲染模板                 |
+| `FP_API`           | 未定义（兼容判断）     | `true` 时 `success()` / `error()` / 鉴权拒绝输出 JSON；`false` 输出页面 |
 | `FP_ROUTE`         | `false`       | 是否启用 `app/router.php`         |
 | `FP_POST_FILTER`   | `false`       | 是否对 POST/GET 做删引号过滤           |
 | `FP_CLOSE_CACHE`   | `false`       | 是否停用缓存                        |

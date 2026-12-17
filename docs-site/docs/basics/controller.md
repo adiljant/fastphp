@@ -57,7 +57,21 @@ $this->success('保存成功', array('id' => 3), '/article');
 $this->error('标题不能为空');               // 接口出 JSON，页面出提示页
 ```
 
-`success()` / `error()` 会自动判断：AJAX、`FP_AUTO_DISPLAY = false`、`Accept: application/json` 三种情况出 JSON，其余出带跳转的提示页。
+`success()` / `error()` 会自动判断响应格式：`FP_API = true`、AJAX、`Accept: application/json`、JSON 请求体四种情况出 JSON，其余出带跳转的提示页。
+
+`FP_API` 决定「响应格式」，`FP_AUTO_DISPLAY` 只决定「方法结束后要不要自动渲染模板」，两者互不影响：
+
+```php
+// public/api/index.php —— 接口应用
+define('FP_API', true);
+define('FP_AUTO_DISPLAY', false);
+
+// public/admin/index.php —— 页面应用（控制器里手动 display() 也是页面）
+define('FP_API', false);
+define('FP_AUTO_DISPLAY', false);   // 关掉自动渲染，但 error() 仍出提示页
+```
+
+老入口没写 `FP_API` 时，框架继续用「`FP_AUTO_DISPLAY = false` 即接口」的旧规则判断，升级不会改变既有行为。
 
 页面模式的提示页不是硬编码字符串，而是渲染 `fastphp/templates/jump.php`（成功绿色图标、失败红色图标、3 秒倒计时自动跳转 + 「立即前往」按钮）。想换成自己的页面，改 `config/view.php` 的 `jump` 键即可：
 
