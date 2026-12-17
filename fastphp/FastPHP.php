@@ -254,6 +254,15 @@ try{
 	array_shift($router);
 	$controller->gets = $router;
 	define('FP_URL', implode('/', $router));
+	// 方法级请求类型：#[Post] / #[Get] / #[Method('GET','POST')]
+	$allowMethods = method_attribute_methods($className, $methodName);
+	if(!empty($allowMethods)){
+		$currentMethod = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+		if(!empty($_POST['_method'])){$currentMethod = strtoupper($_POST['_method']);}
+		if(!in_array($currentMethod, $allowMethods, true)){
+			$controller->error('请求方式不允许，需要 '.implode('/', $allowMethods), null, 405);
+		}
+	}
 	$GLOBALS['sql_log'] = array();
 	// 中间件：全局 → 分组 → 路由 → router.php 第三项，最后才是控制器本身
 	$middlewares = middleware_resolve($controllerName, $methodName, $router);

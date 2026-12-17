@@ -263,6 +263,44 @@ function tool($args){
 }
 
 /**
+ * 读取控制器方法上的请求方法属性
+ * 支持 #[Get] / #[Post] / #[Put] / #[Delete] / #[Patch] / #[Options] / #[Head]
+ * 以及 #[Method('GET', 'POST')]，返回大写方法数组；PHP 7 返回空数组
+ * @param string $class  控制器类名
+ * @param string $method 方法名
+ * @return array
+ */
+function method_attribute_methods($class, $method){
+	if(PHP_VERSION_ID < 80000){return array();}
+	try{
+		$ref = new \ReflectionMethod($class, $method);
+	}catch(\ReflectionException $e){
+		return array();
+	}
+	$prefix = 'fast\\tools\\attribute\\';
+	$out    = array();
+	foreach($ref->getAttributes() as $attr){
+		$name = $attr->getName();
+		// 只认框架自己的属性，避免和第三方同名属性（如路由库的 Get）冲突
+		if(strpos($name, $prefix) !== 0){continue;}
+		$short = strtolower(substr($name, strlen($prefix)));
+		if($short === 'method'){
+			foreach($attr->getArguments() as $arg){
+				foreach((array)$arg as $m){
+					if(!is_string($m) || $m === ''){continue;}
+					$m = strtoupper($m);
+					if(!in_array($m, $out, true)){$out[] = $m;}
+				}
+			}
+		}elseif(in_array($short, array('get', 'post', 'put', 'delete', 'patch', 'options', 'head'), true)){
+			$m = strtoupper($short);
+			if(!in_array($m, $out, true)){$out[] = $m;}
+		}
+	}
+	return $out;
+}
+
+/**
  * router 
  * 功能 : 路由解析
  * @return array
