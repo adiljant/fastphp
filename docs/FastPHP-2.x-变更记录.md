@@ -624,3 +624,27 @@ docs/FastPHP-2.x-变更记录.md        本文件
 
 - 新增 `tests/config_runtime_test.php` 33 项断言：单键/批量写入、旧值返回、点语法读取、深度合并、撤销回落、`config_reset` 清零、已实例化对象不回溯、空 key 容错。
 - PHP 7.3 / 8.2 双版本运行均 33/33 通过；`php -l` 全量无语法错误。
+
+---
+
+## 16. 2.7.0 验证器图形验证码（2026-12-17）
+
+### 16.1 新增
+
+| 项 | 说明 |
+|---|---|
+| `captcha` 规则 | 校验 `Captcha` 写进 session 的答案，通过即销毁；大小写不敏感，按 `ttl` 判过期 |
+| `captcha:键名` 参数 | 指定 session 键（如 `captcha:login_captcha`），一页多码互不干扰；不传参读 `config/captcha.php` 的 `session` |
+| 默认文案 | `:field 验证码错误或已失效`，可用 `captcha.captcha` 覆盖 |
+| `tests/captcha_validate_test.php` | 14 项断言 |
+
+### 16.2 改动
+
+- `Validate::hasRequiredRule()`：`captcha` 加入「空值也要执行」的规则集合，单独写 `captcha` 也能拦住空提交（与 `token` 一致）。
+- `Validate::checkCaptcha()`：优先调用 `Captcha` 类（复用其 TTL、大小写、一次性销毁与 CLI 静态缓存）；类不可用或无 GD、字体缺失时退回直接读 `$_SESSION`，结果一致。
+- 之前只能手动 `captcha()->check($code)`，没有对应的验证规则；2.7.0 起两者都能用。
+
+### 16.3 验证
+
+- 14 项断言覆盖：正确通过、通过后销毁、错误被拦且不销毁、空值与缺字段、大小写、`captcha:键名`、过期清除、多码共存、自定义文案。
+- PHP 7.3 / 8.2 均 14/14；全量测试 7.3 21/21、8.2 22/22；`php -l` 无语法错误。

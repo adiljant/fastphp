@@ -986,6 +986,8 @@ $errors = $validate->getErrors();   // array('title' => '标题不能为空', ..
 | `eq/gt/egt/lt/elt:n` | 与固定值比较 |
 | `regex:/^\d+$/` | 自定义正则 |
 | `unique:table,field,except_id` | 数据库唯一性（需 DB） |
+| `token` | 表单令牌，比对 session 里的 `__token__`（可带参数换键名） |
+| `captcha` | 图形验证码，比对 `Captcha` 写进 session 的答案；通过即销毁，空值也执行 |
 
 ### 10.3 场景验证
 

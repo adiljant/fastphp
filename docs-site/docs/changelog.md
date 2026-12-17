@@ -10,6 +10,23 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
+## 2.7.0 — 2026-12-17
+
+验证器支持图形验证码。纯新增规则，老项目不改代码也能升级。
+
+### 新增
+
+- **`captcha` 验证规则**：`'captcha' => 'require|captcha'` 直接比对 `Captcha` 写进 session 的答案，通过即销毁；大小写不敏感，按 `config/captcha.php` 的 `ttl` 判过期，答案缺失同样失败。
+- **`captcha:login_captcha`**：用规则参数指定 session 键，一页多个验证码互不干扰；不传参时读 `config/captcha.php` 的 `session`（默认 `fp_captcha`）。
+- **空值也执行**：与 `token` / `require` 一样，字段留空直接失败；再叠 `require` 不冲突。
+- 默认文案 `:field 验证码错误或已失效`，可用 `captcha.captcha` 键覆盖。
+- 新增测试 `tests/captcha_validate_test.php`（14 项断言）：通过 / 重复提交 / 错误 / 空值 / 大小写 / 自定义键 / 过期 / 多码共存 / 自定义文案。
+
+### 说明
+
+- 不在验证器流程里仍可用 `captcha()->check($code)`，语义一致。
+- 示例见[验证器 · 图形验证码](./basics/validate.md#图形验证码)与[验证码](./basics/captcha.md#验证规则)。
+
 ## 2.6.0 — 2026-12-16
 
 运行时配置。纯新增能力，配置文件与业务代码都不用改。

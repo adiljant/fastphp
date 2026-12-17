@@ -335,6 +335,7 @@ return array(
 | `requireWith:field` | 当 `field` 有值时必填 |
 | `accepted` | 同意条款，`1` / `true` / `on` / `yes` |
 | `token` | 表单令牌校验 |
+| `captcha` | 图形验证码，比对 Captcha 写进 session 的答案 |
 
 ### 类型
 
@@ -443,6 +444,68 @@ protected $rule = array(
 ### 与 CSRF 的区别
 
 `token()` / `token_field()` 管表单提交，`Access` 里的 `__fp_token` 管接口鉴权，两者独立，互不干扰。
+
+## 图形验证码
+
+`captcha` 规则直接比对 `Captcha` 写进 session 的答案，不用在控制器里再 `check()` 一次。
+
+```php
+protected $rule = array(
+    'captcha' => 'require|captcha',
+);
+```
+
+- 默认读 `config/captcha.php` 的 `session` 键（`fp_captcha`）；一页多个验证码时用参数区分：`'captcha' => 'captcha:login_captcha'`。
+- 大小写不敏感，`AB3D` 与 `ab3d` 等价；超过 `ttl`（默认 300 秒）或从未生成都按失败处理。
+- 校验通过即销毁 session 里的答案，同一个验证码不能重复提交；校验失败不清除，用户可以重填。
+- `captcha` 属于「空值也要执行」的规则，字段留空直接报错，不用再叠 `require`（叠了也不冲突）。
+
+控制器：
+
+```php
+<?php
+namespace app\controller;
+
+use fast\Controller;
+
+class Login extends Controller {
+
+    // 输出验证码图片（函数自己发 header）
+    public function captcha(){
+        captcha()->img();
+    }
+
+    public function doLogin(){
+        $data = $this->request()->post();
+        $v = validate(array(
+            'username' => 'require|length:3,20',
+            'password' => 'require|min:6',
+            'captcha'  => 'require|captcha',
+        ), array(
+            'captcha.captcha' => '验证码不正确',
+        ));
+        if(!$v->check($data)){
+            return $this->error($v->getError());
+        }
+        // 校验通过后 session 里的验证码已销毁
+    }
+}
+```
+
+模板：
+
+```php
+<form method="post" action="<?= u('login', 'doLogin') ?>">
+    <input type="text" name="username" placeholder="用户名">
+    <input type="password" name="password" placeholder="密码">
+    <input type="text" name="captcha" autocomplete="off" placeholder="验证码">
+    <img src="<?= u('login', 'captcha') ?>" alt="验证码"
+         onclick="this.src='<?= u('login','captcha') ?>?t='+Date.now()">
+    <button type="submit">登录</button>
+</form>
+```
+
+> 改了 `config/captcha.php` 的 `session` 键名，规则参数要跟着写：`captcha:新键名`，否则会去默认 `fp_captcha` 里找答案、永远失败。
 
 ## 完整示例
 

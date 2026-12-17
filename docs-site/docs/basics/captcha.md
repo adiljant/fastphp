@@ -163,11 +163,17 @@ class User extends Controller{
 
 ## 验证规则
 
-验证器里可以直接校验表单里的 code，但**业务上仍要走一次 `check()`**，因为验证码是一次性的：
+验证器内置 `captcha` 规则，直接比对 session 里的答案，不用再手动 `check()`：
 
 ```php
-$v = validate(array('code' => 'require|length:4'))->check($data);
-if(!captcha()->check($data['code'])){
-	return error('验证码错误或已过期');
+$v = validate(array('captcha' => 'require|captcha'));
+if(!$v->check($data)){
+    return error($v->getError());
 }
 ```
+
+- 默认读 `config/captcha.php` 的 `session` 键（`fp_captcha`）；一页多个验证码用参数指定：`'captcha' => 'captcha:login_captcha'`。
+- 大小写不敏感；超过 `ttl` 或从未生成都算失败，校验通过即销毁，不能重复提交。
+- 不在验证器里时（手工拼数据、接口）仍可 `captcha()->check($code)`，语义一致。
+
+规则细节见[验证器 · 图形验证码](/docs/basics/validate#图形验证码)。

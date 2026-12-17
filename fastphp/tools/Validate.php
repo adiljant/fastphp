@@ -109,6 +109,7 @@ class Validate {
 		'requireif'   => ':field 不能为空',
 		'requirewith' => ':field 不能为空',
 		'token'       => '表单令牌验证失败，请刷新页面重试',
+		'captcha'     => ':field 验证码错误或已失效',
 	);
 
 	/**
@@ -318,7 +319,7 @@ class Validate {
 	 * 是否包含「必填类」规则：这类规则在字段为空时仍需执行
 	 */
 	protected function hasRequiredRule(array $rules){
-		$need = array('require', 'requireif', 'requirewith', 'requirecallback', 'accepted', 'token');
+		$need = array('require', 'requireif', 'requirewith', 'requirecallback', 'accepted', 'token', 'captcha');
 		foreach($rules as $rule){
 			if(is_string($rule[0]) && in_array(strtolower($rule[0]), $need, true)){return true;}
 		}
@@ -434,6 +435,8 @@ class Validate {
 			case 'requirewith':  return $this->checkRequireWith($value, $param, $data);
 			// 表单令牌
 			case 'token':      return $this->checkToken($value, $param);
+			// 图形验证码（Captcha 写进 session 的答案，校验通过即销毁）
+			case 'captcha':    return $this->checkCaptcha($value, $param);
 		}
 		throw new \FastException('未定义的验证规则：'.$name);
 	}
@@ -558,6 +561,58 @@ class Validate {
 		$other = isset($data[$param]) ? $data[$param] : null;
 		if($this->isEmptyValue($other)){return true;}
 		return !$this->isEmptyValue($value);
+	}
+
+	/**
+	 * 图形验证码：比对 Captcha 写进 session 的答案
+	 *   'captcha'                 用 config/captcha.php 的 session 键（默认 fp_captcha）
+	 *   'captcha:login_captcha'   指定键名，一页多个验证码时用
+	 * 校验通过即销毁，同一验证码不能重复提交；大小写不敏感，过期或不存在按失败处理
+	 */
+	protected function checkCaptcha($value, $param){
+		$input = strtolower(trim((string)$value));
+		if($input === ''){return false;}
+
+		$key = ($param !== '' && $param !== null) ? (string)$param : '';
+		if($key === '' && function_exists('config')){
+			$conf = config('captcha');
+			if(is_array($conf) && !empty($conf['session'])){$key = (string)$conf['session'];}
+		}
+		if($key === ''){$key = 'fp_captcha';}
+
+		// 优先走 Captcha 类（它负责 TTL、大小写与一次性销毁，CLI 还有静态缓存兜底）
+		$cls = class_exists('fast\\tools\\Captcha') ? 'fast\\tools\\Captcha' : (class_exists('fast\\Captcha') ? 'fast\\Captcha' : '');
+		if($cls !== ''){
+			try{
+				$captcha = new $cls(array('session' => $key));
+				return (bool)$captcha->check($input, true);
+			}catch(\Throwable $e){
+				// 字体缺失、无 GD 等环境问题，退回直接读 session
+			}
+		}
+
+		if(session_status() !== PHP_SESSION_ACTIVE && !headers_sent() && function_exists('start_session')){
+			try{@start_session();}catch(\Throwable $e){}
+		}
+		if(!isset($_SESSION) || !is_array($_SESSION) || !isset($_SESSION[$key]) || !is_array($_SESSION[$key])){return false;}
+
+		$stored = $_SESSION[$key];
+		if(!isset($stored['code'])){return false;}
+
+		if(!empty($stored['time']) && function_exists('config')){
+			$conf = config('captcha');
+			$ttl  = (is_array($conf) && isset($conf['ttl'])) ? (int)$conf['ttl'] : 300;
+			if($ttl > 0 && time() - (int)$stored['time'] > $ttl){
+				unset($_SESSION[$key]);
+				return false;
+			}
+		}
+
+		$ok = function_exists('hash_equals')
+			? hash_equals((string)$stored['code'], $input)
+			: ((string)$stored['code'] === $input);
+		if($ok){unset($_SESSION[$key]);}
+		return $ok;
 	}
 
 	/**

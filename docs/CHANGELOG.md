@@ -9,6 +9,23 @@
 
 在线版：<https://fastphp.hawaskar.com/changelog>
 
+## 2.7.0 — 2026-12-17
+
+验证器支持图形验证码。纯新增规则，老项目不改代码也能升级。
+
+### 新增
+
+- **`captcha` 验证规则**：`'captcha' => 'require|captcha'` 直接比对 `Captcha` 写进 session 的答案，校验通过即销毁。大小写不敏感，按 `config/captcha.php` 的 `ttl` 判定过期，答案不存在同样按失败处理。
+- **规则参数指定 session 键**：`'captcha' => 'captcha:login_captcha'`，一个页面放多个验证码时互不干扰；不传参时读 `config/captcha.php` 的 `session`（默认 `fp_captcha`）。
+- **空值也执行**：`captcha` 与 `token` / `require` 同属「字段为空仍需校验」的规则，只写 `captcha` 也能拦住空提交；再叠 `require` 不冲突。
+- 默认错误文案 `:field 验证码错误或已失效`，可用 `$message['captcha.captcha']` 覆盖。
+- `tests/captcha_validate_test.php`：14 项断言，覆盖通过/重复提交/错误/空值/大小写/自定义键/过期/多码共存/自定义文案。
+
+### 说明
+
+- 不在验证器流程里（接口手工校验、非表单场景）仍可用 `captcha()->check($code)`，行为与规则一致。
+- 无 GD、字体缺失等环境问题会让规则退回直接读 session，不影响校验结果。
+
 ## 2.6.0 — 2026-12-16
 
 运行时配置。业务代码与配置文件均不需要改动即可升级，属于纯新增能力。
