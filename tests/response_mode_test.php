@@ -17,18 +17,23 @@ function ok($title, $cond, $extra = ''){
  * 在独立 PHP 进程里定义常量后探测 wantsJson()，避免常量无法重复定义
  * @return array [退出码, 输出]
  */
-function probe(array $defines, array $server = array()){
+function probe(array $defines, array $server = array(), $target = 'controller'){
 	global $base;
 	$code = "<?php\n";
 	foreach($defines as $k => $v){
 		$code .= 'define('.var_export($k, true).', '.($v ? 'true' : 'false').");\n";
 	}
 	$code .= '$_SERVER = '.var_export($server, true).";\n";
-	foreach(array('Render', 'Respond', 'Cache', 'Guard') as $trait){
-		$code .= 'require '.var_export($base.DIRECTORY_SEPARATOR.'tools'.DIRECTORY_SEPARATOR.'traits'.DIRECTORY_SEPARATOR.$trait.'.php', true).";\n";
+	if($target === 'access'){
+		$code .= 'require '.var_export($base.DIRECTORY_SEPARATOR.'tools'.DIRECTORY_SEPARATOR.'Access.php', true).";\n";
+		$code .= "class ModeProbe extends \\fast\\tools\\Access { public function probe(){ return \$this->wantsJson(); } }\n";
+	}else{
+		foreach(array('Render', 'Respond', 'Cache', 'Guard') as $trait){
+			$code .= 'require '.var_export($base.DIRECTORY_SEPARATOR.'tools'.DIRECTORY_SEPARATOR.'traits'.DIRECTORY_SEPARATOR.$trait.'.php', true).";\n";
+		}
+		$code .= 'require '.var_export($base.DIRECTORY_SEPARATOR.'Controller.php', true).";\n";
+		$code .= "class ModeProbe extends \\fast\\Controller { public function probe(){ return \$this->wantsJson(); } }\n";
 	}
-	$code .= 'require '.var_export($base.DIRECTORY_SEPARATOR.'Controller.php', true).";\n";
-	$code .= "class ModeProbe extends \\fast\\Controller { public function probe(){ return \$this->wantsJson(); } }\n";
 	$code .= "\$p = new ModeProbe(); echo \$p->probe() ? 'json' : 'html';";
 
 	$tmp = tempnam(sys_get_temp_dir(), 'fp_mode_');
@@ -69,6 +74,13 @@ ok('页面入口普通请求走提示页', $rc === 0 && $out === 'html', "rc={$r
 /* 6. 接口入口无视 Accept，始终 JSON */
 list($rc, $out) = probe(array('FP_API' => true), array('HTTP_ACCEPT' => 'text/html'));
 ok('FP_API = true 无视 Accept 始终 JSON', $rc === 0 && $out === 'json', "rc={$rc} out={$out}");
+
+/* 7. 鉴权拒绝（Access::wantsJson）与控制器同一套规则 */
+list($rc, $out) = probe(array('FP_API' => false, 'FP_AUTO_DISPLAY' => false), array(), 'access');
+ok('Access 在页面应用下不再误判 JSON', $rc === 0 && $out === 'html', "rc={$rc} out={$out}");
+
+list($rc, $out) = probe(array('FP_API' => true), array(), 'access');
+ok('Access 在接口应用下输出 JSON', $rc === 0 && $out === 'json', "rc={$rc} out={$out}");
 
 echo "\n结果：{$pass} 通过，{$fail} 失败\n";
 exit($fail > 0 ? 1 : 0);

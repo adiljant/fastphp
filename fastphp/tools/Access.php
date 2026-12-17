@@ -414,7 +414,12 @@ class Access {
 	}
 
 	protected function wantsJson(){
-		if(defined('FP_AUTO_DISPLAY') && !FP_AUTO_DISPLAY){return true;}
+		// 与 Controller::wantsJson() 保持一致：FP_API 决定响应格式，未定义时兼容旧入口
+		if(defined('FP_API')){
+			if(FP_API){return true;}
+		}elseif(defined('FP_AUTO_DISPLAY') && !FP_AUTO_DISPLAY){
+			return true;
+		}
 		if(!empty($_SERVER['HTTP_X_REQUESTED_WITH'])
 			&& strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest'){return true;}
 		if(isset($_SERVER['HTTP_ACCEPT']) && stripos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false){return true;}
