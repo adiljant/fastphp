@@ -87,8 +87,11 @@ trait Respond {
 
 	/**
 	 * 失败返回
+	 * 默认 HTTP 200：业务失败（校验不过、账号密码错）不是服务器错误，
+	 * 前端按 JSON 里的 code 判断即可；需要真正的 HTTP 错误码时显式传 $code，
+	 * 例如 $this->error('页面不存在', null, 404)。
 	 */
-	public function error($msg = '操作失败', $url = null, $code = 500, $data = null){
+	public function error($msg = '操作失败', $url = null, $code = 200, $data = null){
 		return $this->renderResult(1, $msg, $data, $url, $code);
 	}
 	

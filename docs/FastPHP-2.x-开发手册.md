@@ -1160,7 +1160,7 @@ $this->success('ok', $data);          // {"code":0,"msg":"ok","data":...}
 $this->error('参数错误');              // {"code":1,"msg":"参数错误","data":null}
 ```
 
-前端只需要判断 `code === 0`，不用关心 HTTP 200 还是 500 混用。
+前端只需要判断 `code === 0`。`error()` 默认返回 HTTP 200（业务失败不是服务器故障），需要真正的状态码时显式写第三个参数，例如 `$this->error('页面不存在', null, 404)`。
 
 
 

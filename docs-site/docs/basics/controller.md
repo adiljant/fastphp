@@ -57,6 +57,8 @@ $this->success('保存成功', array('id' => 3), '/article');
 $this->error('标题不能为空');               // 接口出 JSON，页面出提示页
 ```
 
+`error()` 默认返回 HTTP 200，业务失败靠 JSON 里的 `code` 区分；需要真正的错误状态码时传第三个参数，例如 `$this->error('页面不存在', null, 404)`。
+
 `success()` / `error()` 会自动判断响应格式：`FP_API = true`、AJAX、`Accept: application/json`、JSON 请求体四种情况出 JSON，其余出带跳转的提示页。
 
 `FP_API` 决定「响应格式」，`FP_AUTO_DISPLAY` 只决定「方法结束后要不要自动渲染模板」，两者互不影响：
