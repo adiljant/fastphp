@@ -369,6 +369,8 @@ class Validate {
 		switch($name){
 			// 必填
 			case 'require':    return !$this->isEmptyValue($value);
+			// ThinkPHP 用 require，Laravel 习惯写成 required，做个别名避免踩坑
+			case 'required':   return !$this->isEmptyValue($value);
 			// 类型
 			case 'number':     return is_numeric($value);
 			case 'integer':    return (bool)preg_match('/^\-?\d+$/', (string)$value);

@@ -12,8 +12,8 @@ trait Cache {
 	protected function getCacher(){
 		if(!empty($this->cacher)){return null;}
 		$config         = sc('cache');
-		if(empty($config)){throw new FastException('缓存设置错误');}
-		if(!in_array($config['type'], sc('allowCacheType'))){throw new FastException('缓存类型错误');}
+		if(empty($config)){throw new \fast\FastException('缓存设置错误');}
+		if(!in_array($config['type'], sc('allowCacheType'))){throw new \fast\FastException('缓存类型错误');}
 		$type           = strtolower($config['type']);
 		$className      = 'fast\\tools\\caches\\'.ucfirst($type).'Cacher';
 		$this->cacher   = $className::getInstance($config);
@@ -22,7 +22,7 @@ trait Cache {
 	// 进行缓存工作
 
 	protected function cache($name, $id = null, $queryMethod = null, $timer = 3600, $isSuper = true){
-		if(empty($queryMethod)){throw new FastException('cache() 缺少用于取数的方法名');}
+		if(empty($queryMethod)){throw new \fast\FastException('cache() 缺少用于取数的方法名');}
 		if(FP_CLOSE_CACHE){
 			$queryRes    = $this->$queryMethod();
 			$this->$name = $queryRes;

@@ -17,7 +17,9 @@
 function find_file($dir, $name){
 	$dir  = rtrim($dir, '/\\').FP_DS;
 	$name = str_replace('\\', '/', $name);
-	$cands = array($name, lcfirst($name), strtolower($name));
+	$snake = strpos($name, '/') === false ? strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $name)) : $name;
+	$cands = array($name, lcfirst($name), strtolower($name), $snake);
+	$cands = array_unique($cands);
 	foreach($cands as $c){
 		$p = $dir.str_replace('/', FP_DS, $c).'.php';
 		if(is_file($p)){return $p;}

@@ -12,6 +12,7 @@ sidebar_position: 28
 ### 定义验证器
 
 一个文件一个类，文件名与类名一致（小写文件名、首字母大写类名），放在 `app/validate/`；
+也支持下划线命名，例如 `class UserAuth` 对应 `user_auth.php`，两种都能被自动找到。
 三个应用共用的规则放 `common/validate/`，`validate('User')` 在应用目录找不到时会自动回落到公共目录。
 
 ```php
@@ -28,6 +29,9 @@ class User extends \fast\tools\Validate
         'mobile'    => 'mobile',
         '__token__' => 'token',
     );
+
+    // 说明：必填规则写 require（ThinkPHP 风格）；写成 required 也兼容，
+    // 两者等价，任选一种即可。
 
     // 错误信息
     protected $message = array(

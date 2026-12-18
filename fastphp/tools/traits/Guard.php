@@ -75,7 +75,7 @@ trait Guard {
 		$spec = (string)$validator;
 		$v    = resolve_validator_full($spec);
 		if(is_null($v)){
-			throw new FastException('验证器不存在：'.$spec.'（请创建 '.FP_PATH.'/'.FP_VALIDATOR.'/'.strtolower($spec).'.php）');
+			throw new \fast\FastException('验证器不存在：'.$spec.'（请创建 '.FP_PATH.'/'.FP_VALIDATOR.'/'.strtolower($spec).'.php）');
 		}
 		if(!empty($message)){$v->message(array_merge($v->getMessages(), $message));}
 		$v->batch($batch);
