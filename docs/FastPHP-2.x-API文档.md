@@ -1252,31 +1252,7 @@ define('FP_AUTO_DISPLAY', false);   // 不自动渲染视图
 
 页面应用（后台等）即使为了手动 `display()` 关掉自动渲染，也要写 `define('FP_API', false);`——这样 `success()` / `error()` 仍然出提示页，只有 AJAX 或 `Accept: application/json` 的请求才转 JSON。老入口没写 `FP_API` 时，框架沿用「`FP_AUTO_DISPLAY = false` 即接口」的兼容判断。
 
-### 14.6 方法级请求类型
-
-PHP 8 下用属性声明，不匹配返回 405，且在 `__init()` 之前拦截：
-
-```php
-use fast\tools\attribute\Post;
-use fast\tools\attribute\Get;
-use fast\tools\attribute\Method;
-
-class Login extends Controller {
-
-	#[Post]
-	public function dologin(){}
-
-	#[Get]
-	public function form(){}
-
-	#[Method('POST', 'PUT')]
-	public function save(){}
-}
-```
-
-支持 `#[Get] #[Post] #[Put] #[Delete] #[Patch] #[Options] #[Head]` 与 `#[Method(...)]`；`_method` 覆盖同样生效。PHP 7 下属性行是注释，方法不受限制。只识别 `fast\tools\attribute\*` 命名空间，避免和第三方同名属性冲突。
-
-### 14.7 路由兜底开关
+### 14.6 路由兜底开关
 
 1.x 的行为是「控制器不存在就回首页」。2.0 保留为默认，但可以关掉：
 
@@ -1289,7 +1265,7 @@ return array(
 
 关闭后，`?pathInfo=notexist` 会返回 HTTP 404，而不是把首页内容以 200 输出——这对 SEO 和监控都更友好。
 
-### 14.8 完整示例
+### 14.7 完整示例
 
 ```php
 <?php

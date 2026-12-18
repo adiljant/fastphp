@@ -86,38 +86,6 @@ return array(
 
 自定义模板里直接可用 `$status`（0 成功 / 1 失败）、`$msg`、`$url`、`$code`（HTTP 状态码）、`$data` 五个变量，不需要额外传参；模板文件不存在时自动回落到内置极简页，不会白屏。
 
-## 请求类型（PHP 8 属性）
-
-方法上直接标请求方法，URL 不变：
-
-```php
-use fast\tools\attribute\Post;
-use fast\tools\attribute\Get;
-use fast\tools\attribute\Method;
-
-class Login extends Controller {
-
-	#[Post]                     // 只允许 POST
-	public function dologin(){
-		// ...
-	}
-
-	#[Get]                      // 只允许 GET
-	public function form(){}
-
-	#[Method('POST', 'PUT')]    // 多方法
-	public function save(){}
-}
-```
-
-- 不匹配返回 **405**：接口应用出 JSON，页面应用出提示页；
-- 在 `__init()` 之前拦截，不会执行鉴权、数据库等逻辑；
-- 支持 `#[Get]`、`#[Post]`、`#[Put]`、`#[Delete]`、`#[Patch]`、`#[Options]`、`#[Head]` 和 `#[Method(...)]`；
-- 表单里的 `_method` 同样生效（`<input type="hidden" name="_method" value="PUT">`）；
-- PHP 7.3 下 `#[...]` 被当作 `#` 注释，方法不受限制，同一份代码不用改。
-
-和路由表的 `method` 区别：属性贴在方法上、URL 不变；路由表是重写 URL。两者可以叠加。
-
 ## 常用属性
 
 

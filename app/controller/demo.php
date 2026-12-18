@@ -1,8 +1,5 @@
 <?php
 namespace app\controller;
-
-use fast\tools\attribute\Post;
-
 /*
  * FastPHP 2.x 示例控制器
  * 控制器统一继承 Controller，类名与文件名一致、不带 Controller 后缀
@@ -55,11 +52,5 @@ class Demo extends Base{
 			'pass'   => $pass,
 			'errors' => $v->getErrors(),
 		));
-	}
-
-	// 方法级请求类型：PHP 8 下 #[Post] 生效，非 POST 返回 405；PHP 7 视为注释、不限制
-	#[Post]
-	public function attr(){
-		$this->json(array('ok' => true, 'method' => $this->request()->method()));
 	}
 }

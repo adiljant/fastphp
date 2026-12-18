@@ -73,8 +73,6 @@ return array(
 'register' => array('user', 'register', array('method' => 'post')),
 ```
 
-只想限制请求方法、又不想改 URL 时，别用路由表，直接在控制器方法上标属性：`#[Post]` / `#[Get]` / `#[Method('POST','PUT')]`（PHP 8），详见「控制器 → 请求类型」。
-
 ## 路由兜底
 
 默认行为：控制器或方法不存在时回落到 `index`，输出首页。生产环境建议关掉：

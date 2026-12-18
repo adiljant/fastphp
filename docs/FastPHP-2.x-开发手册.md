@@ -1081,49 +1081,6 @@ assign fetch redirect success error request validate isPost isGet isAjax
 
 所以你**不能**写 `?pathInfo=admin/success`。需要同名动作时换个方法名（如 `doSuccess`）。
 
-### 6.6 方法级请求类型（#[Post]）
-
-PHP 8 下可以直接在控制器方法上声明允许的请求方法：
-
-```php
-namespace app\controller;
-
-use fast\Controller;
-use fast\tools\attribute\Post;
-use fast\tools\attribute\Get;
-use fast\tools\attribute\Method;
-
-class Login extends Controller {
-
-	#[Post]                     // 只允许 POST
-	public function dologin(){
-		// 登录处理
-	}
-
-	#[Get]                      // 只允许 GET
-	public function form(){}
-
-	#[Method('POST', 'PUT')]    // 允许多个方法
-	public function save(){}
-}
-```
-
-- 请求方法与属性不匹配时返回 **405**，不会进入 `__init()` 和方法体；接口应用出 JSON，页面应用出提示页。
-- 内置属性：`#[Get]`、`#[Post]`、`#[Put]`、`#[Delete]`、`#[Patch]`、`#[Options]`、`#[Head]`，以及多方法写法 `#[Method('GET', 'POST')]`。
-- 表单里的 `_method` 覆盖同样生效，例如 `<input type="hidden" name="_method" value="PUT">`。
-- URL 保持默认的 `/控制器/方法`，不用改前端地址。
-- PHP 7.3 下 `#[...]` 会被解析成 `#` 注释，方法退化为不限制，代码不需要改动；也就是说同一份代码在 PHP 7 上只是“不启用限制”。
-- 与路由表第三项的 `method` 不冲突：属性贴在方法上、URL 不变；路由表是重写 URL。两者可以叠加，先过路由规则再过属性。
-
-对应的 URL 示例（假设后台入口是 `public/admin/index.php`）：
-
-```text
-GET  /admin/login/dologin.html   → 405，提示「请求方式不允许，需要 POST」
-POST /admin/login/dologin.html   → 执行 Login::dologin()
-```
-
-框架实现放在 `fastphp/tools/attribute/` 目录，识别逻辑是 `method_attribute_methods($class, $method)`，只认 `fast\tools\attribute\*` 命名空间下的属性，不会和第三方同名属性冲突。
-
 
 
 ***
