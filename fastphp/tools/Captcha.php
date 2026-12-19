@@ -151,36 +151,51 @@ class Captcha{
 		return $ok;
 	}
 
+	/**
+	 * 确保 session 处于可写状态。
+	 * start_session() 为了尽快释放文件锁会立刻 session_write_close()，
+	 * 之后再写 $_SESSION 是不会落盘的，所以这里要重新打开一次。
+	 */
+	private function sessionOpen(){
+		if(PHP_SAPI === 'cli' || !defined('FP_SESSION_TYPE')){return;}
+		if(session_status() === PHP_SESSION_ACTIVE){return;}
+		if(headers_sent()){return;}
+		try{
+			if(function_exists('start_session')){start_session();}
+			if(session_status() !== PHP_SESSION_ACTIVE){@session_start();}
+		}catch(\Throwable $e){}
+	}
+
 	/** 写入 session（img()/make() 会自动调用，手工生成时可自行调用） */
 	public function store(){
 		$data = array('code' => strtolower($this->code), 'time' => time());
 		self::$cache[$this->session] = $data;
 		// CLI / 未开启 session 的环境只用静态缓存，不碰 session
-		if(PHP_SAPI !== 'cli' && function_exists('start_session') && defined('FP_SESSION_TYPE')){
-			try{start_session();}catch(\Throwable $e){}
-		}
+		$this->sessionOpen();
 		if(isset($_SESSION)){$_SESSION[$this->session] = $data;}
+		if(session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
 		return $this;
 	}
 
 	/** 销毁已保存的验证码 */
 	public function clear(){
 		unset(self::$cache[$this->session]);
+		$this->sessionOpen();
 		if(isset($_SESSION)){unset($_SESSION[$this->session]);}
+		if(session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
 		return $this;
 	}
 
 	/** 读取已保存的答案，过期或不存在返回空串 */
 	public function stored(){
 		$data = null;
+		$this->sessionOpen();
 		if(isset($_SESSION) && isset($_SESSION[$this->session])){
 			$data = $_SESSION[$this->session];
 		}elseif(isset(self::$cache[$this->session])){
 			$data = self::$cache[$this->session];
-		}elseif(PHP_SAPI !== 'cli' && function_exists('start_session') && defined('FP_SESSION_TYPE')){
-			try{start_session();}catch(\Throwable $e){}
-			if(isset($_SESSION[$this->session])){$data = $_SESSION[$this->session];}
 		}
+		if(session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
 		if(!is_array($data) || !isset($data['code'])){return '';}
 		if($this->ttl > 0 && isset($data['time']) && time() - (int)$data['time'] > $this->ttl){
 			$this->clear();
