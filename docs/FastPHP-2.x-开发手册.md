@@ -1242,6 +1242,32 @@ db('article')
 	->select();
 ```
 
+#### 8.4.1 常用 where 方法
+
+```php
+db('article')->where('status', 1)->orWhere('is_top', 1)->select();
+
+// 整组 OR 自动加括号
+db('article')->whereOr(array('is_top' => 1, 'is_hot' => 1))->select();
+
+db('article')->whereIn('id', array(1, 2, 3))->select();
+db('article')->whereNotIn('cate_id', array(5, 6))->select();
+db('article')->whereNull('deleted_at')->select();
+db('article')->whereNotNull('cover')->select();
+db('article')->whereBetween('views', array(100, 500))->select();
+db('article')->whereLike('title', '%ThinkPHP%')->select();
+
+// 原生片段：值一律走绑定
+db('article')->whereRaw('views > ? AND status = ?', array(100, 1))->select();
+
+// EXISTS：有评论的文章
+db('article')->whereExists(function($q){
+	$q->table('comment')->whereRaw('comment.article_id = article.id');
+})->select();
+```
+
+注意：`IN` 传空数组不会报错：`IN` 编译成 `1 = 0`，`NOT IN` 编译成 `1 = 1`。`LIKE` 的 `%` 需要自己加。
+
 ### 8.5 联表
 
 
@@ -1854,6 +1880,35 @@ $list = Article::where('status', 1)
 	->order('id desc')
 	->limit(10)
 	->select();
+```
+
+`db()` 的条件方法模型全部可用，常用写法：
+
+```php
+Article::where('views', '>=', 100)->select();
+Article::whereIn('cate_id', array(1, 2, 3))->select();
+Article::whereNotNull('cover')->select();
+Article::whereBetween('id', array(1, 100))->select();
+Article::whereLike('title', '%教程%')->select();
+
+// OR 分组：status = 1 AND ( is_top = 1 OR is_hot = 1 )
+Article::where('status', 1)
+	->whereGroup(function($q){
+		$q->where('is_top', 1)->orWhere('is_hot', 1);
+	})
+	->select();
+
+// 动态筛选
+$list = Article::when($keyword !== '', function($q) use ($keyword){
+		$q->whereLike('title', '%'.$keyword.'%');
+	})
+	->order('id desc')
+	->paginate(15);
+
+// 关联存在
+Article::whereHas('comments', function($q){
+	$q->where('status', 1);
+})->select();
 ```
 
 **更新**
@@ -3979,6 +4034,34 @@ class Article extends Controller {
 匹配顺序：方法名 → `'*'` → 都不匹配就放行。`false` 表示这个方法跳过鉴权。`$authRules = '*'` 是简写，等价于 `array('*' => '*')`。
 
 鉴权在 `__init()` 里执行。覆写 `__init()` 时要先写自己的逻辑再 `parent::__init()`，否则自己的代码会跑在鉴权之前。
+
+#### 16.4.1 用了 Access 还要在 AdminBase 手写 isLogin 吗
+
+不用。`$authRules` 和手写 `isLogin()` 是同一时机，二选一即可。后台可以这样组织：
+
+```php
+class AdminBase extends Base {
+	protected $authRules = array('*' => '*');   // 后台默认必须登录
+}
+
+class Login extends AdminBase {
+	protected $authRules = array('*' => false); // 登录相关全部放行
+	public function index(){ $this->display(); }
+	public function captcha(){ captcha()->img(); exit; }
+	public function dologin(){ /* ... */ }
+}
+```
+
+配合 `config/access.php`：
+
+```php
+'loginUrl' => '/admin/login/index.html',
+'denyUrl'  => '/admin/index/index.html',
+```
+
+未登录的页面请求会跳 `loginUrl`，接口/AJAX 返回 401 JSON；已登录但没权限时页面跳 `denyUrl`、接口 403 JSON。
+
+仍建议保留手写判断的情况：白名单是跨控制器的「控制器/方法」、登录前后要加载站点配置、未登录需要带 `redirect` 参数跳回原页面。
 
 ### 16.5 CSRF token
 

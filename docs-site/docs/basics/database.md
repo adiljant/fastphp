@@ -54,6 +54,78 @@ db('article')->where('id = ? and status = ?', array(1, 1))->find();
 
 支持的运算符：`= != <> > >= < <= like not like in not in between not between is null is not null`，别名 `eq neq ne gt egt lt elt`。
 
+## 更多 where 组合
+
+```php
+// OR：status = 1 OR is_top = 1
+db('article')->where('status', 1)->orWhere('is_top', 1)->select();
+
+// 一组 OR 整体加括号：status = 1 AND ( is_top = 1 OR is_hot = 1 )
+db('article')->where('status', 1)
+	->whereOr(array('is_top' => 1, 'is_hot' => 1))
+	->select();
+
+// 同一个字段的 OR 用 whereGroup 更直观
+db('article')->where('status', 1)
+	->whereGroup(function($q){
+		$q->where('cate_id', 2)->orWhere('cate_id', 3);
+	})
+	->select();
+```
+
+```php
+// IN / NOT IN（空数组会编译成 1 = 0 / 1 = 1，不会报 SQL 错）
+db('article')->whereIn('id', array(1, 2, 3))->select();
+db('article')->whereNotIn('cate_id', array(5, 6))->select();
+
+// NULL
+db('article')->whereNull('deleted_at')->select();
+db('article')->whereNotNull('cover')->select();
+
+// BETWEEN（包含边界）
+db('article')->whereBetween('views', array(100, 500))->select();
+db('article')->whereNotBetween('id', array(1, 100))->select();
+
+// LIKE：百分号要自己写
+db('article')->whereLike('title', '%ThinkPHP%')->select();
+db('article')->whereNotLike('title', '草稿%')->select();
+
+// 原生片段 + 绑定，不要直接把变量拼进 SQL
+db('article')->whereRaw('views > ? AND created_at >= ?', array(100, $start))->select();
+
+// EXISTS 子查询：有评论的文章
+db('article')->whereExists(function($q){
+	$q->table('comment')->whereRaw('comment.article_id = article.id');
+})->select();
+```
+
+`when()` 适合后台筛选表单，参数为空就自动跳过：
+
+```php
+$keyword = trim((string)request()->get('keyword', ''));
+$cateId  = (int)request()->get('cate_id', 0);
+
+$list = db('article')
+	->when($keyword !== '', function($q) use ($keyword){
+		$q->whereLike('title', '%'.$keyword.'%');
+	})
+	->when($cateId > 0, function($q) use ($cateId){
+		$q->where('cate_id', $cateId);
+	})
+	->order('id desc')
+	->paginate(15);
+```
+
+几个容易踩的点：
+
+| 写法 | 结果 | 建议 |
+| --- | --- | --- |
+| `where('status', '')` | 生成 `status = ''`，不是“不加条件” | 用 `when($status !== '', ...)` |
+| `where('deleted_at', null)` | 生成 `IS NULL` | 明确语义时用 `whereNull()` |
+| `where('id', 'in', array())` | 生成 `1 = 0`，查不到数据 | 正常行为，避免拼出全表 |
+| `where('title', 'like', $kw)` | `%` 要自己加 | `'%'.$kw.'%'` |
+| `order($str)` / `field($str)` | 字符串会走白名单 | 不接受用户原样传入的字段名 |
+
 ## 条件分组与动态筛选
 
 

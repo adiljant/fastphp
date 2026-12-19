@@ -54,6 +54,49 @@ db('article')
 // WHERE status = ? AND ( author_id = ? OR is_top = ? )
 ```
 
+### 每个条件方法的样子
+
+```php
+// OR
+db('article')->where('status', 1)->orWhere('is_top', 1)->select();
+
+// 整组 OR 自动加括号
+db('article')->whereOr(array('is_top' => 1, 'is_hot' => 1))->select();
+// WHERE ( is_top = ? OR is_hot = ? )
+
+// IN / NOT IN（空数组不会报错：IN 编译成 1 = 0，NOT IN 编译成 1 = 1）
+db('article')->whereIn('id', array(1, 2, 3))->select();
+db('article')->whereNotIn('cate_id', array(5, 6))->select();
+
+// NULL
+db('article')->whereNull('deleted_at')->select();
+db('article')->whereNotNull('cover')->select();
+
+// BETWEEN
+db('article')->whereBetween('views', array(100, 500))->select();
+
+// LIKE：% 自己加
+db('article')->whereLike('title', '%ThinkPHP%')->select();
+
+// 原生条件，值必须走绑定
+db('article')->whereRaw('views > ? AND status = ?', array(100, 1))->select();
+db('article')->orWhereRaw('is_top = ?', array(1))->select();
+
+// EXISTS
+db('article')->whereExists(function($q){
+	$q->table('comment')->whereRaw('comment.article_id = article.id');
+})->select();
+
+// 动态追加 / 否则分支
+db('article')->when($kw !== '', function($q) use ($kw){
+	$q->whereLike('title', '%'.$kw.'%');
+}, function($q){
+	$q->where('status', 1);
+})->select();
+```
+
+字段名、表名、`order` 字段都会走白名单，用户输入不能直接当字段名传进来；值全部用 `?` 绑定。
+
 > 安全边界：所有值都走 `?` 绑定；字段名、表名、`order` 字段、`raw` 片段都要过白名单，`;`、`--`、`/*`、`#` 直接抛 `FastException`。1.x 那种「拼字符串」的 SQL 注入口子在 2.0 默认关掉了。
 
 ### 联表

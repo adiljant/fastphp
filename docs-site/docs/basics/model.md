@@ -146,6 +146,80 @@ $list = Article::where('status', 1)
     ->select();
 ```
 
+### where 条件：模型里怎么写
+
+模型静态调用会把方法转给查询构造器，所以 `db('article')->where(...)` 能用的写法，`Article::where(...)` 都能用。
+
+```php
+// 运算符
+Article::where('views', '>=', 100)->select();
+Article::where('status', '<>', 0)->select();
+
+// 关联数组 + 运算符 DSL
+Article::where(array(
+    'status'      => 1,
+    'views'       => array('>=' => 100, '<=' => 500),
+    'title'       => array('like' => '%ThinkPHP%'),
+    'cate_id'     => array('in' => array(1, 2, 3)),
+    'deleted_at'  => array('null' => true),
+    'create_time' => array('between' => array(1600000000, 1700000000)),
+))->select();
+
+// OR 分组：status = 1 AND ( is_top = 1 OR is_hot = 1 )
+Article::where('status', 1)
+    ->whereGroup(function($q){
+        $q->where('is_top', 1)->orWhere('is_hot', 1);
+    })
+    ->select();
+
+// 常用快捷方法
+Article::whereIn('id', array(1, 2, 3))->select();
+Article::whereNotIn('cate_id', array(5, 6))->select();
+Article::whereNull('cover')->select();
+Article::whereNotNull('cover')->select();
+Article::whereBetween('id', array(1, 100))->select();
+Article::whereLike('title', '%教程%')->select();
+
+// 原生片段 + 绑定
+Article::whereRaw('views > ? AND status = ?', array(100, 1))->select();
+
+// 动态筛选：参数为空就不加条件
+$keyword = trim((string)request()->get('keyword', ''));
+$cateId  = (int)request()->get('cate_id', 0);
+
+$list = Article::when($keyword !== '', function($q) use ($keyword){
+        $q->whereLike('title', '%'.$keyword.'%');
+    })
+    ->when($cateId > 0, function($q) use ($cateId){
+        $q->where('cate_id', $cateId);
+    })
+    ->order('id desc')
+    ->paginate(15);
+```
+
+关联条件用 `whereHas()`（只保留“有符合条件的关联数据”的记录）：
+
+```php
+// 有已审核评论的文章
+$list = Article::whereHas('comments', function($q){
+    $q->where('status', 1);
+})->select();
+
+// 只要有评论即可，不附加条件
+$list = Article::has('comments')->select();
+```
+
+查询范围和 `where` 可以叠加：
+
+```php
+$list = Article::published()          // scopePublished()
+    ->where('cate_id', 2)
+    ->order('id desc')
+    ->select();
+```
+
+软删除模型不需要手写 `delete_time IS NULL`，查询构造器会自动补；要包含已删除数据时用 `withTrashed()`。
+
 ### 更新
 
 ```php

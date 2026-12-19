@@ -126,6 +126,230 @@ class Article extends Controller {
 
 鉴权在 `__init()` 里执行。覆写 `__init()` 时要先写自己的逻辑再 `parent::__init()`，否则自己的代码会跑在鉴权之前。
 
+## 用了 Access，还需要在 AdminBase 里手写 isLogin() 吗
+
+可以不写。`$authRules` 的检查时机和手写判断完全一样，都在 `Controller::__init()` 里，二选一即可。
+
+**推荐写法：AdminBase 只声明规则，登录判断交给 Access**
+
+```php
+<?php
+namespace app\controller;
+
+use common\controller\Base;
+
+class AdminBase extends Base {
+    // 所有后台控制器默认必须登录；具体权限在子控制器里覆盖
+    protected $authRules = array('*' => '*');
+}
+```
+
+```php
+<?php
+namespace app\controller;
+
+class Login extends AdminBase {
+    // 登录相关页面整体放行，不用再维护 $noAuth 数组
+    protected $authRules = array('*' => false);
+
+    public function index(){ $this->display(); }
+    public function captcha(){ captcha()->img(); exit; }
+    public function dologin(){ /* ... */ }
+}
+```
+
+再配合 `config/access.php`：
+
+```php
+'access' => array(
+    'loginUrl' => '/admin/login/index.html',   // 未登录的页面请求跳这里
+    'denyUrl'  => '/admin/index/index.html',   // 已登录但没权限跳这里
+),
+```
+
+效果：
+- 未登录访问任何后台页面 → 302 到 `loginUrl`
+- 未登录调后台接口 / AJAX → HTTP 401 + `{"code":401,"msg":"请先登录"}`
+- 已登录但没权限 → 页面跳 `denyUrl`，接口 403 JSON
+- 登录控制器因为 `$authRules = false`，不会被拦
+
+**什么时候仍然建议保留手写判断**
+
+| 场景 | 建议 |
+| --- | --- |
+| 白名单是「控制器/方法」跨控制器共享 | 保留 AdminBase 的 `$noAuth`，集中一处好维护 |
+| 登录检查前后还要加载站点配置、判断站点关闭 | 保留 `__init()`，顺序可控 |
+| 未登录时要带 `redirect` 参数跳回原页面 | 手写 `redirect(u('login','index').'?redirect='.urlencode(...))` |
+| 纯后台、每个控制器都继承 AdminBase | 用 `$authRules`，少写一段重复代码 |
+
+两者不要叠加：AdminBase 里已经 `isLogin()` 拦过一次，再给同一个控制器设 `'*' => '*'` 只会多一次无意义的判断。
+
+## 更多实战示例
+
+### 1. 后台菜单按权限显示
+
+```php
+<?php if(auth('post.add')): ?>
+    <a class="btn btn-primary" href="<?=u('article','add')?>">写文章</a>
+<?php endif; ?>
+
+<?php if(auth('post.delete')): ?>
+    <button class="btn btn-danger" data-id="<?=$item['id']?>">删除</button>
+<?php endif; ?>
+```
+
+`auth()` 只返回布尔，不会中断请求，适合模板里控制按钮、菜单、字段显隐。
+
+### 2. 列表页：查看、编辑、删除三套权限
+
+```php
+class Article extends AdminBase {
+
+    protected $authRules = array(
+        '*'      => '*',            // 默认登录即可
+        'index'  => 'post.view',    // 列表要查看权限
+        'edit'   => 'post.edit',
+        'delete' => 'post.delete',
+    );
+
+    public function index(){
+        $list = ArticleModel::order('id desc')->paginate(15);
+        $this->assign('list', $list);
+        $this->display();
+    }
+
+    public function delete(){
+        $this->access()->checkMethod('post');          // 只允许 POST
+        $this->access()->checkToken('article_delete'); // CSRF
+
+        $row = ArticleModel::get((int)$this->request()->post('id'));
+        if(!$row){ $this->error('文章不存在', null, 404); }
+
+        // 非超级管理员只能删自己的；拥有 post.edit.all 的组可以删全部
+        $this->access()->checkOwner($row['user_id'], '不能删除他人的文章', 'post.edit');
+
+        $row->delete();
+        $this->success('删除成功');
+    }
+}
+```
+
+### 3. 组合权限：同时满足两个条件
+
+```php
+// 必须有发布权限，并且有编辑权限
+$this->access()->check('post.edit&post.publish');
+
+// 任意一个即可
+$this->access()->check('post.edit|post.audit');
+
+// 数组形式，等价于 a|b
+$this->access()->check(array('post.edit', 'post.audit'));
+```
+
+### 4. 接口里主动返回 401 / 403
+
+```php
+class ApiBase extends Base {
+    protected $authRules = array('*' => '*');
+
+    public function __init(){
+        parent::__init();
+        // 额外要求：必须是 JSON 客户端、IP 在白名单
+        $this->access()->checkIp();
+    }
+}
+```
+
+未登录时 `Access::deny()` 会自动判断：`FP_API = true`、`X-Requested-With`、`Accept: application/json` 任一成立就返回 JSON，否则跳 `loginUrl`。
+
+```json
+{"code":401,"msg":"请先登录","data":null}
+```
+
+### 5. CSRF：表单与 AJAX 两种提交
+
+表单：
+
+```php
+<form method="post" action="<?=u('article','save')?>">
+    <?=$this->access()->tokenField('article_save')?>
+    ...
+</form>
+```
+
+AJAX：
+
+```php
+<meta name="csrf-token" content="<?=$this->access()->token('article_save')?>">
+<script>
+fetch('<?=u('article','save')?>', {
+    method: 'POST',
+    headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content
+    },
+    body: JSON.stringify(data)
+});
+</script>
+```
+
+服务端：
+
+```php
+$this->access()->checkToken('article_save');
+```
+
+### 6. 按用户组从数据库读权限
+
+```php
+// config/access.php
+'access' => array(
+    'db'     => 'usergroup',   // 表名，会自动加前缀
+    'groups' => array('admin' => array('*')), // 库里查不到时的兜底
+),
+```
+
+`usergroup` 表：
+
+| id | name | rights |
+| --- | --- | --- |
+| 1 | editor | `post.add,post.edit,post.audit` |
+| 2 | admin | `*` |
+
+登录时把组名写进 session：
+
+```php
+$this->access()->login(array(
+    'uid'   => $user['id'],
+    'name'  => $user['nickname'],
+    'group' => $user['group_name'],   // editor / admin
+));
+```
+
+之后 `auth('post.edit')`、`$this->checkAuth('post.edit')` 都会自动走库里的权限，不用改业务代码。
+
+### 7. 退出登录
+
+```php
+public function logout(){
+    $this->access()->logout();
+    $this->redirect(u('login','index'));
+}
+```
+
+`logout()` 会清空用户信息、重建 session id，并把该 session 里所有 CSRF token 一起清掉。
+
+### 8. 常见坑
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| 登录页也被拦 | Login 控制器继承了 AdminBase 的 `'*' => '*'` | 在 Login 里覆盖 `$authRules = array('*' => false)` |
+| 未登录跳转到了 `/login` 而不是后台登录页 | `loginUrl` 没配或没带后缀 | 配成 `/admin/login/index.html` |
+| 已登录仍提示没权限 | 组名和 `groups` 配置的键不一致 | 打印 `$this->access()->group()` 对照配置 |
+| AJAX 收到 HTML 登录页 | 请求没有带 `X-Requested-With` 或 `Accept: application/json` | 前端加请求头，或入口 `define('FP_API', true)` |
+| 超级管理员也被拦 | `super` 配置的组名与用户组不一致 | 检查 `'super' => 'admin'` 与登录时写入的 `group` |
+
 ## CSRF token
 
 开启 `'token' => true` 后，POST 请求都要带 token。
