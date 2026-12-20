@@ -355,11 +355,27 @@ abstract class Model implements \ArrayAccess {
 		if(!is_string($class) || $class === ''){
 			throw new \FastException('关联模型不存在：'.(is_string($class) ? $class : gettype($class)));
 		}
-		// 类名即文件名，不加 Model 后缀：User → app/model/user.php
+		// 完整类名直接命中：belongsTo('common\model\Profile', ...)
 		if(class_exists($class)){return new $class();}
-		$ns = 'app\\model\\'.$class;
-		if(class_exists($ns)){return new $ns();}
-		throw new \FastException('关联模型不存在：'.$class.'（类名需与文件一致，如 class User 对应 app/model/user.php）');
+
+		// 类名即文件名，不加 Model 后缀：User → app/model/user.php
+		// 优先按“当前模型所在命名空间”解析：common\model\User::profile()
+		// → common\model\profile，app\model\Article::user() → app\model\user
+		$tried = array();
+		$pos   = strrpos(static::class, '\\');
+		if($pos !== false){
+			$local = substr(static::class, 0, $pos).'\\'.$class;
+			$tried[] = $local;
+			if(class_exists($local)){return new $local();}
+		}
+
+		// 再按应用模型目录兜底
+		foreach(array('app\\model\\'.$class, 'common\\model\\'.$class) as $ns){
+			$tried[] = $ns;
+			if(class_exists($ns)){return new $ns();}
+		}
+
+		throw new \FastException('关联模型不存在：'.$class.'（已尝试：'.implode('、', array_unique($tried)).'）');
 	}
 
 	public function relation($name){
