@@ -42,14 +42,19 @@ class Page {
 		$suffix = (defined('FP_SUFFIX') && FP_SUFFIX) ? FP_SUFFIX : '/';
 
 		if(is_null($baseUrl)){$baseUrl = $this->guessBaseUrl();}
+		// currentUrl 保留原始值（便于调试与拼接），对外暴露的链接成员一律转义后再给模板，
+		// 避免路径参数里的 " < > 被反射到页面上（分页是列表页标配，XSS 面很大）。
 		$this->currentUrl = $baseUrl;
+		$safeUrl          = self::esc($baseUrl);
+		$safeSuffix       = self::esc($suffix);
 		$this->limit      = ' limit '.((($this->currentPage - 1) * $this->eachPage)).','.$this->eachPage;
 
 		$getsRec         = $this->addGet();
-		$this->firstPage = $this->currentUrl.'/page_1'.$suffix.$getsRec;
-		$this->prePage   = $this->currentUrl.'/page_'.max(1, $this->currentPage - 1).$suffix.$getsRec;
-		$this->nextPage  = $this->currentUrl.'/page_'.min($this->maxPage, $this->currentPage + 1).$suffix.$getsRec;
-		$this->lastPage  = $this->currentUrl.'/page_'.$this->maxPage.$suffix.$getsRec;
+		$safeGets        = self::esc($getsRec);
+		$this->firstPage = $safeUrl.'/page_1'.$safeSuffix.$safeGets;
+		$this->prePage   = $safeUrl.'/page_'.max(1, $this->currentPage - 1).$safeSuffix.$safeGets;
+		$this->nextPage  = $safeUrl.'/page_'.min($this->maxPage, $this->currentPage + 1).$safeSuffix.$safeGets;
+		$this->lastPage  = $safeUrl.'/page_'.$this->maxPage.$safeSuffix.$safeGets;
 
 		if($this->currentPage <= 3){
 			$start = 1; $end = 6;
@@ -60,10 +65,14 @@ class Page {
 		if($end - $start < 5){$start = $end - 5;}
 		if($start < 1){$start = 1;}
 		for($i = $start; $i <= $end; $i++){
-			$this->listPage[$i] = $this->currentUrl.'/page_'.$i.$suffix.$getsRec;
+			$this->listPage[$i] = $safeUrl.'/page_'.$i.$safeSuffix.$safeGets;
 		}
 
-		$this->skipPage = '<select onchange="location.href=\''.$this->currentUrl.'/page_\'+this.value+\''.$suffix.$getsRec.'\';">';
+		// skipPage 是内嵌在 onchange 里的 JS 字符串：先按 JS 字符串转义，再按 HTML 属性转义
+		$jsUrl    = str_replace(array('\\', "'", '"', "\r", "\n"), array('\\\\', "\\'", '\\"', '', ''), $this->currentUrl);
+		$jsSuffix = str_replace(array('\\', "'", '"', "\r", "\n"), array('\\\\', "\\'", '\\"', '', ''), $suffix);
+		$jsGets   = str_replace(array('\\', "'", '"', "\r", "\n"), array('\\\\', "\\'", '\\"', '', ''), $getsRec);
+		$this->skipPage = '<select onchange="'.self::esc("location.href='".$jsUrl.'/page_\'+this.value+\''.$jsSuffix.$jsGets.'\';').'">';
 		for($i = 1; $i <= $this->maxPage; $i++){
 			if($i == $this->currentPage){
 				$this->skipPage .= '<option value="'.$i.'" selected="selected">'.$i.'</option>';
@@ -72,6 +81,13 @@ class Page {
 			}
 		}
 		$this->skipPage .= '</select>';
+	}
+
+	/**
+	 * 统一 HTML 转义（属性与文本都安全）
+	 */
+	protected static function esc($value){
+		return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	}
 
 	protected function guessBaseUrl(){

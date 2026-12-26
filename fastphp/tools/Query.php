@@ -632,15 +632,20 @@ class Query {
 		$q->offsetN  = null;
 		if(!empty($q->groups) || !empty($q->havings) || $q->distinct){
 			// 分组 / 去重场景：包一层子查询再统计，避免 1.x 用正则反推 SQL 算错总数
-			$inner = 'SELECT '.($q->distinct ? 'DISTINCT ' : '').'1'
+			// distinct 时子查询按调用方指定的字段去重（原先固定 SELECT DISTINCT 1，
+			// 会把 count('id') 的语义丢掉，退化成「行数」）
+			$innerField = ($q->distinct && $field !== '*') ? $this->quoteField($field) : '1';
+			$inner = 'SELECT '.($q->distinct ? 'DISTINCT ' : '').$innerField
 				.$q->buildFrom().$q->buildWhere().$q->buildGroup().$q->buildHaving();
 			$sql   = 'SELECT COUNT(*) AS total FROM ( '.$inner.' ) AS _fp_count';
 			$bind  = $q->allBindings();
 			$row   = $this->conn->fetchOne($sql, $bind);
 			return empty($row['total']) ? 0 : (int)$row['total'];
 		}
-		if($q->distinct){$field = 'DISTINCT '.$this->quoteField($field);}
-		$sql = 'SELECT COUNT('.$field.') AS total'.$q->buildFrom().$q->buildWhere();
+		// $field 是 public API 参数，必须像 aggregate() 那样过 quoteField() 白名单，
+		// 否则 count($_GET['f']) 就是注入点。
+		$safeField = ($field === '*') ? '*' : $this->quoteField($field);
+		$sql = 'SELECT COUNT('.$safeField.') AS total'.$q->buildFrom().$q->buildWhere();
 		$row = $this->conn->fetchOne($sql, $q->allBindings(array('join', 'where')));
 		return empty($row['total']) ? 0 : (int)$row['total'];
 	}
@@ -1106,16 +1111,24 @@ class Query {
 
 	/**
 	 * 表名加反引号（子查询原样返回）
+	 *
+	 * 非法表名一律抛异常，与 quoteField() 保持一致。
+	 * 原实现兜底是「原样返回」，db('users; DROP TABLE x') 会被直接拼进 FROM ——
+	 * 目前靠 ATTR_EMULATE_PREPARES = false（服务端预处理拒绝多语句）兜住，
+	 * 但这层保护是隐式的、依赖驱动的，一旦有人改成 true 就直接裸奔。
 	 */
 	public function quoteTable($table){
 		$table = trim((string)$table);
-		if($table === ''){return $table;}
-		if(strpos($table, '(') !== false){return $table;}
+		if($table === ''){
+			throw new \FastException('表名不能为空');
+		}
+		// 子查询 / 派生表：含括号，原样返回但仍要过 assertSafe（拦 ; -- /* #）
+		if(strpos($table, '(') !== false){return $this->assertSafe($table);}
 		if(preg_match('/^[A-Za-z0-9_]+$/', $table)){return '`'.$table.'`';}
 		if(preg_match('/^([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)$/', $table, $m)){
 			return '`'.$m[1].'`.`'.$m[2].'`';
 		}
-		return $table;
+		throw new \FastException('非法的表名：'.$table);
 	}
 
 	/**

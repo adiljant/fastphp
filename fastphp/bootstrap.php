@@ -174,12 +174,75 @@ register_shutdown_function(function () {
 	include(FP_IN . 'templates' . FP_DS . 'error.php');
 });
 
+/**
+ * 判断当前请求是否期望 JSON 响应（与 Access::wantsJson / Controller::wantsJson 保持一致）。
+ * FP_API 开启、XHR、Accept 含 application/json、JSON Content-Type 均视为 JSON。
+ */
+function fp_wants_json()
+{
+	if (defined('FP_API') && FP_API) {
+		return true;
+	}
+	if (defined('FP_AUTO_DISPLAY') && !FP_AUTO_DISPLAY) {
+		return true;
+	}
+	if (!empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+		&& strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
+		return true;
+	}
+	if (isset($_SERVER['HTTP_ACCEPT']) && stripos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) {
+		return true;
+	}
+	if (isset($_SERVER['CONTENT_TYPE']) && stripos($_SERVER['CONTENT_TYPE'], 'application/json') !== false) {
+		return true;
+	}
+	return false;
+}
+
 class FastException extends Exception
 {
+	/**
+	 * 携带的 HTTP 状态码（由构造第 2 参传入，缺省 500）
+	 */
+	private $httpCode = 500;
+
+	public function __construct($message = '', $code = 0, $previous = null)
+	{
+		// $code 是 HTTP 状态码语义（Access::deny / 路由方法限制都这样用），
+		// Exception 原生的 $code 是错误码，这里取正值作为 HTTP 码，避免与原生 0 混淆。
+		$this->httpCode = (int)$code > 0 ? (int)$code : 500;
+		parent::__construct($message, $code, $previous);
+	}
+
+	public function getHttpCode()
+	{
+		return $this->httpCode;
+	}
+
 	public function showBug()
 	{
 		if (class_exists('fast\\Log')) {
 			\fast\Log::exception($this);
+		}
+		// 1) 尊重异常携带的 HTTP 状态码：401 / 403 / 404 等不再被一律渲染成 500
+		if (PHP_SAPI !== 'cli' && !headers_sent()) {
+			http_response_code($this->httpCode);
+		}
+		// 2) 内容协商：期望 JSON 的请求（FP_API / ajax / Accept: application/json）
+		//    返回 JSON 错误体，结构与 renderResult 一致，前端无需特殊处理。
+		if (PHP_SAPI !== 'cli' && fp_wants_json()) {
+			if (!headers_sent()) {
+				header('Content-Type: application/json; charset=utf-8');
+			}
+			echo json_encode(
+				array(
+					'code' => $this->httpCode,
+					'msg'  => $this->getMessage(),
+					'data' => null,
+				),
+				JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+			);
+			exit;
 		}
 		if (FP_DEBUG) {
 			include FP_IN . 'templates' . FP_DS . 'debug.php';
@@ -189,7 +252,7 @@ class FastException extends Exception
 			echo '<pre style="padding:20px;color:#c00;">' . htmlspecialchars($this->getMessage(), ENT_QUOTES, 'UTF-8') . '</pre>';
 			return;
 		}
-		fp_error_page();
+		fp_error_page($this->httpCode >= 500 ? '服务器开小差了' : htmlspecialchars($this->getMessage(), ENT_QUOTES, 'UTF-8'));
 		exit;
 	}
 }

@@ -150,7 +150,13 @@ ok('requireWith 关联字段为空时放行', $v->check(array('title' => '', 're
 ok('requireWith 关联字段有值时必填', $v->check(array('title' => 'x', 'reason' => '')) === false);
 
 /* ---------------- 6. 文件规则 ---------------- */
-$file = array('name' => 'a.png', 'tmp_name' => __FILE__, 'size' => 1024, 'type' => 'image/png', 'error' => 0);
+// 夹具必须是真实图片：image 规则现在会解析文件头（getimagesize），
+// 原先拿 __FILE__（PHP 源码）冒充 a.png 能通过，正是这个修复要拦的伪造场景。
+$fpTmpPng = sys_get_temp_dir().'/fp_validate_'.getmypid().'.png';
+$fpIm = imagecreatetruecolor(8, 8);
+imagepng($fpIm, $fpTmpPng);
+imagedestroy($fpIm);
+$file = array('name' => 'a.png', 'tmp_name' => $fpTmpPng, 'size' => filesize($fpTmpPng), 'type' => 'image/png', 'error' => 0);
 $v = new Validate(array('avatar' => 'file|image|fileExt:png,jpg|fileSize:2048'));
 ok('文件四项规则通过', $v->check(array('avatar' => $file)) === true, $v->getError());
 
@@ -159,6 +165,20 @@ ok('fileExt 拒绝不存在的后缀', $v->check(array('avatar' => $file)) === f
 
 $v = new Validate(array('avatar' => 'fileSize:0'));
 ok('fileSize 超出限制被拦', $v->check(array('avatar' => $file)) === false);
+
+// 伪造 size 的绕过：真实文件比限制大，但客户端上报 size 很小
+$fpBig = sys_get_temp_dir().'/fp_validate_big_'.getmypid().'.bin';
+file_put_contents($fpBig, str_repeat('x', 8192));
+$fake = array('name' => 'b.png', 'tmp_name' => $fpBig, 'size' => 100, 'type' => 'image/png', 'error' => 0);
+$v = new Validate(array('avatar' => 'fileSize:1'));
+ok('filesize 拒绝伪造的客户端 size', $v->check(array('avatar' => $fake)) === false, $v->getError());
+
+// 伪装成 .png 的 PHP 源码：image 规则必须拦下
+$fakeImg = array('name' => 'c.png', 'tmp_name' => __FILE__, 'size' => 100, 'type' => 'image/png', 'error' => 0);
+$v = new Validate(array('avatar' => 'image'));
+ok('image 拒绝伪装成 png 的脚本文件', $v->check(array('avatar' => $fakeImg)) === false, $v->getError());
+@unlink($fpTmpPng);
+@unlink($fpBig);
 
 /* ---------------- 7. 自定义扩展规则 ---------------- */
 Validate::extend('even', function($value, $rule, $data, $field){

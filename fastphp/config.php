@@ -17,14 +17,15 @@ return array(
 		'user'           =>    'root',      // 数据库账户
 		'pwd'            =>    'root',      // 数据库密码 
 		'dbname'         =>    'test',      // 数据库名称
-		'charset'        =>    'utf8',      // 字符集
+		'charset'        =>    'utf8mb4',  // 字符集（utf8 只有 3 字节，emoji / 生僻字会截断）
 		'pre'            =>    ''           // 数据表统一前缀
 	),
 	// 缓存类型
 	'allowCacheType'     => array('file', 'memcache', 'redis'),
 	// 路由兜底：控制器/方法不存在时是否静默回退到 index（1.x 行为）
-	// 生产环境建议 false，返回 404 而不是把错误 url 当首页内容输出
-	'routeFallback'      => true,
+	// 默认 false：不存在的 URL 老实返回 404，避免 404 探测失效与错误 URL 被当成首页内容。
+	// 开发环境想保留 1.x 的静默兜底，在入口 define('FP_ROUTE_FALLBACK', true)。
+	'routeFallback'      => false,
 	// 强制 HTTPS：true 时 HTTP 请求 301 跳转到 https（入口 define('FP_FORCE_HTTPS', true) 也可）
 	'forceHttps'         => false,
 	// 视图（布局在这里统一开启；控制器 $layout 属性、模板 $this->layout() 可逐级覆盖）
@@ -64,7 +65,8 @@ return array(
 	// quality 小于 100 时 jpg/webp 按质量压缩，png 换算成压缩级别
 	'image'             => array(
 		'quality'       => 90,
-		'font'          => null            // 水印字体，null 用框架自带
+		'font'          => null,           // 水印字体，null 用框架自带
+		'maxPixels'     => 16777216        // 像素总量上限（4096×4096），防解压炸弹耗尽内存
 	),
 	// Markdown 解析（fast\tools\Markdown 的默认值；config/markdown.php 可覆盖）
 	// allowHtml 打开后正文 HTML 原样输出，只对「作者自己写的内容」开启

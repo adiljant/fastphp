@@ -10,7 +10,7 @@
 namespace fast\tools;
 
 #[\AllowDynamicProperties]
-abstract class Model implements \ArrayAccess {
+abstract class Model implements \ArrayAccess, \JsonSerializable {
 
 	// 表名（新写法）；旧写法用 $tableName
 	protected $table       = null;
@@ -296,8 +296,14 @@ abstract class Model implements \ArrayAccess {
 		unset($this->data[$name], $this->relations[$name]);
 	}
 
+	/**
+	 * 与 __isset() 保持一致：按 array_key_exists 判存在，null 值也算「字段存在」。
+	 * 原先用 isset()，null 值返回 false，与 $model->x 给出相反答案。
+	 */
 	#[\ReturnTypeWillChange]
-	public function offsetExists($offset){return isset($this->data[$offset]);}
+	public function offsetExists($offset){
+		return array_key_exists($offset, $this->data) || isset($this->relations[$offset]);
+	}
 	#[\ReturnTypeWillChange]
 	public function offsetGet($offset){return $this->getAttr($offset);}
 	#[\ReturnTypeWillChange]
@@ -328,6 +334,16 @@ abstract class Model implements \ArrayAccess {
 
 	public function toJson(){
 		return json_encode($this->toArray(), JSON_UNESCAPED_UNICODE);
+	}
+
+	/**
+	 * 让 json_encode($model) 走 toArray()。
+	 * 原先所有属性都是 protected，json_encode($model) 得到 "{}"，
+	 * 而套一层 Collection 反而能正常序列化 —— 同一个返回对象行为不一致。
+	 */
+	#[\ReturnTypeWillChange]
+	public function jsonSerialize(){
+		return $this->toArray();
 	}
 
 	public function __toString(){return $this->toJson();}
@@ -408,8 +424,9 @@ abstract class Model implements \ArrayAccess {
 
 	public static function find($id = null){
 		$model = new static();
-		$query = $model->newQuery();
-		if(!is_null($id)){$query->where($model->getPk(), $id);}
+		// 走 applyWhere：支持标量主键 / 数组条件 / 闭包三种形态。
+		// 原实现只处理标量，Article::find(['id' => 1]) 会生成 WHERE `id` `id` 这样的畸形 SQL。
+		$query = $model->applyWhere($model->newQuery(), $id);
 		return $query->find();
 	}
 
@@ -482,6 +499,9 @@ abstract class Model implements \ArrayAccess {
 	/**
 	 * 按主键批量删除（软删除模型自动走软删除，与实例 delete() 语义一致）
 	 * Article::destroy(1) / Article::destroy(array(1, 2)) / Article::destroy('1,2')
+	 *
+	 * 逐条走实例 delete()，因此 before_delete / after_delete 事件会触发，
+	 * 与 $article->delete() 行为一致。原实现直接拼 SQL，事件完全不触发。
 	 */
 	public static function destroy($ids){
 		$model = new static();
@@ -495,25 +515,71 @@ abstract class Model implements \ArrayAccess {
 			}
 		}
 		if(empty($list)){return 0;}
-		// 软删除模型：置 delete_time，而不是物理删除（修复 2.4.0 之前 destroy 真删的语义 bug）
-		if($model->softDelete){
-			$value = $model->timestampType === 'datetime' ? date('Y-m-d H:i:s') : time();
-			return $model->newQuery()->whereIn($pk, $list)->update(array($model->deleteTime => $value));
+		$rows = $model->newQuery()->whereIn($pk, $list)->select();
+		if($rows instanceof Collection){$rows = $rows->toArray();}
+		if(empty($rows)){return 0;}
+		$count = 0;
+		foreach($rows as $row){
+			$one = new static();
+			$one->setRawData((array)$row);
+			$one->setExists(true);
+			try{
+				$one->delete();
+				$count++;
+			}catch(\Throwable $e){
+				// 单条失败不中断整批，但也不计入成功数
+				continue;
+			}
 		}
-		return $model->newQuery()->where($pk, 'in', $list)->delete();
+		return $count;
 	}
 
 	/**
-	 * 批量保存
+	 * 低层逃生舱：直接拼 SQL 批量删除，不触发模型事件
+	 */
+	public static function destroyRaw($ids){
+		$model = new static();
+		$pk    = $model->getPk();
+		if(is_array($ids)){
+			$list = $ids;
+		}else{
+			$list = array();
+			foreach(explode(',', (string)$ids) as $id){
+				if(trim($id) !== ''){$list[] = trim($id);}
+			}
+		}
+		if(empty($list)){return 0;}
+		$query = $model->newQuery();
+		// 对软删除模型，destroyRaw 走软删除语义（只 update delete_time、不触发事件），
+		// 但必须 withTrashed 绕过软删除过滤，否则已软删行被排除、更新不到（逃生舱静默失效）。
+		if($model->softDelete){
+			$query->withTrashed();
+			$query->whereIn($pk, $list);
+			$value = $model->timestampType === 'datetime' ? date('Y-m-d H:i:s') : time();
+			return $query->update(array($model->deleteTime => $value));
+		}
+		return $query->where($pk, 'in', $list)->delete();
+	}
+
+	/**
+	 * 批量保存（N 条独立 INSERT，包在事务里，中途失败整体回滚）
 	 */
 	public static function saveAll(array $list){
 		$models = array();
-		foreach($list as $item){
-			$model = new static();
-			$data  = $item instanceof Model ? $item->getData() : (array)$item;
-			$model->fill($data);
-			$model->save();
-			$models[] = $model;
+		$run = function() use ($list, &$models){
+			foreach($list as $item){
+				$model = new static();
+				$data  = $item instanceof Model ? $item->getData() : (array)$item;
+				$model->fill($data);
+				$model->save();
+				$models[] = $model;
+			}
+		};
+		$first = new static();
+		if($first->isVirtual() || !class_exists('fast\\tools\\Database')){
+			$run();
+		}else{
+			Database::transaction($run, $first->getConnectionName());
 		}
 		return new Collection($models);
 	}
@@ -523,6 +589,13 @@ abstract class Model implements \ArrayAccess {
 	 * Article::update(array('title' => 'x'), 1);
 	 * Article::update(array('title' => 'x'), array('id' => 1));
 	 * Article::update(array('title' => 'x'));   // 数据里带主键
+	 *
+	 * 逐条走「查出模型 → fill() → save()」，因此修改器、只读字段、写入白名单、
+	 * 自动时间戳、模型事件、保存前校验全部生效 —— 与 $article->save() 结果一致。
+	 * 原实现直接 newQuery()->update($data)，绕过上述全部模型能力，
+	 * 同一份「更新文章」逻辑用两种写法会得到不同结果（update_time 不刷新、readonly 被改写、事件不触发）。
+	 *
+	 * 条件命中多条时逐条处理并返回受影响行数；条件不是单主键时仍走模型路径。
 	 */
 	public static function update(array $data = array(), $where = null){
 		$model = new static();
@@ -530,6 +603,39 @@ abstract class Model implements \ArrayAccess {
 			$pk = $model->getPk();
 			if(!isset($data[$pk])){
 				throw new \FastException('静态 update 需要条件，或在数据里带上主键 '.$pk);
+			}
+			$where = array($pk => $data[$pk]);
+			unset($data[$pk]);
+		}
+		$query = $model->applyWhere($model->newQuery(), $where);
+		// 取主键列表后逐条走模型保存路径
+		$pk    = $model->getPk();
+		$rows  = $query->field($pk)->select();
+		if($rows instanceof Collection){$rows = $rows->toArray();}
+		if(empty($rows)){return 0;}
+		$affected = 0;
+		foreach($rows as $row){
+			$id = is_array($row) ? (isset($row[$pk]) ? $row[$pk] : null) : null;
+			if(is_null($id)){continue;}
+			$one = new static();
+			$one->setRawData(array($pk => $id));
+			$one->setExists(true);
+			$one->fill($data);
+			if($one->save() !== false){$affected++;}
+		}
+		return $affected;
+	}
+
+	/**
+	 * 低层逃生舱：直接拼 SQL 更新，不走任何模型特性（修改器 / 只读 / 事件 / 时间戳 / 校验）
+	 * 仅在明确需要批量 SQL 更新时使用；日常更新请用 update() 或 $model->save()
+	 */
+	public static function updateRaw(array $data = array(), $where = null){
+		$model = new static();
+		if(is_null($where)){
+			$pk = $model->getPk();
+			if(!isset($data[$pk])){
+				throw new \FastException('updateRaw 需要条件，或在数据里带上主键 '.$pk);
 			}
 			$where = array($pk => $data[$pk]);
 			unset($data[$pk]);
@@ -714,13 +820,22 @@ abstract class Model implements \ArrayAccess {
 			throw new \FastException('更新需要主键值（'.$pk.'）');
 		}
 		if($this->virtual){return true;}
+		// 软删除模型：newQuery() 带软删除条件，对已删除的记录更新会影响 0 行。
+		// 原先无论影响几行都执行 $this->origin = $this->data 并返回成功 ——
+		// 数据没改，调用方以为改了。这里改用 withTrashed() 并按 rowCount 判定。
+		$query = $this->newQuery();
+		if($this->softDelete){$query->withTrashed();}
 		$this->fire('before_update');
 		$this->applyTimestamp('update');
 		$this->applyAuto('update');
 		$data = $this->writableData(true);
 		unset($data[$pk]);
 		if(empty($data)){return true;}
-		$rows = $this->newQuery()->where($pk, $this->data[$pk])->update($data);
+		$rows = $query->where($pk, $this->data[$pk])->update($data);
+		if((int)$rows === 0){
+			// 记录已不存在（被软删除或被物理删除）：不刷新 origin，让调用方能看出未生效
+			return 0;
+		}
 		$this->origin = $this->data;
 		$this->fire('after_update');
 		return $rows;
@@ -779,13 +894,18 @@ abstract class Model implements \ArrayAccess {
 			return true;
 		}
 		$this->fire('before_delete');
+		// 软删除模型：newQuery() 带软删除条件，对已删除的记录再删一次会静默成功。
+		// 改用 withTrashed() 并按 rowCount 判定，记录不存在时返回 false。
+		$query = $this->newQuery();
+		if($this->softDelete){$query->withTrashed();}
 		if($this->softDelete){
 			$value = $this->timestampType === 'datetime' ? date('Y-m-d H:i:s') : time();
-			$this->newQuery()->where($pk, $this->data[$pk])->update(array($this->deleteTime => $value));
-			$this->data[$this->deleteTime] = $value;
+			$rows  = $query->where($pk, $this->data[$pk])->update(array($this->deleteTime => $value));
 		}else{
-			$this->newQuery()->where($pk, $this->data[$pk])->delete();
+			$rows  = $query->where($pk, $this->data[$pk])->delete();
 		}
+		if((int)$rows === 0){return false;}
+		if($this->softDelete){$this->data[$this->deleteTime] = $value;}
 		$this->exists = false;
 		$this->fire('after_delete');
 		return true;

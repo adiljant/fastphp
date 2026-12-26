@@ -196,28 +196,30 @@ try{
 	// （不拦的话，开发环境的 routeFallback 会把它回退成首页，看起来像能访问）
 	if(strtolower($controllerName) === 'common'){
 		http_response_code(404);
-		throw new FastException('common 是公共目录，不能作为控制器访问');
+		throw new FastException('common 是公共目录，不能作为控制器访问', 404);
 	}
 	$mode = '/^[A-Za-z0-9_]+$/';
 	$res  = preg_match($mode, $controllerName);
 	if(!$res){$controllerName = 'index';}
 	$controllerFile = FP_PATH.'/'.FP_CONTROLLER.'/'.$controllerName.'.php';
 	// 2.0：可关闭“找不到就回首页”的静默兜底；routeFallback = false 时按 404 处理
-	// 开发环境默认回退到首页；生产环境默认关（配置里写 true 也会被忽略，需要时 define FP_ROUTE_FALLBACK 强制打开）
+	// 默认关闭（安全默认）。配置里写 true 只在开发环境生效；生产环境一律 404，
+	// 确需在生产打开时入口 define('FP_ROUTE_FALLBACK', true) 强制打开。
 	$routeFallback  = sc('routeFallback');
-	$routeFallback  = is_null($routeFallback) ? true : (bool)$routeFallback;
-	if(!defined('FP_ROUTE_FALLBACK') && !fp_env_is_dev()){$routeFallback = false;}
+	$routeFallback  = is_null($routeFallback) ? false : (bool)$routeFallback;
+	if(!fp_env_is_dev()){$routeFallback = false;}
+	if(defined('FP_ROUTE_FALLBACK')){$routeFallback = (bool)FP_ROUTE_FALLBACK;}
 	if(!is_file($controllerFile)){
 		if(!$routeFallback){
 			http_response_code(404);
-			throw new FastException('控制器不存在：'.$controllerName.'（routeFallback 已关闭）');
+			throw new FastException('控制器不存在：'.$controllerName.'（routeFallback 已关闭）', 404);
 		}
 		$controllerName = 'index';
 		$controllerFile = FP_PATH.'/'.FP_CONTROLLER.'/index.php';
 	}
 	if(!is_file($controllerFile)){
 		http_response_code(404);
-		throw new FastException('默认控制器 index 不存在，请检查目录 '.FP_PATH.'/'.FP_CONTROLLER);
+		throw new FastException('默认控制器 index 不存在，请检查目录 '.FP_PATH.'/'.FP_CONTROLLER, 404);
 	}
 	require_once $controllerFile;
 	define('FP_C', $controllerName);
@@ -243,7 +245,7 @@ try{
 	if(!method_exists($controller, $methodName)){
 		if(!$routeFallback && $methodName !== 'index'){
 			http_response_code(404);
-			throw new FastException('方法不存在：'.$controllerName.'::'.$methodName.'（routeFallback 已关闭）');
+			throw new FastException('方法不存在：'.$controllerName.'::'.$methodName.'（routeFallback 已关闭）', 404);
 		}
 		$methodName  = 'index';
 	}
@@ -254,6 +256,9 @@ try{
 	array_shift($router);
 	$controller->gets = $router;
 	define('FP_URL', implode('/', $router));
+	// 把路径参数接进 request()，让 request()->param('param0') / route() 能拿到
+	// （原先 setRoute() 全仓库无调用点，request()->param() 永远取不到路径参数）
+	request()->setRoute($router);
 	$GLOBALS['sql_log'] = array();
 	// 中间件：全局 → 分组 → 路由 → router.php 第三项，最后才是控制器本身
 	$middlewares = middleware_resolve($controllerName, $methodName, $router);
@@ -271,6 +276,8 @@ try{
 		$middlewareSent = true;
 	}
 	if(FP_AUTO_DISPLAY && !$middlewareSent){call_user_func(array($controller, 'display'));}
-	if($controller->trace && FP_AUTO_DISPLAY && !$middlewareSent){trace();}
+	// trace 面板会输出本次请求全部 SQL 与 include 文件绝对路径，仅开发环境 + 显式开启时才渲染
+	$traceOn = $controller->trace || (defined('FP_TRACE') && FP_TRACE);
+	if($traceOn && FP_AUTO_DISPLAY && !$middlewareSent){trace();}
 }catch(FastException $e){$e->showBug();}
 catch(\Throwable $e){fp_exception($e);}

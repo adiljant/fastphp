@@ -8,7 +8,8 @@
  * @author    haijun liu mail:5213606@qq.com
  * @version   2.3.0
  */
-define('FP_ENV'         , 'development'); // 运行环境 development 开发 / production 生产
+// 运行环境 development 开发 / production 生产；缺省 production，本地调试用 SetEnv FP_ENV development
+define('FP_ENV'         , (getenv('FP_ENV') ?: 'production'));
 define('FP_API'        , true);  // 接口模式：success() / error() 输出 JSON
 define('FP_AUTO_DISPLAY', FALSE); // 接口不需要视图，关闭框架视图加载
 // 项目里如果用 Composer 装了依赖，先加载它的 autoload，再进框架

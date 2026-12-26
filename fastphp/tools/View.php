@@ -146,6 +146,8 @@ class View {
 	protected function capture($file, array $data){
 		$owner   = $this->owner;
 		$vars    = array_merge(get_object_vars($owner), $data);
+		// 注意：$content 由框架注入（区块内容），会覆盖模板变量里同名的 content。
+		// 想在模板里用自定义的 content 变量，请换一个名字。
 		$content = $this->content;
 		$fn = function($__file, $__vars, $__content){
 			extract($__vars, EXTR_SKIP);
@@ -154,8 +156,13 @@ class View {
 		};
 		$bound = \Closure::bind($fn, $owner, get_class($owner));
 		ob_start();
-		$bound($file, $vars, $content);
-		return ob_get_clean();
+		try{
+			$bound($file, $vars, $content);
+		}finally{
+			// 模板抛异常时也必须收掉缓冲，否则长驻进程（CLI 常驻 / swoole）会持续泄漏
+			$html = ob_get_clean();
+		}
+		return $html;
 	}
 
 	protected function includeFile($file, array $data){
@@ -171,10 +178,18 @@ class View {
 
 	/**
 	 * 视图名 → 文件路径；找不到时再试 partials/ 目录
+	 *
+	 * 防路径穿越：$name 来自 display($tplName) / part($name)，
+	 * 应用侧若手动传参（如 $this->display($_GET['tpl'])），../../config/db 就能读到
+	 * Web 根外的 PHP 文件并 include 执行。这里拦掉 .. 与绝对路径，
+	 * 并用 realpath() 复核结果仍在视图根之内。
 	 */
 	protected function locate($name){
 		$name = trim((string)$name, '/\\');
 		if($name === ''){return null;}
+		// 拦掉 .. 段与盘符 / 绝对路径
+		if(strpos($name, '..') !== false){return null;}
+		if(preg_match('/^[A-Za-z]:/', $name)){return null;}
 		$rel = str_replace(array('/', '\\'), DIRECTORY_SEPARATOR, $name);
 		if(substr($rel, -4) !== '.php'){
 			if($this->type === 'file'){
@@ -184,10 +199,21 @@ class View {
 			}
 		}
 		$file = $this->root.DIRECTORY_SEPARATOR.$rel;
-		if(is_file($file)){return $file;}
+		if(is_file($file) && $this->insideRoot($file)){return $file;}
 		$alt = $this->root.DIRECTORY_SEPARATOR.'partials'.DIRECTORY_SEPARATOR.$rel;
-		if(is_file($alt)){return $alt;}
+		if(is_file($alt) && $this->insideRoot($alt)){return $alt;}
 		return null;
+	}
+
+	/**
+	 * 复核文件真实路径仍在视图根目录内（防符号链接逃逸）
+	 */
+	protected function insideRoot($file){
+		$realRoot = realpath($this->root);
+		$realFile = realpath($file);
+		if($realRoot === false || $realFile === false){return false;}
+		$realRoot = rtrim($realRoot, '/\\').DIRECTORY_SEPARATOR;
+		return strpos($realFile, $realRoot) === 0;
 	}
 
 	/**
@@ -196,9 +222,11 @@ class View {
 	protected function locateLayout($name){
 		$name = trim((string)$name, '/\\');
 		if($name === ''){return null;}
+		if(strpos($name, '..') !== false){return null;}
+		if(preg_match('/^[A-Za-z]:/', $name)){return null;}
 		if(strpos($name, 'layouts/') !== 0 && strpos($name, 'layouts\\') !== 0){
 			$file = $this->root.DIRECTORY_SEPARATOR.'layouts'.DIRECTORY_SEPARATOR.$name.'.php';
-			if(is_file($file)){return $file;}
+			if(is_file($file) && $this->insideRoot($file)){return $file;}
 		}
 		return $this->locate($name);
 	}

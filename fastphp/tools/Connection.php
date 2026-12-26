@@ -52,6 +52,15 @@ class Connection {
 		$conf    = $this->config;
 		$type    = empty($conf['databaseType']) ? 'mysql' : strtolower($conf['databaseType']);
 		$charset = empty($conf['charset']) ? 'utf8mb4' : $conf['charset'];
+		// 字符集名会裸拼进 SET NAMES，加白名单（配置可信时无风险，但不应依赖这一点）
+		if(!preg_match('/^[A-Za-z0-9_]+$/', (string)$charset)){
+			throw new \FastException('非法的数据库字符集：'.$charset);
+		}
+		$host   = isset($conf['host'])   ? $conf['host']   : '127.0.0.1';
+		$port   = isset($conf['port'])   ? $conf['port']   : '3306';
+		$dbname = isset($conf['dbname']) ? $conf['dbname'] : '';
+		$user   = isset($conf['user'])   ? $conf['user']   : '';
+		$pwd    = isset($conf['pwd'])    ? $conf['pwd']    : '';
 		$options = array(
 			\PDO::ATTR_ERRMODE            => \PDO::ERRMODE_EXCEPTION,
 			\PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
@@ -60,13 +69,17 @@ class Connection {
 		try{
 			switch($type){
 				case 'sqlsrv':
-					$dsn = "sqlsrv:Server={$conf['host']},{$conf['port']};Database={$conf['dbname']}";
+					$dsn = "sqlsrv:Server={$host},{$port};Database={$dbname}";
+					break;
+				case 'sqlite':
+					// composer.json 的 suggest 里声明了 ext-pdo_sqlite，原先没有对应分支会按 MySQL 拼 DSN 直接失败
+					$dsn = 'sqlite:'.$dbname;
 					break;
 				case 'mysql':
 				default:
-					$dsn = "mysql:host={$conf['host']};port={$conf['port']};dbname={$conf['dbname']};charset={$charset}";
+					$dsn = "mysql:host={$host};port={$port};dbname={$dbname};charset={$charset}";
 			}
-			$this->pdo = new \PDO($dsn, $conf['user'], $conf['pwd'], $options);
+			$this->pdo = new \PDO($dsn, $user, $pwd, $options);
 			if($type == 'mysql'){
 				// 与 DSN 保持一致，避免 SET NAMES 覆盖
 				$this->pdo->exec('SET NAMES '.$charset);
@@ -206,11 +219,16 @@ class Connection {
 
 	/**
 	 * 闭包事务：异常自动回滚并继续抛出
-	 * MySQL 的 DDL（CREATE/DROP TABLE 等）会隐式提交事务，此时 commit 报
-	 * "no active transaction" 属正常情况，框架自动容忍并把事务计数归零。
+	 *
+	 * MySQL 的 DDL（CREATE/DROP TABLE 等）会隐式提交整个事务。
+	 * 此时 commit 报 "no active transaction"：
+	 *   - 处于最外层（entryDepth === 1）时，DDL 就是这个事务的全部内容，容忍并把计数归零；
+	 *   - 处于嵌套层（entryDepth > 1）时，**外层事务已被静默丢弃**，
+	 *     继续往下走会让调用方以为外层还在事务里。这里直接抛异常让问题暴露。
 	 */
 	public function transaction(\Closure $callback){
 		$this->beginTransaction();
+		$entryDepth = $this->transactions;
 		try{
 			$result = $callback($this);
 			try{
@@ -219,7 +237,11 @@ class Connection {
 				if(stripos($e->getMessage(), 'no active transaction') === false && stripos($e->getMessage(), 'no active') === false){
 					throw $e;
 				}
-				$this->transactions = 0;   // DDL 已隐式提交，恢复初始状态
+				if($entryDepth > 1){
+					$this->transactions = 0;
+					throw new \FastException('嵌套事务中的 DDL 隐式提交了外层事务，外层事务已失效（请勿在事务里执行 DDL）');
+				}
+				$this->transactions = 0;   // 最外层：DDL 已隐式提交，恢复初始状态
 			}
 			return $result;
 		}catch(\Throwable $e){
@@ -252,17 +274,27 @@ class Connection {
 	public function setLog($flag){$this->log = (bool)$flag; return $this;}
 
 	protected function record($sql, $ok, $startTime, $error = ''){
-		if(!$this->log){return;}
-		if(!isset($GLOBALS['sql_log']) || !is_array($GLOBALS['sql_log'])){
-			$GLOBALS['sql_log'] = array();
+		// 内存里的 SQL 全量累积只在需要时开启（trace 面板 / 调试）。
+		// 生产环境一个执行 5000 条 SQL 的请求会在内存里留 5000 条完整语句，而面板根本不会渲染。
+		// 慢 SQL 落盘不受此开关影响，始终记录。
+		$keep = $this->log;
+		if($keep && !defined('FP_SQL_LOG')){
+			// 未显式声明时跟随调试模式
+			$keep = defined('FP_DEBUG') ? (bool)FP_DEBUG : false;
+		}
+		if($keep){
+			if(!isset($GLOBALS['sql_log']) || !is_array($GLOBALS['sql_log'])){
+				$GLOBALS['sql_log'] = array();
+			}
+			$ms = round((microtime(true) - $startTime) * 1000, 2);
+			$GLOBALS['sql_log'][] = array(
+				$ok ? '执行成功' : '执行失败',
+				$sql,
+				$ms,
+				$error,
+			);
 		}
 		$ms = round((microtime(true) - $startTime) * 1000, 2);
-		$GLOBALS['sql_log'][] = array(
-			$ok ? '执行成功' : '执行失败',
-			$sql,
-			$ms,
-			$error,
-		);
 		$this->slowLog($sql, $ms, $ok, $error);
 	}
 
@@ -273,7 +305,7 @@ class Connection {
 		$limit = isset($this->config['slowSql']) ? (int)$this->config['slowSql'] : 0;
 		if($limit <= 0 || $ms < $limit){return;}
 		$dir = defined('FP_ROOT') ? FP_ROOT.'/storage/logs' : dirname(dirname(dirname(__FILE__))).'/storage/logs';
-		if(!is_dir($dir)){@mkdir($dir, 0777, true);}
+		if(!is_dir($dir)){@mkdir($dir, 0750, true);}
 		$line = '['.date('Y-m-d H:i:s').'] '.$ms.'ms '.($ok ? 'OK' : 'FAIL').' '.$sql.($error ? ' | '.$error : '')."\n";
 		@file_put_contents($dir.'/slow.log', $line, FILE_APPEND | LOCK_EX);
 	}

@@ -17,6 +17,22 @@ $base = dirname(__DIR__).DIRECTORY_SEPARATOR.'fastphp';
 require $base.DIRECTORY_SEPARATOR.'tools'.DIRECTORY_SEPARATOR.'Request.php';
 require $base.DIRECTORY_SEPARATOR.'tools'.DIRECTORY_SEPARATOR.'Validate.php';
 require $base.DIRECTORY_SEPARATOR.'tools'.DIRECTORY_SEPARATOR.'Throttle.php';
+require $base.DIRECTORY_SEPARATOR.'tools'.DIRECTORY_SEPARATOR.'traits'.DIRECTORY_SEPARATOR.'Respond.php';
+
+// 用 Respond trait 的测试桩，反射调用 protected 的 safeRedirectUrl
+class FpRespondProbe {
+    use fast\tools\traits\Respond;
+}
+$_SERVER['HTTP_HOST'] = 'testframework.com';
+$safeRedirect = null;
+try{
+    $ref = new ReflectionMethod('FpRespondProbe', 'safeRedirectUrl');
+    $ref->setAccessible(true);
+    $probe = new FpRespondProbe();
+    $safeRedirect = function($url) use ($ref, $probe){ return $ref->invoke($probe, $url); };
+}catch(\Throwable $e){
+    $safeRedirect = null;
+}
 
 $pass = 0; $fail = 0;
 function ok($title, $cond, $extra = ''){
@@ -109,7 +125,23 @@ ok('session：start_session 路径 SameSite=Lax', isset($sessInfo['samesite']) &
 $hash = hash_password('s3cret');
 ok('密码：hash 生成且可校验', check_password('s3cret', $hash) === true && check_password('wrong', $hash) === false);
 
-// 4. Throttle 限流
+// 4. 开放重定向拦截（safeRedirectUrl）
+if($safeRedirect !== null){
+    $sr = $safeRedirect;
+    $fpsroot = defined('FP_SROOT') ? FP_SROOT : '/';
+    ok('开放重定向：站内相对路径放行', $sr('/article/1') === '/article/1', $sr('/article/1'));
+    ok('开放重定向：带 query 的相对路径放行', $sr('/list?a=1') === '/list?a=1', $sr('/list?a=1'));
+    ok('开放重定向：javascript: 被拦回落', $sr('javascript:alert(1)') === $fpsroot, $sr('javascript:alert(1)'));
+    ok('开放重定向：控制字符绕过 javascript: 被拦', $sr('java\tscript:alert(1)') === $fpsroot, $sr('java\tscript:alert(1)'));
+    ok('开放重定向：data: 被拦回落', $sr('data:text/html,<script>') === $fpsroot, $sr('data:text/html,<script>'));
+    ok('开放重定向：协议相对 //evil.com 被拦', $sr('//evil.com/x') === $fpsroot, $sr('//evil.com/x'));
+    ok('开放重定向：外站绝对地址被拦', $sr('http://evil.com/x') === $fpsroot, $sr('http://evil.com/x'));
+    ok('开放重定向：同源绝对地址放行', $sr('http://testframework.com/a') === 'http://testframework.com/a', $sr('http://testframework.com/a'));
+    ok('开放重定向：空值回落', $sr('') === $fpsroot, $sr(''));
+    ok('开放重定向：非字符串回落', $sr(123) === $fpsroot, var_export($sr(123), true));
+}
+
+// 5. Throttle 限流
 $key = 'test:'.getmypid().':'.uniqid();
 throttle_clear($key);
 $results = array();

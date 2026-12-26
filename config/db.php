@@ -13,7 +13,7 @@ $conf = array(
 	'user'         => 'root',       // 账户
 	'pwd'          => 'root',       // 密码
 	'dbname'       => 'test',       // 库名
-	'charset'      => 'utf8',       // 字符集
+	'charset'      => 'utf8mb4',   // 字符集（utf8 只有 3 字节，中文 emoji / 生僻字会截断）
 	'pre'          => '',           // 表前缀：pre 为 fp_ 时 db('article') 查 fp_article
 	'slowSql'      => 500,          // 慢 SQL 阈值（毫秒），超过写 storage/logs/slow.log；0 关闭
 );

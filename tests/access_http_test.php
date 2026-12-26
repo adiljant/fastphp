@@ -115,7 +115,9 @@ ok('can post.edit.own = true', isset(json($r)['data']['can']) && json($r)['data'
 $r = req('acl/can/post.delete');
 ok('can post.delete = false', isset(json($r)['data']['can']) && json($r)['data']['can'] === false, $r['body']);
 $r = req('acl/can/post.add|user.manage');
-ok('can a|b = true', isset(json($r)['data']['can']) && json($r)['data']['can'] === true, $r['body']);
+// 安全加固：竖线 | 不是合法路径字符，路由的路径参数白名单应拦截为 400，
+// 避免 |、<、> 等字符经分页/参数反射回页面（a|b 多权限运算已在单元测试覆盖）。
+ok('竖线 | 被路径白名单拦截 → 400', $r['code'] === 400, 'code='.$r['code'].' body='.$r['body']);
 
 /* 5. 无权限 */
 $r = req('acl/admin');

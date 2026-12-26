@@ -41,14 +41,22 @@ class Session {
 		return self::$conf;
 	}
 
+	/**
+	 * 保证会话处于 ACTIVE 状态。
+	 *
+	 * 注意：全局助手 start_session() 默认会在启动后立刻 session_write_close()，
+	 * 之后写 $_SESSION 不落盘。本门面必须保持会话打开，
+	 * 否则 set() / flash() / delete() 的写入会静默丢失，regenerate() / destroy() 也永远返回 false。
+	 */
 	protected static function ensure(){
-		if(session_status() === PHP_SESSION_NONE && !headers_sent()){
-			self::cookieParams();
-			if(self::conf()['autostart'] && function_exists('start_session')){
-				\start_session();
-			}else{
-				session_start();
-			}
+		if(session_status() === PHP_SESSION_ACTIVE){return;}
+		if(headers_sent()){return;}
+		self::cookieParams();
+		if(function_exists('start_session') && defined('FP_SESSION_TYPE') && defined('FP_SESSION_DIR')){
+			// keepOpen = true：启动后不关闭会话
+			\start_session(true);
+		}else{
+			session_start();
 		}
 	}
 

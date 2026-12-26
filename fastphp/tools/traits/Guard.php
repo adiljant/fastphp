@@ -99,10 +99,11 @@ trait Guard {
 	}
 	
 	// 将 gets 指定数据整数化
+	// $val 是「为空时采用的默认值」，原先签名里有这个参数但从未使用（永远写 0）
 
 	protected function intVal($key, $val = 0){
-		if(empty($this->gets[$key])){
-			$this->gets[$key] = 0;
+		if(!isset($this->gets[$key]) || $this->gets[$key] === '' || $this->gets[$key] === null){
+			$this->gets[$key] = (int)$val;
 		}else{
 			$this->gets[$key] = intval($this->gets[$key]);
 		}

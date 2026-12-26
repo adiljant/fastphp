@@ -40,8 +40,10 @@ t('生成 captcha.php', is_file($confDir . '/captcha.php'));
 t('生成文件数 = 模板数', count(glob($confDir . '/*.php')) === count(glob($fpRoot . '/fastphp/templates/config/*.php')));
 t('生成 log.php', is_file($confDir . '/log.php'));
 
+// config_load() 是「文件名即配置项名」：markdown.php 返回的数组整体成为 sc('markdown')，
+// 所以文件里必须直接平铺键，不能再套一层 'markdown'（多套一层会让用户改配置静默不生效）。
 $md = include $confDir . '/markdown.php';
-t('markdown.php 挂在 markdown 键下（Markdown 读 sc(markdown)）', isset($md['markdown']) && is_array($md['markdown']) && array_key_exists('allowHtml', $md['markdown']));
+t('markdown.php 平铺键（sc(markdown) 直接可读）', !isset($md['markdown']) && array_key_exists('allowHtml', $md) && array_key_exists('breaks', $md));
 
 $appGen = include $confDir . '/app.php';
 t('app.php 含 middleware.global 段', isset($appGen['middleware']['global']));

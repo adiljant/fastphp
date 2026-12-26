@@ -109,6 +109,9 @@ class Access {
 	 */
 	public function login(array $user){
 		$this->ensureSession();
+		// ensureSession() 结尾会 session_write_close()，此处必须重新打开会话，
+		// 否则 session_status() 恒为 NONE，session_regenerate_id() 一次都不会执行。
+		$this->reopenSession();
 		if(session_status() === PHP_SESSION_ACTIVE){@session_regenerate_id(true);}
 		$this->sessionSet($this->conf['session'], $user);
 		$this->user   = $user;
@@ -118,12 +121,21 @@ class Access {
 	}
 
 	/**
-	 * 退出：清掉用户信息与全部 token
+	 * 退出：销毁会话并换新 id，被窃取的旧 cookie 立即失效
 	 */
 	public function logout(){
 		$this->ensureSession();
-		$this->sessionSet($this->conf['session'], null);
-		$this->sessionSet('__fp_token', null);
+		$this->reopenSession();
+		$_SESSION = array();
+		if(session_status() === PHP_SESSION_ACTIVE){
+			// 清掉会话 cookie，再销毁服务端数据
+			if(!headers_sent() && ini_get('session.use_cookies')){
+				$p = session_get_cookie_params();
+				@setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+			}
+			@session_destroy();
+		}
+		$this->sessionReady = false;
 		$this->user   = null;
 		$this->loaded = false;
 		$this->rights = array();
@@ -410,7 +422,9 @@ class Access {
 			header('Location: '.$url);
 			exit;
 		}
-		throw new \FastException($message);
+		// 页面模式且无跳转地址：抛异常走框架错误渲染，带上真实状态码，
+		// 让 showBug() 能返回正确的 401/403 而不是一律 500。
+		throw new \FastException($message, (int)$code);
 	}
 
 	protected function wantsJson(){
@@ -465,8 +479,9 @@ class Access {
 			if($right === '*' || $right === $rule){return true;}
 			// 授权项是前缀通配：post.* 命中 post.add
 			if(substr($right, -2) === '.*' && strpos($rule, substr($right, 0, -1)) === 0){return true;}
-			// 查询项是前缀通配：查 post.* 时，拥有 post.add 也算
-			if(substr($rule, -2) === '.*' && strpos($right, substr($rule, 0, -1)) === 0){return true;}
+			// 注意：不能反着匹配。查询项是通配（check('post.*')）时，
+			// 语义是「需要全部 post 权限」，只被授予 post.add 不应通过，
+			// 否则窄权限能通过宽检查，权限判断方向就错了。
 		}
 		return false;
 	}
@@ -532,6 +547,17 @@ class Access {
 		@session_start();
 		@session_write_close();
 		$this->sessionReady = true;
+	}
+
+	/**
+	 * 重新打开会话到 ACTIVE 状态（ensureSession() / sessionSet() 都会把会话关掉，
+	 * 需要 session_regenerate_id() / session_destroy() 时必须先调它）
+	 */
+	protected function reopenSession(){
+		if(session_status() === PHP_SESSION_ACTIVE){return true;}
+		if(headers_sent()){return false;}
+		if(function_exists('fp_session_cookie_params')){fp_session_cookie_params();}
+		return @session_start();
 	}
 
 	protected function sessionSet($key, $value){

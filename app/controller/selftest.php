@@ -780,21 +780,33 @@ class Selftest extends Base {
 		});
 
 		$this->attempt('captcha 规则：错误 / 空值 / 缺字段', function(){
-			$_SESSION['fp_captcha'] = array('code' => 'ab3d', 'time' => time());
+			// 用 Captcha 实例按真实流程生成验证码（store() 会落盘），
+			// 避免手动写 $_SESSION 未落盘、被 stored() 重新 start_session() 覆盖。
+			$c = new \fast\tools\Captcha(array('session' => 'fp_captcha'));
+			$c->make();
+			$real = $c->code();
 			$v = validate(array('captcha' => 'captcha'));
 			if($v->check(array('captcha' => 'zzzz'))){return '错误答案竟然通过';}
-			if(!isset($_SESSION['fp_captcha'])){return '失败时不应清除答案';}
+			// 失败不销毁：正确答案仍有效
+			if($c->stored() !== $real){return '失败时不应清除答案';}
 			if($v->check(array('captcha' => ''))){return '空值竟然通过';}
 			if($v->check(array())){return '缺字段竟然通过';}
+			$c->clear();
 			unset($_SESSION['fp_captcha']);
 			return true;
 		});
 
 		$this->attempt('captcha 规则：captcha:键名 与过期', function(){
-			$_SESSION['login_captcha'] = array('code' => 'x9y7', 'time' => time());
+			$c = new \fast\tools\Captcha(array('session' => 'login_captcha'));
+			$c->make();
+			$real = $c->code();
 			$v = validate(array('captcha' => 'captcha:login_captcha'));
-			if(!$v->check(array('captcha' => 'X9Y7'))){return '自定义键或大小写未通过：'.$v->getError();}
+			if(!$v->check(array('captcha' => strtoupper($real)))){return '自定义键或大小写未通过：'.$v->getError();}
+			$c->clear();
+			// 过期：直接写入一个超期的验证码并落盘
+			\start_session(true);
 			$_SESSION['fp_captcha'] = array('code' => 'ab3d', 'time' => time() - 400);
+			@session_write_close();
 			$v2 = validate(array('captcha' => 'captcha'));
 			if($v2->check(array('captcha' => 'ab3d'))){return '过期验证码竟然通过';}
 			unset($_SESSION['fp_captcha'], $_SESSION['login_captcha']);

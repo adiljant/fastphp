@@ -848,7 +848,9 @@ class Markdown{
 		// 禁止 blob: / filesystem: / file:（blob 可承载脚本，filesystem 可指向本地文件）
 		if(preg_match('/^(blob|filesystem|file):/', $check)){return '#';}
 		if(preg_match('/^data:/', $check)){
-			if($isImage && preg_match('~^data:image/(png|jpeg|jpg|gif|webp|svg\+xml);base64,~', $check)){return $u;}
+			// 只放行位图：SVG 可以内嵌 <script>，在 data: URI 场景下（部分浏览器 / 旧版 WebView /
+			// 作为 <object> 或直接导航打开时）脚本会被执行，等于存储型 XSS。
+			if($isImage && preg_match('~^data:image/(png|jpeg|jpg|gif|webp);base64,~', $check)){return $u;}
 			return '#';
 		}
 		return $u;

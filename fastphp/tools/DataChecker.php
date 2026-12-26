@@ -28,10 +28,14 @@ class DataChecker {
 
 	public function check(){
 		if($this->checkToken){
-			$token = get_token();
-			$posted = isset($_POST['__token__']) ? $_POST['__token__'] : null;
-			if(!$token || $token !== $posted){
+			// 用 session 里的令牌比对（random_bytes 生成，密码学安全）。
+			// 原实现走 get_token()（cookie 双提交 + uniqid()）：token 随 cookie 自动发送，
+			// 攻击者只要能设置 cookie 就能绕过，且 uniqid() 纯时间派生可预测 —— 这不是有效的 CSRF 防护。
+			$posted = isset($this->data['__token__']) ? $this->data['__token__'] : (isset($_POST['__token__']) ? $_POST['__token__'] : null);
+			$stored = function_exists('token') ? token('__token__') : null;
+			if(empty($stored) || empty($posted) || !hash_equals((string)$stored, (string)$posted)){
 				$this->error = 'token error';
+				$this->errors['__token__'] = 'token error';
 				return false;
 			}
 		}
@@ -75,6 +79,7 @@ class DataChecker {
 	protected function normalizeRules($rule){
 		$result = array();
 		if(!is_array($rule)){$rule = array($rule);}
+		if(empty($rule)){return $result;}
 		// array('string', '2,10', '消息')
 		if(isset($rule[0]) && is_string($rule[0])){
 			$result[] = array($rule[0], isset($rule[1]) ? $rule[1] : null, isset($rule[2]) ? $rule[2] : null);
@@ -82,6 +87,8 @@ class DataChecker {
 		}
 		foreach($rule as $item){
 			if(is_array($item)){
+				// 空数组会产生 undefined offset，这里跳过
+				if(!isset($item[0])){continue;}
 				$result[] = array($item[0], isset($item[1]) ? $item[1] : null, isset($item[2]) ? $item[2] : null);
 			}else{
 				$result[] = array($item, null, null);

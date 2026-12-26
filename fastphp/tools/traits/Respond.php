@@ -14,7 +14,7 @@ trait Respond {
 			http_response_code($code);
 			header('Content-Type: application/json; charset=utf-8');
 		}
-		halt(json_encode(array('status' => $type, 'data' => $data), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+		halt(json_encode(array('status' => $type, 'data' => $data), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), true);
 	}
 	
 	// 获取数据列表
@@ -67,8 +67,12 @@ trait Respond {
 
 	/**
 	 * 跳转
+	 *
+	 * $url 会做协议白名单校验：只允许站内相对路径或同源绝对地址，
+	 * 其余（javascript: / data: / 外站）降级为站点根，避免开放重定向与反射型 XSS。
 	 */
 	public function redirect($url, $code = 302){
+		$url = $this->safeRedirectUrl($url);
 		if(!headers_sent()){
 			http_response_code($code);
 			header('Location: '.$url);
@@ -77,10 +81,37 @@ trait Respond {
 	}
 
 	/**
-	 * 成功返回：接口（FP_API = true / ajax / json）返回 JSON，页面返回提示页
+	 * 跳转地址白名单：只放行站内相对路径与同源绝对地址
+	 * @param mixed $url
+	 * @return string
 	 */
-	public function success($msg = '操作成功', $data = null, $url = null){
-		return $this->renderResult(0, $msg, $data, $url, 200);
+	protected function safeRedirectUrl($url){
+		$fallback = defined('FP_SROOT') ? FP_SROOT : '/';
+		if(!is_string($url) || $url === ''){return $fallback;}
+		$u = trim($url);
+		// 去掉控制字符与空白，防止 "java\tscript:" 这类绕过
+		$check = preg_replace('/[\x00-\x20]/', '', strtolower($u));
+		if($check === ''){return $fallback;}
+		// 协议相对地址 //evil.com 不放行
+		if(strpos($check, '//') === 0){return $fallback;}
+		// 站内相对路径（含 query / hash）
+		if($check[0] === '/' || $check[0] === '?' || $check[0] === '#'){return $u;}
+		// 同源绝对地址
+		$host = isset($_SERVER['HTTP_HOST']) ? strtolower($_SERVER['HTTP_HOST']) : '';
+		if($host !== '' && preg_match('#^https?://'.preg_quote($host, '#').'([/:?\#]|$)#i', $u)){
+			return $u;
+		}
+		// 其余一律视为不可信（javascript: / data: / 外站地址）
+		return $fallback;
+	}
+
+	/**
+	 * 成功返回：接口（FP_API = true / ajax / json）返回 JSON，页面返回提示页
+	 *
+	 * 参数顺序：success($msg, $data, $url, $code)
+	 */
+	public function success($msg = '操作成功', $data = null, $url = null, $code = 200){
+		return $this->renderResult(0, $msg, $data, $url, $code);
 	}
 
 
@@ -90,19 +121,37 @@ trait Respond {
 	 * 默认 HTTP 200：业务失败（校验不过、账号密码错）不是服务器错误，
 	 * 前端按 JSON 里的 code 判断即可；需要真正的 HTTP 错误码时显式传 $code，
 	 * 例如 $this->error('页面不存在', null, 404)。
+	 *
+	 * 参数顺序：error($msg, $url, $code, $data) —— 与 success() 不同，第 2 参是 url。
+	 * 历史原因保留此签名；为了不写错，传入数组到第 2 参会自动识别为 $data（见 renderResult）。
+	 * 新代码建议用 errorResult($msg, $data, $url, $code)，与 success() 完全对齐。
 	 */
 	public function error($msg = '操作失败', $url = null, $code = 200, $data = null){
+		// 兼容：有人按 success() 的顺序写 error($msg, $data)，第 2 参传了数组
+		if(is_array($url) || is_object($url)){
+			$data = $url;
+			$url  = null;
+		}
 		return $this->renderResult(1, $msg, $data, $url, $code);
 	}
-	
+
+	/**
+	 * 失败返回（与 success() 参数顺序完全一致，推荐新代码使用）
+	 */
+	public function errorResult($msg = '操作失败', $data = null, $url = null, $code = 200){
+		return $this->renderResult(1, $msg, $data, $url, $code);
+	}
+
 	// 统一结果输出
 	protected function renderResult($status, $msg, $data, $url, $code){
+		// 跳转地址先过白名单，再进 JSON / 模板 / 兜底页
+		if(!is_null($url)){$url = $this->safeRedirectUrl($url);}
 		if(!headers_sent()){http_response_code($status === 0 ? 200 : (int)$code);}
 		$payload = array('code' => $status, 'msg' => $msg, 'data' => $data);
 		if(!is_null($url)){$payload['url'] = $url;}
 		if($this->wantsJson()){
 			if(!headers_sent()){header('Content-Type: application/json; charset=utf-8');}
-			halt(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+			halt(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), true);
 		}
 		if(!headers_sent()){header('Content-Type: text/html; charset=utf-8');}
 		// 页面模式：用模板渲染，模板可用 config/view.php 的 'jump' 键自定义

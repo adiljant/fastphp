@@ -70,13 +70,25 @@ class BelongsToMany extends Relation {
 		}
 	}
 
+	/**
+	 * withCount 统计：SELECT 外键, COUNT(*) FROM 中间表 GROUP BY 外键
+	 * （原先把中间表全部行拉进 PHP 再数）
+	 */
 	public function loadCount(array $models){
 		$keys = $this->keysOf($models, $this->localKey);
 		$counts = array();
 		if(!empty($keys)){
-			foreach($this->pivot()->whereIn($this->foreignKey, $keys)->select() as $row){
-				$k = $row[$this->foreignKey];
-				$counts[$k] = isset($counts[$k]) ? $counts[$k] + 1 : 1;
+			$fk = $this->foreignKey;
+			// 注意：这里查的是中间表（pivot），select() 返回的是数组行而非 Model，
+			// 不能走 valueOf()（它只接受 Model）。直接从数组取值。
+			$query = $this->pivot()
+				->whereIn($fk, $keys)
+				->field($fk.', COUNT(*) as fp_cnt')
+				->group($fk);
+			foreach($query->select() as $row){
+				$k = isset($row[$fk]) ? $row[$fk] : null;
+				if(is_null($k)){continue;}
+				$counts[$k] = (int)(isset($row['fp_cnt']) ? $row['fp_cnt'] : 0);
 			}
 		}
 		foreach($models as $model){
@@ -88,26 +100,40 @@ class BelongsToMany extends Relation {
 	/* ---------------- 中间表写入 ---------------- */
 
 	public function attach($id, array $extra = array()){
+		// 用 valueOf() 取主键：主键未加载时原先会产生 undefined index 警告并写入 null
+		$local = $this->valueOf($this->parent, $this->localKey);
+		if(is_null($local)){
+			throw new \FastException('attach 需要主模型已加载主键（'.$this->localKey.'）');
+		}
 		$data = array_merge(array(
-			$this->foreignKey => $this->parent->getData()[$this->localKey],
+			$this->foreignKey => $local,
 			$this->relatedKey => $id,
 		), $extra);
 		return $this->pivot()->insert($data);
 	}
 
 	public function detach($id = null){
-		$query = $this->pivot()->where($this->foreignKey, $this->parent->getData()[$this->localKey]);
+		$local = $this->valueOf($this->parent, $this->localKey);
+		if(is_null($local)){
+			throw new \FastException('detach 需要主模型已加载主键（'.$this->localKey.'）');
+		}
+		$query = $this->pivot()->where($this->foreignKey, $local);
 		if(!is_null($id)){$query->where($this->relatedKey, $id);}
 		return $query->delete();
 	}
 
 	/**
 	 * 覆盖式同步中间表
+	 *
+	 * 包在事务里：原先先 detach() 全删再逐条 attach()，中间任何一次失败都留下半清空的中间表。
 	 */
 	public function sync(array $ids){
-		$this->detach();
-		foreach($ids as $id){$this->attach($id);}
-		return true;
+		$conn = $this->related->getConnectionName();
+		return Database::transaction(function() use ($ids){
+			$this->detach();
+			foreach($ids as $id){$this->attach($id);}
+			return true;
+		}, $conn);
 	}
 
 	/**

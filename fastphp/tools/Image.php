@@ -49,9 +49,19 @@ class Image{
 		$this->width  = (int)$info[0];
 		$this->height = (int)$info[1];
 		$this->mime   = strtolower($info['mime']);
-		$parts  = explode('.', $src);
-		$this->format = strtolower(end($parts));
-		if($this->format === 'jpeg'){$this->format = 'jpg';}
+		// 像素总量上限：一张 30000×30000 的 PNG 压缩后只有几十 KB，
+		// 但 imagecreatetruecolor 会申请约 3.6 GB 内存（解压炸弹）。
+		$maxPixels = self::maxPixels();
+		if($this->width < 1 || $this->height < 1 || ($this->width * $this->height) > $maxPixels){
+			throw new \FastException('图片尺寸超限：'.$this->width.'x'.$this->height.'（上限 '.$maxPixels.' 像素）');
+		}
+		// 格式以 getimagesize() 返回的权威 MIME 为准，扩展名只做兜底。
+		// 原先只看扩展名，PNG 改名成 .jpg 会用 imagecreatefromjpeg 打开 → 失败或色彩错乱。
+		$fromMime = self::mimeToFormat($this->mime);
+		$parts    = explode('.', $src);
+		$fromExt  = strtolower(end($parts));
+		if($fromExt === 'jpeg'){$fromExt = 'jpg';}
+		$this->format = $fromMime !== '' ? $fromMime : $fromExt;
 		if(!in_array($this->format, self::$allow, true)){
 			throw new \FastException('不支持的图片格式：'.$this->format);
 		}
@@ -59,13 +69,50 @@ class Image{
 		if(!(is_resource($this->image) || $this->image instanceof \GdImage)){
 			throw new \FastException('图片打开失败：'.$src);
 		}
-		$this->ratio = rad2deg(atan2($this->height, $this->width));
+		// ratio 是宽高比（height / width），不是角度。
+		// 原先存的是对角线倾角（度），却被 textmark() 当成默认水印旋转角，
+		// 1000×800 的图会算出 38.7°，不传 $angle 时水印被斜着旋转。
+		$this->ratio = $this->width > 0 ? $this->height / $this->width : 0;
 
 		// 默认值来自 fastphp/config.php 的 image 段（app/config.php 可覆盖）
 		$conf = self::frameworkConfig();
 		if(isset($conf['quality'])){$this->quality = (int)$conf['quality'];}
 		if(is_null($font) && !empty($conf['font'])){$font = $conf['font'];}
 		$this->font = $font ? $font : FP_IN.'tools'.FP_DS.'fonts'.FP_DS.'auxin.otf';
+	}
+
+	/** 像素总量上限（可在 config/image.php 用 maxPixels 覆盖，默认 4096×4096） */
+	private static function maxPixels(){
+		$conf = self::frameworkConfig();
+		if(isset($conf['maxPixels']) && (int)$conf['maxPixels'] > 0){return (int)$conf['maxPixels'];}
+		return 4096 * 4096;
+	}
+
+	/** MIME → 内部格式名 */
+	private static function mimeToFormat($mime){
+		$map = array(
+			'image/jpeg' => 'jpg',
+			'image/pjpeg'=> 'jpg',
+			'image/png'  => 'png',
+			'image/x-png'=> 'png',
+			'image/gif'  => 'gif',
+			'image/webp' => 'webp',
+			'image/bmp'  => 'bmp',
+			'image/x-ms-bmp' => 'bmp',
+		);
+		return isset($map[$mime]) ? $map[$mime] : '';
+	}
+
+	/** 校验目标画布尺寸，防止 thumb()/crop() 被用户输入撑爆内存 */
+	private static function assertCanvas($w, $h){
+		$w = (int)$w; $h = (int)$h;
+		if($w < 1 || $h < 1){
+			throw new \FastException('目标尺寸非法：'.$w.'x'.$h);
+		}
+		$maxPixels = self::maxPixels();
+		if(($w * $h) > $maxPixels){
+			throw new \FastException('目标尺寸超限：'.$w.'x'.$h.'（上限 '.$maxPixels.' 像素）');
+		}
 	}
 
 	/** 当前生效的默认值（$key 为空返回全部） */
@@ -133,6 +180,7 @@ class Image{
 		}
 		if($dw === $this->width && $dh === $this->height){return $this;}
 
+		self::assertCanvas($dw, $dh);
 		$dst = imagecreatetruecolor($dw, $dh);
 		imagealphablending($dst, false);
 		imagesavealpha($dst, true);
@@ -154,6 +202,7 @@ class Image{
 		if($w <= 0 || $h <= 0){
 			throw new \FastException('裁剪区域超出图片范围');
 		}
+		self::assertCanvas($w, $h);
 		$dst = imagecreatetruecolor($w, $h);
 		imagealphablending($dst, false);
 		imagesavealpha($dst, true);
@@ -198,13 +247,18 @@ class Image{
 		$ox = (int)round(($this->width - $size) / 2);
 		$oy = (int)round(($this->height - $size) / 2);
 
+		self::assertCanvas($size, $size);
 		$dst = imagecreatetruecolor($size, $size);
 		imagealphablending($dst, false);
 		imagesavealpha($dst, true);
 
-		// 4 倍超采样画遮罩，缩小后边缘自然带抗锯齿
+		// 4 倍超采样画遮罩，缩小后边缘自然带抗锯齿。
+		// 遮罩是 16 倍像素量，大图必须降级超采样倍数，否则会耗尽内存。
 		$ss = 4;
+		$maxPixels = self::maxPixels();
+		while($ss > 1 && ($size * $ss) * ($size * $ss) > $maxPixels){$ss--;}
 		$ms = $size * $ss;
+		self::assertCanvas($ms, $ms);
 		$mask   = imagecreatetruecolor($ms, $ms);
 		$black  = imagecolorallocate($mask, 0, 0, 0);
 		$white  = imagecolorallocate($mask, 255, 255, 255);
@@ -250,7 +304,7 @@ class Image{
 	 * @param string|array $text   多行时传数组
 	 * @param int   $fontsize 字号
 	 * @param array $color    array(r, g, b, alpha)，alpha 0 不透明、127 全透明
-	 * @param float $angle    角度，0 表示按图片对角线角度倾斜
+	 * @param float $angle    旋转角度，默认 0（不旋转）
 	 * @param int   $point    1-9 九宫格位置，9 居中
 	 */
 	public function textmark($text, $fontsize = 20, $color = array(255, 255, 255, 50), $angle = 0, $point = 9){
@@ -259,7 +313,9 @@ class Image{
 		}
 		$lines = is_array($text) ? array_values($text) : array((string)$text);
 		if(!$lines){return $this;}
-		$angle  = ((float)$angle == 0.0) ? $this->ratio : (float)$angle;
+		// 默认不旋转。原先 $angle 为 0 时会退到 $this->ratio，
+		// 而 ratio 曾被赋成对角线倾角（度），1000×800 的图会算出 38.7°，水印被斜着旋转。
+		$angle  = (float)$angle;
 		$textColor = imagecolorallocatealpha($this->image, $color[0], $color[1], $color[2], isset($color[3]) ? $color[3] : 0);
 
 		// 逐行测量，取最大宽度和统一行高

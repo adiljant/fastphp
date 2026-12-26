@@ -54,3 +54,6 @@ Thumbs.db
 .DS_Store
 desktop.ini
 vendor/
+
+# ---- WorkBuddy 工作区本地数据（记忆/日志，不入库）----
+.workbuddy/

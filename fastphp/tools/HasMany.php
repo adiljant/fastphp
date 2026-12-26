@@ -35,14 +35,24 @@ class HasMany extends Relation {
 		}
 	}
 
+	/**
+	 * withCount 统计：SELECT 外键, COUNT(*) ... GROUP BY 外键
+	 *
+	 * 原先把全部关联行 fetch 进 PHP 再数：一篇有 10 万条评论的文章会把 10 万行拉进内存。
+	 * 现在聚合下推到数据库，只取回「每个外键一个计数」。
+	 */
 	public function loadCount(array $models){
 		$keys   = $this->keysOf($models, $this->localKey);
 		$counts = array();
 		if(!empty($keys)){
-			$query = $this->related->newQuery()->whereIn($this->foreignKey, $keys);
+			$fk    = $this->foreignKey;
+			$query = $this->related->newQuery()
+				->whereIn($fk, $keys)
+				->field($fk.', COUNT(*) as fp_cnt')
+				->group($fk);
 			foreach($query->select() as $row){
-				$k = $this->valueOf($row, $this->foreignKey);
-				$counts[$k] = isset($counts[$k]) ? $counts[$k] + 1 : 1;
+				$k = $this->valueOf($row, $fk);
+				$counts[$k] = (int)$this->valueOf($row, 'fp_cnt');
 			}
 		}
 		foreach($models as $model){

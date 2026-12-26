@@ -60,6 +60,15 @@ class Log
 	}
 
 	/**
+	 * 清掉配置缓存，让下一次 conf() 重新读 config('log')
+	 * （config_set('log.level', ...) 之后调用；CLI 常驻进程尤其实用）
+	 */
+	public static function resetConf()
+	{
+		static::$config = null;
+	}
+
+	/**
 	 * 写入一条日志
 	 * @param string $level   debug/info/notice/warning/error/critical/alert/emergency
 	 * @param mixed  $message 文本或异常对象
@@ -75,10 +84,20 @@ class Log
 		try {
 			$dir = static::path();
 			if (!is_dir($dir)) {
-				@mkdir($dir, 0777, true);
+				@mkdir($dir, 0750, true);
 			}
 			$line = '[' . static::now() . '] [' . $level . '] ' . static::stringify($message);
-			if (is_array($context) && !empty($context)) {
+			// 自动注入请求上下文：拿到 request_id 后必须能定位到是哪条 URL 出的错，
+			// 否则 500 页上的 request_id 就没法跟日志对应起来。
+			if (!is_array($context)) {
+				$context = array();
+			}
+			$req = static::requestContext();
+			if (!empty($req)) {
+				// 调用方显式传的同名字段优先
+				$context = array_merge($req, $context);
+			}
+			if (!empty($context)) {
 				$json = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 				if ($json !== false) {
 					$line .= ' ' . $json;
@@ -92,6 +111,31 @@ class Log
 			static::$writing = false;
 			return false;
 		}
+	}
+
+	/**
+	 * 当前请求的上下文字段（CLI 下返回空数组）
+	 * @return array
+	 */
+	protected static function requestContext()
+	{
+		if (PHP_SAPI === 'cli' || !isset($_SERVER['REQUEST_URI'])) {
+			return array();
+		}
+		$ctx = array();
+		if (isset($_SERVER['REQUEST_METHOD'])) {
+			$ctx['method'] = $_SERVER['REQUEST_METHOD'];
+		}
+		$ctx['url'] = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
+		if (isset($_SERVER['REMOTE_ADDR'])) {
+			$ctx['ip'] = $_SERVER['REMOTE_ADDR'];
+		}
+		if (!empty($_SERVER['HTTP_USER_AGENT'])) {
+			// UA 可能很长且含控制字符，截断并去掉换行
+			$ua = preg_replace('/[\x00-\x1F\x7F]/', '', $_SERVER['HTTP_USER_AGENT']);
+			$ctx['ua'] = substr($ua, 0, 200);
+		}
+		return $ctx;
 	}
 
 	public static function debug($message, $context = array())
@@ -190,8 +234,20 @@ class Log
 		}
 		$deadline = time() - $keepDays * 86400;
 		$deleted  = 0;
+		// 固定 file 名时不会按天轮转，超期后改成「清空内容」而不是删除文件，
+		// 否则该文件会无限增长直到撑爆磁盘。
+		$fixed = (string)static::conf('file');
 		foreach ($files as $file) {
-			if (@filemtime($file) < $deadline && @unlink($file)) {
+			if (@filemtime($file) >= $deadline) {
+				continue;
+			}
+			if ($fixed !== '' && basename($file) === $fixed) {
+				if (@file_put_contents($file, '') !== false) {
+					$deleted++;
+				}
+				continue;
+			}
+			if (@unlink($file)) {
 				$deleted++;
 			}
 		}

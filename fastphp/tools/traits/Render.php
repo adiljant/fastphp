@@ -49,16 +49,21 @@ trait Render {
 		}
 		$view = $this->getView();
 		ob_start();
-		if($withLayout){
-			$view->setLayout($this->resolveLayout());
-			$html = $view->render($tplName);
-		}else{
-			$saved = $view->getLayout();
-			$view->setLayout(null);
-			$html = $view->render($tplName);
-			$view->setLayout($saved);
+		try{
+			if($withLayout){
+				$view->setLayout($this->resolveLayout());
+				$html = $view->render($tplName);
+			}else{
+				$saved = $view->getLayout();
+				$view->setLayout(null);
+				$html = $view->render($tplName);
+				$view->setLayout($saved);
+			}
+			if($html !== false){echo $html;}
+		}finally{
+			// 渲染抛异常时也必须收掉缓冲，否则长驻进程会持续泄漏
+			$out = ob_get_clean();
 		}
-		if($html !== false){echo $html;}
-		return ob_get_clean();
+		return $out;
 	}
 }

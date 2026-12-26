@@ -143,13 +143,18 @@ class Upload{
 			$err = (int)$file['error'];
 			return array('result' => false, 'error' => isset(self::$errorMap[$err]) ? self::$errorMap[$err] : '未知错误');
 		}
-		$size  = (int)$file['size'];
+		if(!isset($file['tmp_name']) || $file['tmp_name'] === '' || !is_file($file['tmp_name'])){
+			return array('result' => false, 'error' => '上传文件错误');
+		}
+		// 大小以磁盘上的真实字节为准：$_FILES['size'] 来自请求头，客户端可以伪造
+		$size  = (int)filesize($file['tmp_name']);
 		$limit = (int)$this->config['maxSize'];
 		if($limit > 0 && $size > $limit){
 			return array('result' => false, 'error' => '上传文件大小超过限制');
 		}
-		if(!isset($file['tmp_name']) || $file['tmp_name'] === ''){
-			return array('result' => false, 'error' => '上传文件错误');
+		// 客户端上报值若比真实值还大，同样拒绝（说明请求被伪造）
+		if($limit > 0 && isset($file['size']) && (int)$file['size'] > $limit){
+			return array('result' => false, 'error' => '上传文件大小超过限制');
 		}
 		$ext = $this->extension($file['name']);
 		if($ext === ''){
@@ -220,12 +225,20 @@ class Upload{
 		return preg_match('/^[a-z0-9]{1,10}$/', $ext) ? $ext : '';
 	}
 
-	/** 去掉路径分隔符、控制字符与危险符号，保留扩展名 */
+	/**
+	 * 去掉路径分隔符、控制字符与危险符号，保留扩展名
+	 *
+	 * 基名里的点号也必须去掉：保留文件名时，原先 shell.php.jpg 会落地成 shell.php.jpg
+	 * （扩展名白名单校验的是最后一个点之后的 jpg，通过），
+	 * 在 Apache mod_mime 多扩展名解析下仍会被当作 PHP 执行。
+	 * 现在基名只允许字母数字下划线连字符，全名里有且只有扩展名那一个点。
+	 */
 	private function safeName($name, $ext){
 		$base = basename(str_replace('\\', '/', $name));
-		$base = substr($base, 0, strrpos($base, '.') === false ? strlen($base) : strrpos($base, '.'));
-		$base = preg_replace('/[^\p{L}\p{N}_\-.]+/u', '_', $base);
-		$base = trim($base, '._-');
+		$pos  = strrpos($base, '.');
+		$base = $pos === false ? $base : substr($base, 0, $pos);
+		$base = preg_replace('/[^\p{L}\p{N}_\-]+/u', '_', $base);
+		$base = trim($base, '_-');
 		if($base === ''){$base = date('YmdHis');}
 		return mb_substr($base, 0, 80, 'UTF-8').'.'.$ext;
 	}

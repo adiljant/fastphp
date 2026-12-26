@@ -34,9 +34,35 @@ class Request {
 		return self::$instance;
 	}
 
+	/**
+	 * 注入路径参数。
+	 *
+	 * 数值索引的路径段会同时以数字键（保持 $controller->gets 的下标语义）
+	 * 和 param0 / param1 ... 形式暴露，方便 request()->param('param0') 取用。
+	 * 关联数组（自定义路由的具名参数）原样保留。
+	 */
 	public function setRoute(array $route){
-		$this->route = $route;
+		$normalized = array();
+		$i = 0;
+		foreach($route as $k => $v){
+			if(is_int($k)){
+				$normalized[$k] = $v;
+				$normalized['param'.$i] = $v;
+				$i++;
+			}else{
+				$normalized[$k] = $v;
+			}
+		}
+		$this->route = $normalized;
 		return $this;
+	}
+
+	/**
+	 * 路径参数（未经合并的原始路由段）
+	 */
+	public function route($name = null, $default = null){
+		if(is_null($name)){return $this->route;}
+		return array_key_exists($name, $this->route) ? $this->route[$name] : $default;
 	}
 
 	public function setFilter($callback){

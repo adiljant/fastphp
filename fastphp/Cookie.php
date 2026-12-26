@@ -11,7 +11,7 @@
  *     Cookie::delete('theme');
  *
  * 配置读全局 config/cookie.php（应用 app/config/cookie.php 可覆盖）：
- *     prefix / expire / path / domain / secure / httponly
+ *     prefix / expire / path / domain / secure / httponly / samesite
  */
 namespace fast;
 
@@ -30,6 +30,7 @@ class Cookie {
 				'domain'   => '',
 				'secure'   => false,
 				'httponly' => true,
+				'samesite' => 'Lax',
 			);
 			self::$conf = array_merge($defaults, $config);
 		}
@@ -67,18 +68,31 @@ class Cookie {
 	 * @param mixed  $value
 	 * @param int    $expire 0 表示会话级；小于当前时间的数值按秒数处理
 	 */
-	public static function set($name, $value = '', $expire = null, $path = null, $domain = null, $secure = null, $httpOnly = null){
+	public static function set($name, $value = '', $expire = null, $path = null, $domain = null, $secure = null, $httpOnly = null, $sameSite = null){
 		$conf   = self::conf();
 		$expire = ($expire === null) ? $conf['expire'] : $expire;
 		$path   = ($path === null) ? $conf['path'] : $path;
 		$domain = ($domain === null) ? $conf['domain'] : $domain;
 		$secure = ($secure === null) ? (bool)$conf['secure'] : (bool)$secure;
 		$httpOnly = ($httpOnly === null) ? (bool)$conf['httponly'] : (bool)$httpOnly;
+		$sameSite = ($sameSite === null) ? $conf['samesite'] : $sameSite;
 		$key    = self::key($name);
 		$time   = self::expireTime($expire);
 		$_COOKIE[$key] = $value;              // CLI / 已输出时仍保证当前请求内可读
 		if(headers_sent()){return false;}
-		setcookie($key, $value, $time, $path, $domain, $secure, $httpOnly);
+		// PHP 7.3+ 用数组签名才能传 SameSite；旧版本只能放弃该属性
+		if(PHP_VERSION_ID >= 70300){
+			setcookie($key, $value, array(
+				'expires'  => $time,
+				'path'     => $path,
+				'domain'   => $domain,
+				'secure'   => $secure,
+				'httponly' => $httpOnly,
+				'samesite' => $sameSite,
+			));
+		}else{
+			setcookie($key, $value, $time, $path, $domain, $secure, $httpOnly);
+		}
 		return true;
 	}
 
@@ -94,7 +108,20 @@ class Cookie {
 		$key  = self::key($name);
 		unset($_COOKIE[$key]);
 		if(headers_sent()){return false;}
-		setcookie($key, '', time() - 3600, $path === null ? $conf['path'] : $path, $domain === null ? $conf['domain'] : $domain);
+		$p = $path === null ? $conf['path'] : $path;
+		$d = $domain === null ? $conf['domain'] : $domain;
+		if(PHP_VERSION_ID >= 70300){
+			setcookie($key, '', array(
+				'expires'  => time() - 3600,
+				'path'     => $p,
+				'domain'   => $d,
+				'secure'   => (bool)$conf['secure'],
+				'httponly' => (bool)$conf['httponly'],
+				'samesite' => $conf['samesite'],
+			));
+		}else{
+			setcookie($key, '', time() - 3600, $p, $d);
+		}
 		return true;
 	}
 

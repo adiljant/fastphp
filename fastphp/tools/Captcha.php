@@ -115,14 +115,21 @@ class Captcha{
 		}
 	}
 
-	/** 生成并输出 PNG，同时把答案写入 session */
-	public function img(){
+	/**
+	 * 生成并输出 PNG，同时把答案写入 session
+	 *
+	 * @param bool $exit 输出后是否终止脚本。默认 true：
+	 *   原先不 exit，框架随后会调 display()，HTML 被追加到图片二进制后面 → 图片损坏。
+	 *   需要自己接管后续输出时传 false。
+	 */
+	public function img($exit = true){
 		$this->createBg();
 		$this->createCode();
 		$this->createLine();
 		$this->createFont();
 		$this->store();
 		$this->outPut();
+		if($exit){exit;}
 	}
 
 	/** 只生成不输出，返回图片资源（需要自己 header 和 imagepng） */
@@ -215,8 +222,15 @@ class Captcha{
 	private function createCode(){
 		$_len   = strlen($this->charset) - 1;
 		$this->code = '';
+		// 验证码必须用密码学安全的随机数：mt_rand 的序列可被旁路推断，
+		// 一旦站点其他位置泄露了同一进程的状态，验证码即可预测。
 		for($i = 0; $i < $this->length; $i++){
-			$this->code .= $this->charset[mt_rand(0, $_len)];
+			try{
+				$idx = random_int(0, $_len);
+			}catch(\Exception $e){
+				$idx = mt_rand(0, $_len);
+			}
+			$this->code .= $this->charset[$idx];
 		}
 	}
 

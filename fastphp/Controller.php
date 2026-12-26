@@ -44,8 +44,9 @@ class Controller{
 	public    $templateDir = null;
 	// 分页对象
 	public    $pager       = null;
-	// 是否运行追踪
-	public    $trace      = true;
+	// 是否运行追踪（默认关闭：trace 面板会输出本次请求全部 SQL 与 include 文件的绝对路径，
+	// 需要时在入口 define('FP_TRACE', true) 或控制器里 $this->trace = true 打开）
+	public    $trace      = false;
 	// 权限对象
 	protected $access     = null;
 	// 自动鉴权规则：null 关闭；'*' 只需登录；array('方法名' => 权限) 按方法匹配
@@ -146,7 +147,8 @@ class Controller{
 
 	// 视图展示（布局与区块在此生效）
 	protected function setLang($langType){
-		set_cookie('fastphp_lang', $langType);
+		// 语言偏好需要跨会话保留，显式给一年有效期（set_cookie 默认读配置 expire，可能是会话级）
+		set_cookie('fastphp_lang', $langType, 31536000);
 	}
 	
 	// 输出 json 形式的信息并终止程序运行

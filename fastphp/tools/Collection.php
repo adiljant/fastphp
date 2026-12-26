@@ -25,8 +25,6 @@ class Collection implements \IteratorAggregate, \ArrayAccess, \Countable, \JsonS
 		foreach($this->items as $k => $item){
 			if(is_object($item) && method_exists($item, 'toArray')){
 				$result[$k] = $item->toArray();
-			}elseif(is_array($item)){
-				$result[$k] = $item;
 			}else{
 				$result[$k] = $item;
 			}
@@ -53,6 +51,8 @@ class Collection implements \IteratorAggregate, \ArrayAccess, \Countable, \JsonS
 	public function offsetSet($offset, $value){
 		if(is_null($offset)){$this->items[] = $value;}
 		else{$this->items[$offset] = $value;}
+		// 与构造函数的 array_values() 保持一致，避免产生带洞的索引
+		$this->items = array_values($this->items);
 	}
 
 	#[\ReturnTypeWillChange]
@@ -114,21 +114,36 @@ class Collection implements \IteratorAggregate, \ArrayAccess, \Countable, \JsonS
 
 	public function pluck($field, $key = null){return $this->column($field, $key);}
 
-	public function sum($field = null){return array_sum($this->columnOrSelf($field));}
+	public function sum($field = null){return array_sum($this->numericColumn($field));}
 
 	public function avg($field = null){
-		$col = $this->columnOrSelf($field);
+		$col = $this->numericColumn($field);
 		return empty($col) ? 0 : array_sum($col) / count($col);
 	}
 
 	public function max($field = null){
-		$col = $this->columnOrSelf($field);
+		$col = $this->numericColumn($field);
 		return empty($col) ? 0 : max($col);
 	}
 
 	public function min($field = null){
-		$col = $this->columnOrSelf($field);
+		$col = $this->numericColumn($field);
 		return empty($col) ? 0 : min($col);
+	}
+
+	/**
+	 * 取一列并统一转成数值。
+	 *
+	 * PDO（ATTR_EMULATE_PREPARES = false）下 MySQL 的数值列常以字符串返回，
+	 * 直接 max(array('9','10')) 会按字典序得到 '9'。这里先转数值再比较。
+	 */
+	protected function numericColumn($field){
+		$col = $this->columnOrSelf($field);
+		$result = array();
+		foreach($col as $v){
+			if(is_numeric($v)){$result[] = $v + 0;}
+		}
+		return $result;
 	}
 
 	// 不传字段时按标量集合计算
@@ -149,9 +164,21 @@ class Collection implements \IteratorAggregate, \ArrayAccess, \Countable, \JsonS
 	}
 
 	/**
-	 * 按字段过滤（简单等值）
+	 * 按字段过滤（严格等值）
+	 *
+	 * 用 === 而不是 ==：松散比较下 where('status', true) 会匹配任何非空非零字符串
+	 * （"abc" == true），where('id', '1abc') 之类也会误配。
 	 */
 	public function where($field, $value = true){
+		return $this->filter(function($item) use ($field, $value){
+			return $this->valueOf($item, $field) === $value;
+		});
+	}
+
+	/**
+	 * 按字段过滤（松散等值，兼容老代码）
+	 */
+	public function whereLoose($field, $value = true){
 		return $this->filter(function($item) use ($field, $value){
 			return $this->valueOf($item, $field) == $value;
 		});

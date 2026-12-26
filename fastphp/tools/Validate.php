@@ -435,6 +435,7 @@ class Validate {
 			// 条件必填
 			case 'requireif':    return $this->checkRequireIf($value, $param, $data);
 			case 'requirewith':  return $this->checkRequireWith($value, $param, $data);
+			case 'requirecallback': return $this->checkRequireCallback($value, $param, $data);
 			// 表单令牌
 			case 'token':      return $this->checkToken($value, $param);
 			// 图形验证码（Captcha 写进 session 的答案，校验通过即销毁）
@@ -486,7 +487,10 @@ class Validate {
 	protected function checkUnique($field, $value, $param){
 		if(!function_exists('db')){return true;}
 		$parts  = explode(',', $param);
-		$table  = $parts[0];
+		$table  = isset($parts[0]) ? trim($parts[0]) : '';
+		// 规则写成 'unique' 或 'unique:' 时表名为空，原先会生成 SELECT COUNT(*) FROM  这种非法 SQL
+		// 并抛 FastException（500）而不是返回校验失败。
+		if($table === ''){return true;}
 		$column = isset($parts[1]) && $parts[1] !== '' ? $parts[1] : $field;
 		$query  = db($table)->where($column, $value);
 		if(isset($parts[2]) && $parts[2] !== ''){
@@ -501,10 +505,20 @@ class Validate {
 			&& (!isset($value['error']) || (int)$value['error'] === UPLOAD_ERR_OK);
 	}
 
+	/**
+	 * image：校验真实图片类型（不再只看扩展名）
+	 * 原先只比对扩展名，image 规则名会给人「已校验图片」的错觉；
+	 * 与同文件的 checkFileMime()（用 finfo）保持一致。
+	 */
 	protected function checkImage($value){
 		if(!$this->checkFile($value)){return false;}
 		$ext = strtolower($this->fileExt($value));
-		return in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'), true);
+		if(!in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'), true)){return false;}
+		// 扩展名通过后再验真实内容：getimagesize 会解析文件头，伪装成 .jpg 的 PHP 过不了
+		$info = @getimagesize($value['tmp_name']);
+		if($info === false || $info[0] < 1 || $info[1] < 1){return false;}
+		$allow = array('image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp');
+		return in_array(strtolower((string)$info['mime']), $allow, true);
 	}
 
 	protected function checkFileExt($value, $param){
@@ -513,9 +527,23 @@ class Validate {
 		return in_array(strtolower($this->fileExt($value)), $allow, true);
 	}
 
+	/**
+	 * filesize:KB —— 以磁盘上的真实大小为准
+	 * $_FILES['x']['size'] 来自请求头，客户端可以随意伪造，原实现信任它导致限制可被绕过。
+	 */
 	protected function checkFileSize($value, $param){
-		if(!is_array($value) || !isset($value['size'])){return false;}
-		return (int)$value['size'] <= (int)$param * 1024;
+		if(!is_array($value)){return false;}
+		$limit = (int)$param * 1024;
+		// 优先用真实文件大小；拿不到 tmp_name（比如不是真实上传）时按「超限」处理，fail-closed
+		if(isset($value['tmp_name']) && is_file($value['tmp_name'])){
+			$real = (int)filesize($value['tmp_name']);
+		}else{
+			return false;
+		}
+		if($real > $limit){return false;}
+		// 客户端上报值若比真实值还大，说明被伪造，同样拒绝
+		if(isset($value['size']) && (int)$value['size'] > $limit){return false;}
+		return true;
 	}
 
 	protected function checkFileMime($value, $param){
@@ -562,6 +590,41 @@ class Validate {
 	protected function checkRequireWith($value, $param, $data){
 		$other = isset($data[$param]) ? $data[$param] : null;
 		if($this->isEmptyValue($other)){return true;}
+		return !$this->isEmptyValue($value);
+	}
+
+	/**
+	 * requireCallback:methodName —— 回调返回 true 时本字段必填
+	 *
+	 * 规则名在 $need 白名单里，但原先 checkItem() 的 switch 没有对应 case，
+	 * 用到就抛「未定义的验证规则」。这里补上实现。
+	 *
+	 *   'field' => 'requireCallback:shouldRequire'
+	 *   public function shouldRequire($data){ return $data['type'] === 'vip'; }
+	 *
+	 * 回调可以是当前验证器的 protected/public 方法名，也可以是任意 callable 字符串
+	 * （如 'app\service\Order::needInvoice'）。回调不存在时按「不必填」处理。
+	 */
+	protected function checkRequireCallback($value, $param, $data){
+		$param = trim((string)$param);
+		if($param === ''){return true;}
+		$callback = null;
+		if(method_exists($this, $param)){
+			$callback = array($this, $param);
+		}elseif(function_exists($param)){
+			$callback = $param;
+		}elseif(strpos($param, '::') !== false){
+			list($cls, $mth) = explode('::', $param, 2);
+			if(class_exists($cls) && method_exists($cls, $mth)){$callback = array($cls, $mth);}
+		}
+		if($callback === null || !is_callable($callback)){return true;}
+		try{
+			$need = call_user_func($callback, $data);
+		}catch(\Throwable $e){
+			// 回调本身出错：按不必填处理，避免一个业务回调的 bug 让整页 500
+			return true;
+		}
+		if(!$need){return true;}
 		return !$this->isEmptyValue($value);
 	}
 
@@ -622,8 +685,12 @@ class Validate {
 	 */
 	protected function checkToken($value, $param){
 		$key = $param !== '' ? $param : '__token__';
-		if(session_status() !== PHP_SESSION_ACTIVE && !headers_sent() && function_exists('start_session')){
-			@start_session();
+		if(session_status() !== PHP_SESSION_ACTIVE && !headers_sent()){
+			if(function_exists('start_session')){
+				@start_session();
+			}else{
+				@session_start();
+			}
 		}
 		if(isset($_SESSION) && is_array($_SESSION) && isset($_SESSION[$key])){
 			$stored = $_SESSION[$key];
@@ -632,8 +699,10 @@ class Validate {
 		}elseif(function_exists('getSession')){
 			$stored = getSession($key);
 		}else{
-			// 没有会话环境时无法校验，放行避免误伤 CLI
-			return true;
+			// 拿不到会话就无法校验令牌：fail-closed。
+			// 原来这里 return true 放行，Web 场景下若 session 因 header 已输出而无法启动，
+			// CSRF 校验会被静默绕过。
+			return false;
 		}
 		if(empty($stored) || empty($value)){return false;}
 		return hash_equals((string)$stored, (string)$value);

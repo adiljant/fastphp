@@ -37,6 +37,13 @@ class RedisCacher {
 		return unserialize($cacheData);
 	}
 
+	/**
+	 * 键是否存在（与 get() 分开：缓存值本身是 false / 0 / '' 时也能判命中）
+	 */
+	public function has($name){
+		return (bool)$this->rdCacher->exists($name);
+	}
+
 	public function set($name, $val, $expire = 3600){
 		$expire = (int)$expire;
 		if($expire < 1){$expire = 1;}

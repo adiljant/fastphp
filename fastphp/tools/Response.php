@@ -13,6 +13,8 @@ class Response {
 	protected $code    = 200;
 	protected $headers = array();
 	protected $send    = false;
+	// 大文件下载时记录路径，send() 走流式输出
+	protected $streamFile = null;
 
 	public function __construct($content = '', $code = 200, array $headers = array()){
 		$this->content = $content;
@@ -52,14 +54,27 @@ class Response {
 		return new static('', $code, $headers);
 	}
 
+	/**
+	 * 文件下载
+	 *
+	 * 大文件走流式通道：send() 时用 readfile() 分块输出，不把整个文件读进内存
+	 * （原先 file_get_contents 一次性载入，下载 500MB 就申请 500MB 内存）。
+	 * 小文件（默认 2MB 以内）仍读进内存，便于中间件改写内容。
+	 */
 	public static function download($file, $name = null, array $headers = array()){
 		if(!is_file($file)){throw new \FastException('下载文件不存在：'.$file);}
 		$name = is_null($name) ? basename($file) : $name;
+		$size = (int)filesize($file);
 		$headers['Content-Type']        = 'application/octet-stream';
 		$headers['Content-Disposition'] = 'attachment; filename="'.rawurlencode($name).'"';
-		$headers['Content-Length']      = (string)filesize($file);
-		$response = new static((string)file_get_contents($file), 200, $headers);
-		return $response;
+		$headers['Content-Length']      = (string)$size;
+		$threshold = defined('FP_DOWNLOAD_STREAM_THRESHOLD') ? (int)FP_DOWNLOAD_STREAM_THRESHOLD : 2097152;
+		if($size > $threshold){
+			$response = new static('', 200, $headers);
+			$response->streamFile = $file;
+			return $response;
+		}
+		return new static((string)file_get_contents($file), 200, $headers);
 	}
 
 	public function header($name, $value = null){
@@ -96,7 +111,21 @@ class Response {
 				header($name.': '.$value);
 			}
 		}
-		echo $this->content;
+		if($this->streamFile !== null && is_file($this->streamFile)){
+			// 流式输出：分块读取，不占内存
+			$fh = @fopen($this->streamFile, 'rb');
+			if($fh !== false){
+				// 关掉输出缓冲，避免整份内容在内存里再攒一份
+				while(ob_get_level() > 0){@ob_end_flush();}
+				while(!feof($fh)){
+					echo fread($fh, 262144);
+					flush();
+				}
+				fclose($fh);
+			}
+		}else{
+			echo $this->content;
+		}
 		if($exit){exit;}
 		return $this;
 	}

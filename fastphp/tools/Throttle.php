@@ -11,8 +11,13 @@
  *   }
  *   或使用助手函数：throttle_hit('login:'.$ip, 5, 60) / throttle_clear(...)
  *
- * 存储：<应用目录>/caches/throttle/*.json（多进程下用 LOCK_EX 追加，计数误差可接受；
- * 高频精确计数请换 redis 或数据库实现）。
+ * 存储：<站点根>/storage/throttle/*.json（放在 Web 根之外，避免限流键——通常含 IP——被直接下载）。
+ * 多进程下用 LOCK_EX 写文件，计数仍有误差；高频精确计数请换 redis 或数据库实现。
+ *
+ * 2.7 修复：
+ *   - window 一起写进 JSON，attempts() 读回，不再硬编码 60 秒
+ *     （原先 hit($k, 5, 3600) 后 60 秒 attempts() 就返回 0，与实际仍被限流的状态矛盾）
+ *   - 存储目录移到 storage/（旧布局下 caches/ 可能在 Web 根内）
  */
 namespace fast\tools;
 
@@ -20,10 +25,18 @@ class Throttle {
 
 	protected static $dir = null;
 
-	/** 存储目录：应用缓存目录下的 throttle/ */
+	/** 存储目录：站点根 storage/throttle（Web 根之外） */
 	protected static function dir(){
 		if(self::$dir === null){
-			$dir = defined('FP_PATH') ? FP_PATH.'/caches/throttle' : (sys_get_temp_dir().'/fp_throttle');
+			if(defined('FP_THROTTLE_DIR')){
+				$dir = FP_THROTTLE_DIR;
+			}elseif(defined('FP_ROOT')){
+				$dir = FP_ROOT.FP_DS.'storage'.FP_DS.'throttle';
+			}elseif(defined('FP_PATH')){
+				$dir = FP_PATH.'/caches/throttle';
+			}else{
+				$dir = sys_get_temp_dir().'/fp_throttle';
+			}
 			self::$dir = rtrim(str_replace('\\', '/', $dir), '/');
 		}
 		return self::$dir;
@@ -43,17 +56,19 @@ class Throttle {
 		$limit  = max(1, (int)$limit);
 		$window = max(1, (int)$window);
 		$dir    = self::dir();
-		if(!is_dir($dir)){@mkdir($dir, 0777, true);}
+		if(!is_dir($dir)){@mkdir($dir, 0750, true);}
 		$file = self::file($key);
 		$data = null;
 		if(is_file($file)){
 			$raw  = (string)@file_get_contents($file);
 			$data = json_decode($raw, true);
 		}
-		if(!is_array($data) || !isset($data['count'], $data['start']) || time() - (int)$data['start'] > $window){
-			$data = array('count' => 1, 'start' => time());
+		$now = time();
+		if(!is_array($data) || !isset($data['count'], $data['start']) || $now - (int)$data['start'] > $window){
+			$data = array('count' => 1, 'start' => $now, 'window' => $window);
 		}else{
-			$data['count'] = (int)$data['count'] + 1;
+			$data['count']  = (int)$data['count'] + 1;
+			$data['window'] = $window;
 		}
 		@file_put_contents($file, json_encode($data), LOCK_EX);
 		return $data['count'] <= $limit;
@@ -66,14 +81,17 @@ class Throttle {
 		return true;
 	}
 
-	/** 当前窗口内已使用次数 */
+	/**
+	 * 当前窗口内已使用次数
+	 * window 从存储里读回（hit() 时写入）；老数据没有该字段时按 60 秒兜底
+	 */
 	public static function attempts($key){
 		$file = self::file($key);
 		if(!is_file($file)){return 0;}
 		$data = json_decode((string)@file_get_contents($file), true);
 		if(!is_array($data) || !isset($data['count'], $data['start'])){return 0;}
-		$window = time() - (int)$data['start'];
-		// 无窗口信息时按 60 秒估算过期
-		return $window > 60 ? 0 : (int)$data['count'];
+		$window = isset($data['window']) ? max(1, (int)$data['window']) : 60;
+		$elapsed = time() - (int)$data['start'];
+		return $elapsed > $window ? 0 : (int)$data['count'];
 	}
 }

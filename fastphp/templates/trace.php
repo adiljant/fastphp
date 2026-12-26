@@ -105,7 +105,7 @@ $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 	</div>
 </div>
 <div class="fp-trace-small" id="fp-trace-small" onclick="showTrace()">
-	<img src="/static/imgs/trace.png" alt="trace"/>
+	<img src="<?php echo $h((defined('FP_SROOT') ? FP_SROOT : '/').'static/imgs/trace.png');?>" alt="trace"/>
 	<div class="fp-trace-small-msg">
 		耗时 <b><?php echo $h($cost[0]);?></b> ms · 内存 <b><?php echo $h($cost[1]);?></b> k
 	</div>

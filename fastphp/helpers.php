@@ -35,9 +35,22 @@ function trace(){
 
 /**
  * 功能 : 终止程序运行并输出一段消息
- * @param $msg 文本类型的消息内容 
+ *
+ * $msg 按 HTML 转义后输出（调试残留的 halt($sql) 原本是未转义的 XSS 点）。
+ * 需要输出原始 HTML 时传 $raw = true。
+ *
+ * @param $msg 文本类型的消息内容
+ * @param bool $raw 是否按原始 HTML 输出
  */
-function halt($msg = ''){exit($msg);}
+function halt($msg = '', $raw = false){
+	if(!$raw && !is_scalar($msg) && !is_null($msg)){
+		$msg = print_r($msg, true);
+	}
+	if(!$raw){
+		$msg = htmlspecialchars((string)$msg, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	}
+	exit($msg);
+}
 
 /**
  * 功能 : 打印某个变量
@@ -156,18 +169,24 @@ function validate($rules = array(), $messages = array()){
  * 表单令牌（对齐 ThinkPHP 的 token）
  * 模板里： <?php echo token_field(); ?>
  * 规则里： '__token__' => 'require|token'
+ *
+ * 令牌用 random_bytes(16) 生成（密码学安全）。
+ * 原实现是 md5(uniqid(mt_rand()))，两者都可预测。
  */
 function token($name = '__token__'){
 	$name = ($name === '' || is_null($name)) ? '__token__' : $name;
 	// 启动会话，加载已有令牌
 	if(session_status() !== PHP_SESSION_ACTIVE && !headers_sent()){
-		if(function_exists('start_session')){@start_session();}
+		if(function_exists('start_session')){@start_session(true);}
 		else{@session_start();}
 	}
 	$value = isset($_SESSION[$name]) ? $_SESSION[$name] : '';
 	if(empty($value)){
-		$value = md5(uniqid((string)mt_rand(), true));
-		if(function_exists('set_session')){@set_session($name, $value);}
+		try{
+			$value = bin2hex(random_bytes(16));
+		}catch(\Exception $e){
+			$value = bin2hex(hash('sha256', uniqid('', true).microtime(true).mt_rand(), true));
+		}
 		$_SESSION[$name] = $value;
 	}
 	return $value;
@@ -269,6 +288,8 @@ function tool($args){
 */
 function router(){
 	if(isset($_GET['pathInfo'])){$path = $_GET['pathInfo']; unset($_GET['pathInfo']);}else{$path = 'index/index';}
+	// pathInfo 可能被构造成数组（?pathInfo[]=x），explode() 在 PHP 8 下会抛 TypeError
+	if(!is_string($path)){$path = 'index/index';}
 	if(FP_SUFFIX){$path = str_replace(FP_SUFFIX, '', $path);}
 	$router = explode('/', $path);
 	if(empty($router[0])){array_shift($router);}
@@ -286,7 +307,7 @@ function router(){
 				if(is_null($v)){throw new \FastException('路由验证器不存在：'.$spec);}
 				if(!$v->check(array_merge($_GET, $_POST))){
 					http_response_code(422);
-					throw new \FastException('路由验证失败：'.$v->getError());
+					throw new \FastException('路由验证失败：'.$v->getError(), 422);
 				}
 				unset($extra['validate']);
 			}
@@ -298,7 +319,7 @@ function router(){
 				if(!empty($_POST['_method'])){$current = strtoupper($_POST['_method']);}
 				if(!in_array($current, $methods, true)){
 					http_response_code(405);
-					throw new \FastException('请求方式不允许，需要 '.implode('/', $methods));
+					throw new \FastException('请求方式不允许，需要 '.implode('/', $methods), 405);
 				}
 				unset($extra['method']);
 			}
@@ -309,10 +330,23 @@ function router(){
 	}
 	$router[0] = isset($router[0]) ?  $router[0] : 'index';
 	$router[1] = isset($router[1]) ?  $router[1] : 'index';
+	// 第 3 段及之后是路径参数，会进 FP_URL / $controller->gets / 分页链接。
+	// 这里做字符白名单：只放行字母数字与少量安全符号，其余一律 400，
+	// 避免 "、<、> 等字符被反射到页面上（分页链接是列表页标配，XSS 面很大）。
+	$paramMode = '/^[A-Za-z0-9_\-.,%=+@]*$/';
 	for($i = 2; $i < count($router); $i++){
-		if(preg_match('/^page_(.*)('.FP_SUFFIX.')*$/Ui', $router[$i], $matches)){
-			define("FP_PAGE",  intval($matches[1]));
+		if(!is_string($router[$i]) || !preg_match($paramMode, $router[$i])){
+		http_response_code(400);
+		throw new \FastException('非法的路径参数', 400);
+		}
+	}
+	// FP_SUFFIX 要转义后再进正则（默认 false 时拼出的是 (x)* 嵌套量词，长输入有 ReDoS 风险）
+	$suffixRe = (is_string(FP_SUFFIX) && FP_SUFFIX !== '') ? preg_quote(FP_SUFFIX, '/') : '';
+	for($i = 2; $i < count($router); $i++){
+		if(preg_match('/^page_([0-9]+)'.$suffixRe.'?$/i', $router[$i], $matches)){
+			define("FP_PAGE",  (int)$matches[1]);
 			array_splice($router, $i, 1);
+			$i--;
 		}
 	}
 	if(!defined("FP_PAGE")){define("FP_PAGE",  1);}
@@ -500,6 +534,10 @@ function config_load($dir){
 	sort($files);
 	foreach($files as $file){
 		$key = basename($file, '.php');
+		// *.local.php 是「只覆盖同名配置段」的本地凭据文件（如 db.local.php），
+		// 由被覆盖的那个配置文件自己 include 合并，不能当成独立配置段——
+		// 否则 sc('db.local') 会直接把真实数据库凭据暴露到配置顶层。
+		if(substr($key, -6) === '.local'){continue;}
 		$val = config_file_value($file);
 		if(!is_array($val)){continue;}
 		if($key === 'app'){
@@ -618,12 +656,17 @@ function fp_session_cookie_params(){
 
 /**
  * 开启 session
+ *
+ * @param bool $keepOpen 是否保持会话处于 ACTIVE 状态。
+ *   默认 false（历史行为）：启动后立刻 session_write_close()，
+ *   之后直接写 $_SESSION 不会落盘 —— 这是个坑，fast\Session 门面原先就踩了（写入静默丢失）。
+ *   需要继续读写 $_SESSION 的调用方（如 fast\Session、Access）应传 true。
  */
-function start_session(){
+function start_session($keepOpen = false){
 	fp_session_cookie_params();
 	switch(FP_SESSION_TYPE){
 		case 'file' :
-			if(!is_dir(FP_SESSION_DIR)){mkdir(FP_SESSION_DIR, 0777, true);}
+			if(!is_dir(FP_SESSION_DIR)){mkdir(FP_SESSION_DIR, 0755, true);}
 			session_save_path(FP_SESSION_DIR);
 		break;
 		case 'memcache' :
@@ -635,11 +678,11 @@ function start_session(){
 			ini_set("session.save_path", FP_SESSION_HOST);
 		break;
 		default:
-			if(!is_dir(FP_SESSION_DIR)){mkdir(FP_SESSION_DIR, 0777, true);}
+			if(!is_dir(FP_SESSION_DIR)){mkdir(FP_SESSION_DIR, 0755, true);}
 			session_save_path(FP_SESSION_DIR);
 	}
 	session_start();
-	session_write_close();
+	if(!$keepOpen){session_write_close();}
 }
 
 /**
@@ -684,27 +727,36 @@ function remove_session($name){
 
 /**
  * 设置 cookie
+ *
+ * $expire 传 null 时读 config/cookie.php 的 expire（0 = 会话级）；
+ * 传整数时按「秒数」处理（加到当前时间上）。
+ * $name 会自动加 config/cookie.php 的 prefix 前缀，与 fast\Cookie 门面保持一致。
+ *
  * @param $name   cookie 名称
  * @param $val    对应的值
- * @param $expire 有效时间（秒，加到当前时间上）
+ * @param $expire 有效时间（秒，加到当前时间上）；null 取配置
  * @param $path   作用路径
  * @param $domain 作用域
  * @param $secure 仅 HTTPS（null 取 config/cookie.php）
  * @param $httpOnly 禁止 JS 读取（null 取 config/cookie.php，默认 true）
  * @param $sameSite Lax / Strict / None（null 取 config/cookie.php，默认 Lax）
  */
-function set_cookie($name, $val, $expire = 31536000, $path = null, $domain = null, $secure = null, $httpOnly = null, $sameSite = null){
+function set_cookie($name, $val, $expire = null, $path = null, $domain = null, $secure = null, $httpOnly = null, $sameSite = null){
 	$conf = function_exists('sc') ? sc('cookie') : null;
 	if(!is_array($conf)){$conf = array();}
+	$prefix   = isset($conf['prefix']) ? (string)$conf['prefix'] : '';
+	$name     = $prefix === '' ? $name : $prefix.$name;
+	// expire 为 null 时读配置（0 表示会话级）；原实现硬编码 31536000（一年），与配置注释矛盾
+	$expire   = ($expire === null) ? (isset($conf['expire']) ? (int)$conf['expire'] : 0) : (int)$expire;
 	$path     = ($path === null)     ? (isset($conf['path']) ? $conf['path'] : '/') : $path;
 	$domain   = ($domain === null)   ? (isset($conf['domain']) ? $conf['domain'] : '') : $domain;
 	$secure   = ($secure === null)   ? !empty($conf['secure']) : (bool)$secure;
 	$httpOnly = ($httpOnly === null) ? (array_key_exists('httponly', $conf) ? (bool)$conf['httponly'] : true) : (bool)$httpOnly;
 	$sameSite = ($sameSite === null) ? (isset($conf['samesite']) ? $conf['samesite'] : 'Lax') : $sameSite;
-	$expire   = (int)$expire + time();
+	$expires  = $expire > 0 ? $expire + time() : 0;
 	if(PHP_VERSION_ID >= 70300){
 		@setcookie($name, $val, array(
-			'expires'  => $expire,
+			'expires'  => $expires,
 			'path'     => $path,
 			'domain'   => $domain,
 			'secure'   => $secure,
@@ -712,26 +764,38 @@ function set_cookie($name, $val, $expire = 31536000, $path = null, $domain = nul
 			'samesite' => $sameSite
 		));
 	}else{
-		@setcookie($name, $val, $expire, $path, $domain, $secure, $httpOnly);
+		@setcookie($name, $val, $expires, $path, $domain, $secure, $httpOnly);
 	}
 	$_COOKIE[$name] = $val;
 }
 
 /**
  * 获取 cookie
- * @param $name cookie 名称
+ * @param $name cookie 名称（不含 prefix；会自动补配置前缀）
  * @return 具体 cookie 值或 null
  */
-function get_cookie($name){if(isset($_COOKIE[$name])){return $_COOKIE[$name];} return null;}
+function get_cookie($name){
+	$conf = function_exists('sc') ? sc('cookie') : null;
+	$prefix = (is_array($conf) && isset($conf['prefix'])) ? (string)$conf['prefix'] : '';
+	$key = $prefix === '' ? $name : $prefix.$name;
+	if(isset($_COOKIE[$key])){return $_COOKIE[$key];}
+	// 兼容：直接用带前缀的全名读取
+	if(isset($_COOKIE[$name])){return $_COOKIE[$name];}
+	return null;
+}
 
 /**
  * 删除指定 cookie
- * @param $name cookie 名称
+ * @param $name cookie 名称（不含 prefix；会自动补配置前缀）
  */
 function remove_cookie($name){
 	$conf = function_exists('sc') ? sc('cookie') : null;
+	$prefix = (is_array($conf) && isset($conf['prefix'])) ? (string)$conf['prefix'] : '';
+	$key = $prefix === '' ? $name : $prefix.$name;
 	$path = (is_array($conf) && isset($conf['path'])) ? $conf['path'] : '/';
-	setcookie($name, 'null', time() - 1000, $path);
+	setcookie($key, '', time() - 1000, $path);
+	// 必须同步清掉 $_COOKIE，否则同一请求内 get_cookie() 仍返回旧值
+	unset($_COOKIE[$key], $_COOKIE[$name]);
 }
 
 /**
@@ -773,12 +837,25 @@ function lang($key){
  */
 function u($c, $m, $params = '', $page = null){
 	$suffix = FP_SUFFIX ? FP_SUFFIX : '/';
-	$page = $page != null ? '/page_'.$page : '';
+	$page = $page != null ? '/page_'.rawurlencode((string)$page) : '';
+	// 控制器名/方法名与路径参数都可能被用户输入污染，逐段 rawurlencode，
+	// 既防 URL 注入也防把 " < > 反射进 href 属性。
+	$c = rawurlencode((string)$c);
+	$m = rawurlencode((string)$m);
 	if(is_array($params)){
-		return FP_SROOT.$c.'/'.$m.'/'.implode('/', $params).$page.$suffix;
+		$segs = array();
+		foreach($params as $p){
+			$segs[] = is_scalar($p) ? rawurlencode((string)$p) : '';
+		}
+		return FP_SROOT.$c.'/'.$m.'/'.implode('/', $segs).$page.$suffix;
 	}else{
 		if($params != ''){
-			return FP_SROOT.$c.'/'.$m.'/'.$params.$page.$suffix;
+			// 字符串参数允许用 / 分段，逐段编码（整串编码会把 / 变成 %2F，破坏多段路径）
+			$segs = array();
+			foreach(explode('/', (string)$params) as $seg){
+				$segs[] = rawurlencode($seg);
+			}
+			return FP_SROOT.$c.'/'.$m.'/'.implode('/', $segs).$page.$suffix;
 		}else{
 			return FP_SROOT.$c.'/'.$m.$page.$suffix;
 		}
@@ -787,16 +864,26 @@ function u($c, $m, $params = '', $page = null){
 
 /**
  * 生成一个 token [ cookie 模式 ]
+ *
+ * @deprecated 2.7 起废弃：cookie 双提交模式不是有效的 CSRF 防护（token 随 cookie 自动发送，
+ *             攻击者只要能设置 cookie 就能绕过）。请改用 session 模式的 token() + 规则 'token'。
+ *             保留本函数仅为兼容老代码，令牌值已改为密码学安全随机。
  * @return 具体的值或者null
  */
 function set_token(){
-	$token = uniqid();
+	try{
+		$token = bin2hex(random_bytes(16));
+	}catch(\Exception $e){
+		$token = bin2hex(hash('sha256', uniqid('', true).microtime(true).mt_rand(), true));
+	}
 	set_cookie('__csrf_token__', $token);
 	return $token;
 }
 
 /**
  * 获取 token [ cookie 模式 ]，并销毁
+ *
+ * @deprecated 见 set_token()
  * @return 具体的值或者null
  */
 function get_token(){
@@ -821,19 +908,25 @@ function trim_all($str){
  * @param $val1 比对值1
  * @param $val2 比对值2
  */
-function is_selected($val1, $val2){if($val1 == $val2){echo ' selected="selected"';}}
+function is_selected($val1, $val2){if((string)$val1 === (string)$val2){echo ' selected="selected"';}}
 
 /**
  * 将数值转换为 select 菜单的 option
+ *
+ * 键和值都做 HTML 转义：DB 里的分类名带 <script> 就是存储型 XSS。
+ *
  * @param $data      数据数组
  * @param $currentId 默认选项对应的键
  */
 function data_to_option($data, $currentId = 0){
+	if(!is_array($data) && !($data instanceof \Traversable)){return;}
 	foreach($data as $k => $v){
-		if($currentId == $k){
-			echo "<option value=\"{$k}\" selected=\"selected\">{$v}</option>".PHP_EOL;
+		$kHtml = htmlspecialchars((string)$k, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		$vHtml = htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		if((string)$currentId === (string)$k){
+			echo '<option value="'.$kHtml.'" selected="selected">'.$vHtml.'</option>'.PHP_EOL;
 		}else{
-			echo "<option value=\"{$k}\">{$v}</option>".PHP_EOL;
+			echo '<option value="'.$kHtml.'">'.$vHtml.'</option>'.PHP_EOL;
 		}
 	}
 }
@@ -848,11 +941,40 @@ function data_to_option($data, $currentId = 0){
 function cache_name($name, $parameter = '', $isSuper = true){
 	$cacheConfig = sc('cache');
 	if(empty($cacheConfig)){throw new FastException('缓存设置错误');}
-	$parameter   = is_array($parameter) ? implode('_', $parameter) : $parameter;
+	// 参数可能是嵌套数组 / 对象，直接 implode 会产生警告；这里递归拍平并做长度收敛
+	$parameter   = fp_cache_param_str($parameter);
 	$scope       = (defined('FP_C') && defined('FP_M')) ? FP_C.'_'.FP_M.'_' : '';
 	$cacheName   = $isSuper ? $cacheConfig['pre'].$name.$parameter : $cacheConfig['pre'].$scope.$name.$parameter;
-	if(empty($cacheConfig['name2md5'])){ return $cacheName; }
+	// name2md5 默认 true：缓存名可能含用户输入，哈希后既避免超长键，也避免把可控内容带进键空间
+	$name2md5 = !array_key_exists('name2md5', $cacheConfig) || !empty($cacheConfig['name2md5']);
+	if(!$name2md5){ return $cacheName; }
 	return md5($cacheName);
+}
+
+/**
+ * 把缓存参数拍平成字符串（递归处理数组，对象取类名，长度收敛）
+ * @param mixed $parameter
+ * @return string
+ */
+function fp_cache_param_str($parameter){
+	if(is_array($parameter)){
+		$parts = array();
+		foreach($parameter as $k => $v){
+			$parts[] = is_int($k) ? fp_cache_param_str($v) : $k.'_'.fp_cache_param_str($v);
+		}
+		$str = implode('_', $parts);
+	}elseif(is_object($parameter)){
+		$str = get_class($parameter);
+	}elseif(is_bool($parameter)){
+		$str = $parameter ? '1' : '0';
+	}elseif(is_null($parameter)){
+		$str = '';
+	}else{
+		$str = (string)$parameter;
+	}
+	// memcache 键上限 250 字节，参数过长时收敛为哈希
+	if(strlen($str) > 128){$str = md5($str);}
+	return $str;
 }
 
 /**
