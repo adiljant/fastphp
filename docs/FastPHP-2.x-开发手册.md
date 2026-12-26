@@ -1,6 +1,6 @@
 # FastPHP 2.x 完整开发手册
 
-> 版本：2.7.0
+> 版本：2.7.1
 > 适用：PHP 7.3 ~ 8.2（已在 7.3.4 / 8.0.2 / 8.2.9 实测）
 > 定位：
 > **轻量、零强制依赖（只要求 PDO）、多入口、一个入口文件就能跑**
@@ -4893,7 +4893,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.7.0`       | 框架版本                          |
+| `FP_VERSION`       | `2.7.1`       | 框架版本                          |
 | `FP_COMMON`        | `<根>/common` | 公共应用目录（控制器基类 / 模型 / 验证器 / 命令 / 配置 / 函数） |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
@@ -4969,19 +4969,27 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 ***
 
-**版本 2.7.0・保持轻量，不保持停滞。**
+**版本 2.7.1・保持轻量，不保持停滞。**
 ## 23. 更新日志
 
 完整版见同目录 [CHANGELOG.md](./CHANGELOG.md)，线上地址 <https://fastphp.hawaskar.com/changelog>。格式参考 Keep a Changelog，版本号遵循语义化版本。
 
-### 23.1 2.7.0（2026-12-17，验证器图形验证码）
+### 23.1 2.7.1（2026-12-27，全量安全与缺陷修复）
+
+- 安全修复：缓存路径穿越（键哈希 + `realpath` 边界 + HMAC 签名）、开放重定向白名单（`safeRedirectUrl()` 拦 `javascript:` / `data:` / 控制字符 / 外部域名）、上传改用真实 `filesize()` 判大小、会话固定（`Access::login()` 先重开会话再 `session_regenerate_id()`）、Markdown `svg` data URI 拦截、zip 解压炸弹像素上限。
+- 异常行为：`FastException` 可携带 HTTP 状态码，`showBug()` 按状态码输出并做 JSON 内容协商；「方法不存在」返回 404（与控制器不存在一致，此前为 500）。
+- 功能修复：`BelongsToMany::loadCount` 中间表数组行取值（修复 TypeError）、`destroyRaw()` 软删除补 `whereIn` + `withTrashed`、关联 `withCount` 聚合下推、点语法嵌套预加载、模型静态 `update()` / `destroy()` 走模型路径。
+- 变更：入口未定义 `FP_ENV` 时按 `production` 处理，开发期需显式注入 `development`；配置加载跳过 `*.local.php`。
+- 详见 [CHANGELOG.md](./CHANGELOG.md) 2.7.1 一节。
+
+### 23.2 2.7.0（2026-12-17，验证器图形验证码）
 
 - 新增验证器规则 `captcha`：直接比对 `Captcha` 写进 session 的答案，`'captcha' => 'require|captcha'` 一行搞定，不用再手动 `check()`。
 - 支持 `captcha:login_captcha` 指定 session 键（一页多个验证码）；大小写不敏感，按 `config/captcha.php` 的 `ttl` 判断过期。
 - 校验通过即销毁，同一验证码不能重复提交；失败保留答案可重填；`captcha` 属于「空值也执行」的规则，留空直接报错。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.7.0 一节。
 
-### 23.2 2.6.0（2026-12-16，运行时配置）
+### 23.3 2.6.0（2026-12-16，运行时配置）
 
 - 新增 `config_set($key, $value, $remove = false)`：运行时覆盖配置，支持点语法、数组批量、撤销覆盖，返回写入前的有效值。
 - 新增 `config_reset($key = null)`：清空运行时覆盖（不传参清全部）。
@@ -4989,14 +4997,14 @@ foreach($rows as $row){ /* $row['id'] */ }
 - 边界：已实例化的 `Upload` / `Captcha` 不回溯；CLI 常驻进程需 `config_reset()` 防残留。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.6.0 一节。
 
-### 23.3 2.5.0（2026-12-15，安全修复与新能力）
+### 23.4 2.5.0（2026-12-15，安全修复与新能力）
 
 - 安全：`lang()` 语言包 cookie 白名单（修任意文件包含）；session cookie 的 HttpOnly / SameSite / Secure 全入口生效；`Request::ip()` 默认只信 `REMOTE_ADDR`（`FP_TRUST_PROXY` 显式开启）；`filemime` 以真实文件类型为准；Markdown 拦截 `blob:` / `filesystem:` / `file:`；演示控制器仅开发环境开放。
 - 功能：软删除模型 `destroy()` 改软删除；`Session::flash()` 前缀一致；`layout()` 无参返回当前布局；错误分级与 500 状态修正；缓存驱动语义统一；`templates/config.php` 补齐配置段；PHP 8.4 兼容。
 - 新增：数据库迁移 `php cli.php migrate`；`whereHas()` / `has()` 关联存在查询；断线重连；`hash_password()` / `check_password()`；`Throttle` 限流；`forceHttps`；路由 `method` 限制；composer PSR-4；`public/nginx.htaccess`。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.5.0 一节。
 
-### 23.4 2.0.0（2026-12-12）
+### 23.5 2.0.0（2026-12-12）
 
 基于 phpGrace 1.2.2 重写，保留纯原生 PHP、零依赖、无 Composer、单文件入口的宗旨。
 
@@ -5024,6 +5032,6 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 - 1.x 全部函数别名；旧框架缩写前缀命名统一为 `cost()` / `set_cookie()` / `get_cookie()` / `remove_cookie()`；类名后缀。
 
-### 23.5 1.2.2
+### 23.6 1.2.2
 
 上一代 phpGrace 的最后一个版本，仅作迁移基线保留，不再维护。升级见第 20 章。

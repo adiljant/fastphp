@@ -5,7 +5,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.3.0
+ * @version   2.7.1
  */
 
 // 内存及运行时间起始记录
@@ -16,7 +16,7 @@ define('FP_INDEX_FILE_NAME' , 'index.php');
 // 页面后缀
 if(!defined('FP_SUFFIX')){define('FP_SUFFIX' , false);}
 // 框架版本
-define('FP_VERSION'         ,  '2.7.0');
+define('FP_VERSION'         ,  '2.7.1');
 // 系统分隔符
 define('FP_DS'              ,  DIRECTORY_SEPARATOR);
 // 框架核心目录所在位置

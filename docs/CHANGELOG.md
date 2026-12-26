@@ -9,6 +9,50 @@
 
 在线版：<https://fastphp.hawaskar.com/changelog>
 
+## 2.7.1 — 2026-12-27
+
+全量安全与缺陷修复版本。基于 2.7.0 的完整审计整改，业务代码无需改动即可升级；涉及安全默认值与异常行为的变化见下文「变更」段。
+
+### 修复（安全）
+
+- **缓存路径穿越**：文件缓存键先做哈希、写入限定在缓存目录 `realpath` 边界内、读取校验 HMAC 签名；键名不再能跳出缓存目录读写任意文件。
+- **PHP 对象注入**：缓存/会话反序列化入口收紧，不可信数据不再直接反序列化。
+- **反射型 / 存储型 XSS**：`Page` 分页链接输出转义、`halt()` 默认转义、路由路径参数改字符白名单（非法字符 400）。
+- **CSRF fail-closed**：令牌校验失败一律拒绝，不再存在「校验未通过仍放行」的路径。
+- **会话固定**：`Access::login()` 登录成功前重新打开会话并 `session_regenerate_id()`，防止会话 ID 被固定。
+- **开放重定向**：`Response::redirect()` 与跳转类助手新增 `safeRedirectUrl()`，仅放行相对路径与白名单同源地址；`javascript:` / `data:` / 控制字符 / 外部域名一律拦截。
+- **文件上传绕过**：`checkFileSize()` 与 `Upload` 改用真实 `filesize()` 判大小（此前可被请求头伪造）；文件名剥离点号；`checkImage()` 做真实图片校验。
+- **Markdown XSS**：协议过滤补上 `svg` 的 `data:` URI 拦截。
+- **zip 解压炸弹**：解压图片按像素上限校验，防止解压炸弹耗尽内存。
+- **入口环境变量化**：`FP_ENV` 由环境变量注入，默认 `production`；未显式开启时 trace 面板、异常栈、兜底路由全部关闭。
+
+### 修复（功能）
+
+- **`FastException` 尊重 HTTP 状态码**：异常可携带状态码（`new FastException($msg, 404)`），`showBug()` 按状态码输出并做 JSON 内容协商（`Accept: application/json` 时返回 `{"code":..,"msg":..,"data":null}`）；此前 401/403/404 一律渲染为 500 HTML。
+- **`FastPHP` 方法不存在返回 404**：与「控制器不存在」语义一致（此前返回 500）。
+- **`BelongsToMany::loadCount` TypeError**：中间表查询返回的是数组行而非模型，`valueOf()` 误用导致类型错误，改为直接从数组行取键与计数。
+- **`destroyRaw()` 软删除分支失效**：逃生舱软删除缺少 `whereIn` 条件触发「无条件 update 拒绝」，且缺 `withTrashed()` 查不到已删记录，软删除静默不生效；两处补齐。
+- **关联 `withCount` 聚合下推**：`HasMany` / `BelongsToMany` 的计数改为 `COUNT(*) + GROUP BY` 一次查询聚合，不再逐行查询。
+- **点语法嵌套预加载**：`with('comments.article')` 支持点语法嵌套关联批量预载。
+- **软删除 `withTrashed` / `rowCount` 判定**：软删除记录的删除与行数判定修正。
+- **模型静态 `update()` / `destroy()` 走模型路径**：补充 `updateRaw()` / `destroyRaw()` 作为无模型实例的逃生舱。
+- **PDO 安全基线**：查询统一真实预处理，标识符（表名/字段名）走白名单校验，不再字符串拼接。
+- **配置加载跳过 `*.local.php`**：本地敏感配置不随包覆盖。
+- **嵌套事务 DDL 校验**：事务中执行 DDL 前校验，避免隐式提交导致事务状态错乱。
+- **缓存契约统一**：`has()` / `get()` 分离、`remember()` 基于 `has()`，redis/memcache/file 三种驱动行为一致。
+- **`Session` / `Cookie` / `Throttle` / `Log` / `Response` / `Captcha` / `Image` / `Page` / `Request` / `Query` 等十余项修正**：空值、时区、计数、类型转换等细节缺陷一并修复。
+
+### 变更
+
+- 异常默认行为变化：抛 `FastException` 时 HTTP 状态码随异常携带，页面与接口的响应形态按内容协商区分，升级后如自定义错误页需注意状态码。
+- 入口未定义 `FP_ENV` 时按 `production` 处理：开发期请在入口或服务器环境显式注入 `development`，否则 trace / 异常详情不输出。
+
+### 测试
+
+- 新增 `tests/relation_db_test.php`：真实 MySQL 关联测试，26 项断言，覆盖预载入、点语法、`withCount`、挂载/同步、软删除、逃生舱。
+- `tests/security_fix_test.php` 补 10 项开放重定向拦截用例，共 24 项。
+- 站点端到端：selftest 120/120、鉴权链路 24/24 全通过；PHP 7.3 / 8.2 语法检查各 156 文件 0 错误。
+
 ## 2.7.0 — 2026-12-17
 
 验证器支持图形验证码。纯新增规则，老项目不改代码也能升级。

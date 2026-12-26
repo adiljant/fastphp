@@ -648,3 +648,54 @@ docs/FastPHP-2.x-变更记录.md        本文件
 
 - 14 项断言覆盖：正确通过、通过后销毁、错误被拦且不销毁、空值与缺字段、大小写、`captcha:键名`、过期清除、多码共存、自定义文案。
 - PHP 7.3 / 8.2 均 14/14；全量测试 7.3 21/21、8.2 22/22；`php -l` 无语法错误。
+
+---
+
+## 17. 2.7.1 全量安全与缺陷修复（2026-12-27）
+
+基于完整审计的整改版本，业务代码无需改动即可升级。
+
+### 17.1 安全修复
+
+| 缺陷 | 修复方式 |
+|---|---|
+| 缓存路径穿越 | 文件缓存键先哈希、写入限定在缓存目录 `realpath` 边界内、读取校验 HMAC 签名 |
+| PHP 对象注入 | 缓存/会话反序列化入口收紧，不可信数据不再直接反序列化 |
+| 反射型 / 存储型 XSS | `Page` 分页链接输出转义、`halt()` 默认转义、路由路径参数字符白名单 |
+| CSRF fail-closed | 令牌校验失败一律拒绝，不再存在未通过仍放行的路径 |
+| 会话固定 | `Access::login()` 登录前重开会话并 `session_regenerate_id()` |
+| 开放重定向 | `safeRedirectUrl()` 仅放行相对路径与白名单同源；`javascript:` / `data:` / 控制字符 / 外部域名拦截 |
+| 上传绕过 | `checkFileSize()` 与 `Upload` 用真实 `filesize()`；文件名剥离点号；`checkImage()` 真实校验 |
+| Markdown SVG XSS | 协议过滤补 `svg` 的 `data:` URI |
+| zip 解压炸弹 | 解压图片按像素上限校验 |
+| 入口环境变量化 | `FP_ENV` 由环境变量注入，默认 `production`，trace/异常栈/兜底路由默认关闭 |
+
+### 17.2 功能修复
+
+| 缺陷 | 修复方式 |
+|---|---|
+| `FastException` 忽略 HTTP 状态码 | 异常携带状态码，`showBug()` 按码输出并做 JSON 内容协商 |
+| 「方法不存在」返回 500 | 与「控制器不存在」一致，改返回 404 |
+| `BelongsToMany::loadCount` TypeError | 中间表查询返回数组行，直接取键与计数，不再误用 `valueOf(Model)` |
+| `destroyRaw()` 软删除失效 | 补 `whereIn` 条件与 `withTrashed()`，软删除分支真正生效 |
+| 关联 `withCount` 逐行计数 | 改为 `COUNT(*) + GROUP BY` 聚合下推 |
+| 点语法嵌套预载 | `with('comments.article')` 支持点语法嵌套批量预载 |
+| 软删除判定 | `withTrashed` / `rowCount` 判定修正 |
+| 模型静态写入 | `update()` / `destroy()` 走模型路径；`updateRaw()` / `destroyRaw()` 作逃生舱 |
+| PDO 基线 | 真实预处理，标识符走白名单，不再字符串拼接 |
+| 配置加载 | 跳过 `*.local.php`，本地敏感配置不随包覆盖 |
+| 嵌套事务 | DDL 执行前校验，避免隐式提交导致事务错乱 |
+| 缓存契约 | `has()` / `get()` 分离、`remember()` 基于 `has()`，三驱动行为一致 |
+
+另有 `Session` / `Cookie` / `Throttle` / `Log` / `Response` / `Captcha` / `Image` / `Page` / `Request` / `Query` 等十余项细节修正。
+
+### 17.3 行为变更（升级注意）
+
+- 抛 `FastException` 时 HTTP 状态码随异常携带，页面与接口按内容协商区分；自定义错误页需注意状态码变化。
+- 入口未定义 `FP_ENV` 时按 `production` 处理：开发期须在入口或服务器环境显式注入 `development`，否则 trace 与异常详情不输出。
+
+### 17.4 验证
+
+- 新增 `tests/relation_db_test.php`：真实 MySQL 关联测试 26 项断言。
+- `tests/security_fix_test.php` 补 10 项开放重定向用例，共 24 项。
+- 站点端到端：selftest 120/120、鉴权链路 24/24；PHP 7.3 / 8.2 语法检查各 156 文件 0 错误。
