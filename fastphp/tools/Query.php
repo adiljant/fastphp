@@ -85,7 +85,7 @@ class Query {
 	protected function applyPrefix($table){
 		$table = trim($table);
 		if($table === '' || $this->prefix === ''){return $table;}
-		if(strpos($table, '(') !== false){return $table;}       // 子查询
+		if(strpos($table, '(') !== false){return $table;}       // 子查询/派生表：不加前缀，由 quoteTable() 校验是否允许
 		if(strpos($table, '.') !== false){return $table;}       // 已带库名
 		if(strpos($table, $this->prefix) === 0){return $table;} // 已带前缀
 		return $this->prefix.$table;
@@ -126,7 +126,7 @@ class Query {
 
 	// 单个字段项：支持函数、别名、a.b
 	protected function parseFieldItem($f){
-		if(strpos($f, '(') !== false){return $this->assertSafe($f);}
+		if(strpos($f, '(') !== false){return $this->safeFuncExpr($f);}
 		if(preg_match('/^(\S+)\s+as\s+([A-Za-z_][A-Za-z0-9_]*)$/i', $f, $m)){
 			return $this->quoteField($m[1]).' AS `'.$m[2].'`';
 		}
@@ -452,11 +452,11 @@ class Query {
 	}
 
 	public function order($field, $dir = null){
-		foreach(explode(',', $field) as $item){
+		foreach($this->splitTopLevel((string)$field) as $item){
 			$item = trim($item);
 			if($item === ''){continue;}
 			if(strpos($item, '(') !== false || preg_match('/\b(rand|field|case|convert)\b/i', $item)){
-				$this->orders[] = $this->assertSafe($item);
+				$this->orders[] = $this->safeOrderExpr($item);
 				continue;
 			}
 			$d = $dir;
@@ -1102,9 +1102,9 @@ class Query {
 			}
 			return '`'.$field.'`';
 		}
-		// 允许 count(*)、sum(price) 这类函数
+		// 允许 count(*)、sum(price) 这类函数（必须满足函数表达式的正例规则，不能只查注释符）
 		if(preg_match('/^[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)$/s', $field)){
-			return $this->assertSafe($field);
+			return $this->safeFuncExpr($field);
 		}
 		throw new \FastException('非法的字段名：'.$field);
 	}
@@ -1122,8 +1122,16 @@ class Query {
 		if($table === ''){
 			throw new \FastException('表名不能为空');
 		}
-		// 子查询 / 派生表：含括号，原样返回但仍要过 assertSafe（拦 ; -- /* #）
-		if(strpos($table, '(') !== false){return $this->assertSafe($table);}
+		// 子查询 / 派生表：只允许 "(SELECT ...)" 或 "(SELECT ...) AS alias" 形态（2.7.2 H-4）。
+		// 原先含括号就 assertSafe() 原样返回，`(SELECT 1) UNION SELECT pwd ...` 之类可注入。
+		if(strpos($table, '(') !== false){
+			$clean = $this->assertSafe($table);
+			if(!preg_match('/^\(\s*SELECT\b.*\)(\s+(?:AS\s+)?[A-Za-z_][A-Za-z0-9_]*)?$/is', $clean)
+				|| preg_match('/\bUNION\b|\bINTO\s+(OUTFILE|DUMPFILE)\b/i', $clean)){
+				throw new \FastException('非法的表名（子查询只允许 SELECT 派生表）：'.$table);
+			}
+			return $clean;
+		}
 		if(preg_match('/^[A-Za-z0-9_]+$/', $table)){return '`'.$table.'`';}
 		if(preg_match('/^([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)$/', $table, $m)){
 			return '`'.$m[1].'`.`'.$m[2].'`';
@@ -1140,6 +1148,86 @@ class Query {
 			throw new \FastException('SQL 片段包含非法字符：'.$sql);
 		}
 		return $sql;
+	}
+
+	/**
+	 * 函数表达式正例白名单（2.7.2 H-4）
+	 *
+	 * 只放行：`函数名( 参数列表 )` 或 `函数名( 参数列表 ) AS 别名`；
+	 * 参数只允许标识符、数字、`*`、单/双引号字面量、点号、逗号、空白。
+	 * 原先「含括号就交给 assertSafe()」只拦 `; -- /* #`，UNION / FROM / 子查询 /
+	 * sleep() / 嵌套括号全部放行（实测 count(*) FROM user UNION SELECT ...）。
+	 * 需要真正复杂的原生表达式请用 fieldRaw() 之类显式入口。
+	 */
+	protected function safeFuncExpr($expr){
+		$expr = trim((string)$expr);
+		$pattern = '/^[A-Za-z_][A-Za-z0-9_]*\s*\([A-Za-z0-9_*\s,.\'"]*\)(\s+(?:AS\s+)?[A-Za-z_][A-Za-z0-9_]*)?$/i';
+		if(!preg_match($pattern, $expr)){
+			throw new \FastException('非法的字段表达式：'.$expr);
+		}
+		// 双保险：字面量里不允许再夹带注释符，括号只允许出现在函数名之后的一对
+		$stripped = preg_replace('/\'[^\']*\'|"[^"]*"/', '', $expr);
+		if(substr_count($stripped, '(') !== 1 || substr_count($stripped, ')') !== 1){
+			throw new \FastException('非法的字段表达式：'.$expr);
+		}
+		// 函数名与参数里禁止出现危险函数 / 关键字（耗时、读文件、子查询）
+		if(preg_match('/\b(sleep|benchmark|load_file|extractvalue|updatexml|get_lock|release_lock|select|union|into|outfile|dumpfile|information_schema)\b/i', $expr)){
+			throw new \FastException('字段表达式包含不允许的函数或关键字：'.$expr);
+		}
+		return $this->assertSafe($expr);
+	}
+
+	/**
+	 * 按顶层逗号切分（忽略括号与引号内的逗号），供 order() 解析 field(id,1,2) 这类写法
+	 */
+	protected function splitTopLevel($str){
+		$out = array(); $buf = ''; $depth = 0; $quote = '';
+		$len = strlen($str);
+		for($i = 0; $i < $len; $i++){
+			$ch = $str[$i];
+			if($quote !== ''){
+				$buf .= $ch;
+				if($ch === $quote && ($i === 0 || $str[$i - 1] !== '\\')){$quote = '';}
+				continue;
+			}
+			if($ch === '\'' || $ch === '"'){$quote = $ch; $buf .= $ch; continue;}
+			if($ch === '('){$depth++; $buf .= $ch; continue;}
+			if($ch === ')'){$depth = max(0, $depth - 1); $buf .= $ch; continue;}
+			if($ch === ',' && $depth === 0){$out[] = $buf; $buf = ''; continue;}
+			$buf .= $ch;
+		}
+		if($buf !== ''){$out[] = $buf;}
+		return $out;
+	}
+
+	/**
+	 * ORDER BY 里的函数表达式正例白名单（2.7.2 H-4）
+	 *
+	 * 放行：`rand()`、`field(id,1,2)`、`case ... end`、`convert(...)`、`count(*) desc` 这类
+	 * 「函数名(参数) [asc|desc]」；参数只允许标识符 / 数字 / * / 引号字面量 / 逗号 / 点 / 空白。
+	 * 复杂原生排序请用 orderRaw()（由调用方承担注入责任）。
+	 */
+	protected function safeOrderExpr($item){
+		$item = trim((string)$item);
+		$order = '';
+		if(preg_match('/^(.*?)\s+(asc|desc)$/i', $item, $m)){
+			$item  = trim($m[1]);
+			$order = ' '.strtoupper($m[2]);
+		}
+		$expr = $item;
+		if(preg_match('/^[A-Za-z_][A-Za-z0-9_]*\s*\([A-Za-z0-9_*\s,.\'"]*\)$/i', $expr)){
+			$this->assertSafe($expr);
+			if(preg_match('/\b(sleep|benchmark|load_file|extractvalue|updatexml|get_lock|release_lock|select|union|into|outfile|dumpfile|information_schema)\b/i', $expr)){
+				throw new \FastException('排序表达式包含不允许的函数或关键字：'.$expr);
+			}
+			return $expr.$order;
+		}
+		// CASE WHEN ... THEN ... ELSE ... END 形态：只允许关键字/标识符/数字/比较符/字面量
+		if(preg_match('/^CASE\b[A-Za-z0-9_\s,.\'=<>!()*-]*\bEND$/i', $expr)){
+			$this->assertSafe($expr);
+			return $expr.$order;
+		}
+		throw new \FastException('非法的排序表达式：'.$item.'（复杂表达式请改用 orderRaw()）');
 	}
 
 	protected function normalizeValue($v){

@@ -32,15 +32,24 @@ error_reporting(E_ALL);
 ini_set('display_errors', 'off');
 
 /**
- * 输出统一 500 页面；应用可写 app/views/error/500.php 覆盖默认模板。
+ * 输出统一 500 页面；应用可写 <应用目录>/views/error/500.php 覆盖默认模板
+ * （多应用布局下 admin/api 各自可写自己的 views/error/500.php）。
  * CLI 下只往 STDERR 写一行，不输出 HTML。
+ *
+ * 2.7.2：$title 统一转义后再交给模板，模板内直接输出 $title 即可（M-1）。
  */
 function fp_error_page($title = '服务器开小差了')
 {
+	$title = trim((string)$title);
+	if ($title === '') {
+		$title = '服务器开小差了';
+	}
 	if (PHP_SAPI === 'cli') {
 		fwrite(STDERR, 'FastPHP: ' . $title . PHP_EOL);
 		return;
 	}
+	// 对调用方传入的标题统一做一次转义，模板里不再重复转义
+	$title = htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	if (!headers_sent()) {
 		$code = http_response_code();
 		if ($code === false || $code < 400) {
@@ -68,8 +77,10 @@ function fp_error_page($title = '服务器开小差了')
  */
 function fp_log_error($type, $message, $file, $line)
 {
-	// @ 抑制的错误（error_reporting() === 0）不落盘，避免日志被噪音淹没
-	if(error_reporting() === 0){
+	// 被 @ 抑制或 error_reporting 已关闭的级别不落盘，避免日志被噪音淹没。
+	// PHP 8 起 @ 下 error_reporting() 返回的不是 0（而是 E_ERROR|E_CORE_ERROR|…），
+	// 必须按位判断当前级别是否被启用，不能再写 === 0。
+	if(!(error_reporting() & $type)){
 		return false;
 	}
 	$key = $type . '|' . $message . '|' . $file . '|' . $line;
@@ -97,6 +108,29 @@ function fp_log_error($type, $message, $file, $line)
 }
 
 /**
+ * 输出 JSON 错误体；结构与 FastException::showBug() / renderResult() 保持一致
+ * （2.7.2 M-6：非 FastException 的错误在 JSON 请求下也返回 JSON 而不是 HTML 500 页）
+ */
+function fp_json_error($code, $message)
+{
+	if (!headers_sent()) {
+		$current = http_response_code();
+		if ($current === false || $current < 400) {
+			http_response_code((int)$code >= 400 ? (int)$code : 500);
+		}
+		header('Content-Type: application/json; charset=utf-8');
+	}
+	echo json_encode(
+		array(
+			'code' => (int)$code >= 400 ? (int)$code : 500,
+			'msg'  => $message,
+			'data' => null,
+		),
+		JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+	);
+}
+
+/**
  * 处理非 FastException 的 Throwable（Error / 其它 Exception）
  */
 function fp_exception($e)
@@ -109,6 +143,10 @@ function fp_exception($e)
 	if (PHP_SAPI === 'cli') {
 		fwrite(STDERR, '[' . get_class($e) . '] ' . $message . ' @ ' . $where . PHP_EOL);
 		return;
+	}
+	if (fp_wants_json()) {
+		fp_json_error(500, FP_SHOWERROR ? $message : '服务器开小差了');
+		exit;
 	}
 	if (!FP_SHOWERROR) {
 		fp_error_page();
@@ -161,6 +199,10 @@ register_shutdown_function(function () {
 	}
 	if (PHP_SAPI === 'cli') {
 		fwrite(STDERR, '[Fatal] ' . $error['message'] . ' @ ' . $error['file'] . ':' . $error['line'] . PHP_EOL);
+		return;
+	}
+	if (fp_wants_json()) {
+		fp_json_error(500, FP_SHOWERROR ? $error['message'] : '服务器开小差了');
 		return;
 	}
 	if (!FP_SHOWERROR) {
@@ -252,7 +294,8 @@ class FastException extends Exception
 			echo '<pre style="padding:20px;color:#c00;">' . htmlspecialchars($this->getMessage(), ENT_QUOTES, 'UTF-8') . '</pre>';
 			return;
 		}
-		fp_error_page($this->httpCode >= 500 ? '服务器开小差了' : htmlspecialchars($this->getMessage(), ENT_QUOTES, 'UTF-8'));
+		// fp_error_page() 内部会统一转义标题，这里传原始消息即可，避免二次转义
+		fp_error_page($this->httpCode >= 500 ? '服务器开小差了' : $this->getMessage());
 		exit;
 	}
 }

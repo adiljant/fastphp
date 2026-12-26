@@ -86,22 +86,18 @@ trait Respond {
 	 * @return string
 	 */
 	protected function safeRedirectUrl($url){
-		$fallback = defined('FP_SROOT') ? FP_SROOT : '/';
+		$fallback = defined('FP_SROOT') && FP_SROOT !== '' ? FP_SROOT : '/';
+		// 统一走 fast\tools\Url：/\\evil.com 这类反斜杠变体、HTTP_HOST 伪造都在那里拦
+		if(class_exists('fast\\tools\\Url')){
+			return \fast\tools\Url::safeRedirect($url, $fallback);
+		}
 		if(!is_string($url) || $url === ''){return $fallback;}
 		$u = trim($url);
-		// 去掉控制字符与空白，防止 "java\tscript:" 这类绕过
-		$check = preg_replace('/[\x00-\x20]/', '', strtolower($u));
+		$check = preg_replace('/[\x00-\x20\x7F]/', '', strtolower($u));
 		if($check === ''){return $fallback;}
-		// 协议相对地址 //evil.com 不放行
-		if(strpos($check, '//') === 0){return $fallback;}
-		// 站内相对路径（含 query / hash）
+		if($check[0] === '/' && strlen($check) > 1 && ($check[1] === '/' || $check[1] === '\\')){return $fallback;}
+		if($check[0] === '\\'){return $fallback;}
 		if($check[0] === '/' || $check[0] === '?' || $check[0] === '#'){return $u;}
-		// 同源绝对地址
-		$host = isset($_SERVER['HTTP_HOST']) ? strtolower($_SERVER['HTTP_HOST']) : '';
-		if($host !== '' && preg_match('#^https?://'.preg_quote($host, '#').'([/:?\#]|$)#i', $u)){
-			return $u;
-		}
-		// 其余一律视为不可信（javascript: / data: / 外站地址）
 		return $fallback;
 	}
 

@@ -419,6 +419,16 @@ class Access {
 
 		$url = (int)$code === 401 ? $this->conf['loginUrl'] : $this->conf['denyUrl'];
 		if(!empty($url) && !headers_sent()){
+			// 配置项也可能来自环境变量 / 数据库，跳转前统一过白名单，非法回落站点根（M-3）
+			if(class_exists('fast\\tools\\Url')){
+				$url = Url::safeRedirect($url, '/');
+			}else{
+				$check = preg_replace('/[\x00-\x20\x7F]/', '', strtolower(trim((string)$url)));
+				$ok = ($check !== '' && $check[0] !== '\\'
+					&& !($check[0] === '/' && strlen($check) > 1 && ($check[1] === '/' || $check[1] === '\\'))
+					&& ($check[0] === '/' || $check[0] === '?' || $check[0] === '#'));
+				if(!$ok){$url = '/';}
+			}
 			header('Location: '.$url);
 			exit;
 		}

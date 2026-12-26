@@ -6,7 +6,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.3.0
+ * @version   2.7.2
  */
 // 运行环境 development 开发 / production 生产（调试与报错由它推导）
 // 缺省按 production 处理（安全默认）；本地调试请在入口上方 .htaccess 里 SetEnv FP_ENV development，

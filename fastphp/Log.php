@@ -234,20 +234,15 @@ class Log
 		}
 		$deadline = time() - $keepDays * 86400;
 		$deleted  = 0;
-		// 固定 file 名时不会按天轮转，超期后改成「清空内容」而不是删除文件，
-		// 否则该文件会无限增长直到撑爆磁盘。
+		// 固定 file 名（如 'app.log'）不按天轮转，也就不适用「按天清理」：
+		// 若按 mtime 清空内容，等于把整个历史日志一起丢掉，语义与 keepDays 冲突（2.7.2 M-13）。
+		// 固定文件名请用运维的 logrotate 按大小切分，这里直接跳过。
 		$fixed = (string)static::conf('file');
 		foreach ($files as $file) {
-			if (@filemtime($file) >= $deadline) {
-				continue;
-			}
 			if ($fixed !== '' && basename($file) === $fixed) {
-				if (@file_put_contents($file, '') !== false) {
-					$deleted++;
-				}
 				continue;
 			}
-			if (@unlink($file)) {
+			if (@filemtime($file) < $deadline && @unlink($file)) {
 				$deleted++;
 			}
 		}

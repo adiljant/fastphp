@@ -260,7 +260,9 @@ class Upload{
 	/** 相对站点根的路径转绝对路径；已写绝对路径则原样返回 */
 	private function absolute($path){
 		$path = str_replace('\\', '/', $path);
+		// Windows 盘符（D:/xxx）与类 Unix 绝对路径（/var/www/xxx）都视为绝对路径原样返回（2.7.2 M-4）
 		if(preg_match('/^[A-Za-z]:\//', $path)){return $path;}
+		if($path !== '' && $path[0] === '/'){return $path;}
 		return rtrim(str_replace('/', FP_DS, FP_ROOT), '/\\').FP_DS.ltrim($path, '/');
 	}
 

@@ -50,6 +50,20 @@ class Response {
 	}
 
 	public static function redirect($url, $code = 302, array $headers = array()){
+		// 与控制器跳转共用同一白名单：站内相对路径 / 同源绝对地址放行，
+		// javascript:、data:、外站地址、//evil.com 一律降级为站点根（2.7.2 H-6）
+		if(class_exists('fast\\tools\\Url')){
+			$url = Url::safeRedirect($url, '/');
+		}else{
+			$check = preg_replace('/[\x00-\x20\x7F]/', '', strtolower(trim((string)$url)));
+			if($check === '' || $check[0] === '\\'){
+				$url = '/';
+			}elseif($check[0] === '/'){
+				if(strlen($check) > 1 && ($check[1] === '/' || $check[1] === '\\')){$url = '/';}
+			}elseif($check[0] !== '?' && $check[0] !== '#'){
+				$url = '/';
+			}
+		}
 		$headers['Location'] = $url;
 		return new static('', $code, $headers);
 	}

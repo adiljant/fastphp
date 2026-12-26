@@ -34,7 +34,10 @@ class RedisCacher {
 	public function get($name){
 		$cacheData = $this->rdCacher->get($name);
 		if($cacheData === false || $cacheData === null || $cacheData === ''){return false;}
-		return unserialize($cacheData);
+		// 禁止实例化任意类（防共享 Redis / 未授权访问时的 POP 链）；
+		// 缓存里若存了对象会得到 __PHP_Incomplete_Class，建议只缓存数组与标量（2.7.2 M-9）
+		$val = @unserialize($cacheData, array('allowed_classes' => false));
+		return $val === false ? false : $val;
 	}
 
 	/**

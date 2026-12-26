@@ -336,8 +336,14 @@ function router(){
 	$paramMode = '/^[A-Za-z0-9_\-.,%=+@]*$/';
 	for($i = 2; $i < count($router); $i++){
 		if(!is_string($router[$i]) || !preg_match($paramMode, $router[$i])){
-		http_response_code(400);
-		throw new \FastException('非法的路径参数', 400);
+			http_response_code(400);
+			throw new \FastException('非法的路径参数', 400);
+		}
+		// 白名单允许点号，但 "." / ".." 以及含 ".." 的片段没有合法语义，
+		// 且当业务把它拼进文件路径时会变成目录穿越（2.7.2 M-10）
+		if($router[$i] === '.' || $router[$i] === '..' || strpos($router[$i], '..') !== false){
+			http_response_code(400);
+			throw new \FastException('非法的路径参数', 400);
 		}
 	}
 	// FP_SUFFIX 要转义后再进正则（默认 false 时拼出的是 (x)* 嵌套量词，长输入有 ReDoS 风险）
@@ -705,8 +711,18 @@ function set_session($name, $val){
  * @param $name session 名称
  */
 function get_session($name){
-	if(isset($_SESSION[$name])){return $_SESSION[$name];} 
-	return null;
+	// 与 set_session() 对齐：会话未启动时先按同一套 cookie 参数启动，读完立即关闭，
+	// 否则在 FP_SESSION_START=false 的请求里永远返回 null（2.7.2 M-12 / L-1）
+	$started = false;
+	if(session_status() !== PHP_SESSION_ACTIVE){
+		if(headers_sent()){return isset($_SESSION[$name]) ? $_SESSION[$name] : null;}
+		fp_session_cookie_params();
+		session_start();
+		$started = true;
+	}
+	$value = isset($_SESSION[$name]) ? $_SESSION[$name] : null;
+	if($started){session_write_close();}
+	return $value;
 }
 
 /**
@@ -790,10 +806,27 @@ function get_cookie($name){
  */
 function remove_cookie($name){
 	$conf = function_exists('sc') ? sc('cookie') : null;
-	$prefix = (is_array($conf) && isset($conf['prefix'])) ? (string)$conf['prefix'] : '';
-	$key = $prefix === '' ? $name : $prefix.$name;
-	$path = (is_array($conf) && isset($conf['path'])) ? $conf['path'] : '/';
-	setcookie($key, '', time() - 1000, $path);
+	if(!is_array($conf)){$conf = array();}
+	$prefix   = isset($conf['prefix']) ? (string)$conf['prefix'] : '';
+	$key      = $prefix === '' ? $name : $prefix.$name;
+	$path     = isset($conf['path']) ? $conf['path'] : '/';
+	$domain   = isset($conf['domain']) ? $conf['domain'] : '';
+	$secure   = !empty($conf['secure']);
+	$httpOnly = array_key_exists('httponly', $conf) ? (bool)$conf['httponly'] : true;
+	$sameSite = isset($conf['samesite']) ? $conf['samesite'] : 'Lax';
+	// 删除时属性必须与写入时一致，否则浏览器不会覆盖旧 cookie（2.7.2 M-5）
+	if(PHP_VERSION_ID >= 70300){
+		@setcookie($key, '', array(
+			'expires'  => time() - 31536000,
+			'path'     => $path,
+			'domain'   => $domain,
+			'secure'   => $secure,
+			'httponly' => $httpOnly,
+			'samesite' => $sameSite
+		));
+	}else{
+		@setcookie($key, '', time() - 31536000, $path, $domain, $secure, $httpOnly);
+	}
 	// 必须同步清掉 $_COOKIE，否则同一请求内 get_cookie() 仍返回旧值
 	unset($_COOKIE[$key], $_COOKIE[$name]);
 }

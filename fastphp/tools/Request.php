@@ -239,8 +239,18 @@ class Request {
 
 	public function url(){
 		$scheme = (!empty($this->server['HTTPS']) && $this->server['HTTPS'] !== 'off') ? 'https' : 'http';
-		$host   = isset($this->server['HTTP_HOST']) ? $this->server['HTTP_HOST'] : 'localhost';
-		$uri    = isset($this->server['REQUEST_URI']) ? $this->server['REQUEST_URI'] : '/';
+		$host   = isset($this->server['HTTP_HOST']) ? (string)$this->server['HTTP_HOST'] : '';
+		// Host 头先过白名单校验（防 CRLF 注入 / 伪造同源），非法则回退 localhost
+		if(class_exists('fast\\tools\\Url')){
+			$host = Url::host($host);
+		}elseif(!preg_match('/^(\[[0-9a-f:.]+\]|[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)*)(:\d{1,5})?$/', strtolower(trim($host)))){
+			$host = '';
+		}else{
+			$host = strtolower(trim($host));
+		}
+		if($host === ''){$host = 'localhost';}
+		$uri    = isset($this->server['REQUEST_URI']) ? (string)$this->server['REQUEST_URI'] : '/';
+		$uri    = preg_replace('/[\x00-\x1F\x7F]/', '', $uri);
 		return $scheme.'://'.$host.$uri;
 	}
 

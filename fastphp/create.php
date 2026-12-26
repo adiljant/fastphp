@@ -5,7 +5,7 @@
  * @copyright Copyright (c) 2010-2018 FastPHP.
  * @license   https://fastphp.hawaskar.com/license
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.3.0
+ * @version   2.7.2
  */
 function create_app(){
 	// 目录常量按需回退：CLI 或精简测试里没有定义也不会 Undefined constant
@@ -24,28 +24,28 @@ function create_app(){
 	//公共应用目录：与具体应用无关的公共代码，只在缺失时生成
 	create_common();
 	//创建外层目录
-	mkdir(FP_PATH, 0777, true);
+	mkdir(FP_PATH, 0755, true);
 	create_app_index_html(FP_PATH);
 	//创建控制器
-	mkdir(FP_PATH.'/'.FP_CONTROLLER, 0777, true);
+	mkdir(FP_PATH.'/'.FP_CONTROLLER, 0755, true);
 	create_app_index_html(FP_PATH.'/'.FP_CONTROLLER);
 	create_app_index_controller();
 	//创建视图
-	mkdir(FP_PATH.'/'.FP_VIEW, 0777, true);
+	mkdir(FP_PATH.'/'.FP_VIEW, 0755, true);
 	create_app_index_html(FP_PATH.'/'.FP_VIEW);
 	create_app_index_view();
 	//创建模型目录（单数，与 ThinkPHP 一致）
-	mkdir(FP_PATH.'/'.FP_MODEL, 0777, true);
+	mkdir(FP_PATH.'/'.FP_MODEL, 0755, true);
 	create_app_index_html(FP_PATH.'/'.FP_MODEL);
 	//创建验证器目录（2.0：控制器 / 模型 / 验证器统一「只写类名、不带后缀」）
-	mkdir(FP_PATH.'/'.FP_VALIDATOR, 0777, true);
+	mkdir(FP_PATH.'/'.FP_VALIDATOR, 0755, true);
 	create_app_index_html(FP_PATH.'/'.FP_VALIDATOR);
 	//创建语言包
-	mkdir(FP_PATH.'/'.FP_LANG_PACKAGE, 0777, true);
+	mkdir(FP_PATH.'/'.FP_LANG_PACKAGE, 0755, true);
 	create_app_index_html(FP_PATH.'/'.FP_LANG_PACKAGE);
 	create_app_lang();
 	//创建应用配置目录（app/config/，同名键覆盖全局 config/）
-	mkdir(FP_PATH.'/'.FP_CONF_DIR, 0777, true);
+	mkdir(FP_PATH.'/'.FP_CONF_DIR, 0755, true);
 	create_app_index_html(FP_PATH.'/'.FP_CONF_DIR);
 	create_app_config();
 	//路由文件
@@ -75,10 +75,10 @@ function create_app_index_html($dir){
 function create_common(){
 	if(!defined('FP_COMMON')){return;}
 	if(is_dir(FP_COMMON)){return;}
-	mkdir(FP_COMMON, 0777, true);
+	mkdir(FP_COMMON, 0755, true);
 	create_app_index_html(FP_COMMON);
 	// 公共控制器基类
-	mkdir(FP_COMMON.'/'.FP_CONTROLLER, 0777, true);
+	mkdir(FP_COMMON.'/'.FP_CONTROLLER, 0755, true);
 	create_app_index_html(FP_COMMON.'/'.FP_CONTROLLER);
 	file_put_contents(FP_COMMON.'/'.FP_CONTROLLER.'/Base.php', '<?php
 namespace common\controller;
@@ -95,7 +95,7 @@ class Base extends Controller {
 }');
 	// 模型 / 验证器 / 中间件 / 命令 / 语言包 / 配置
 	foreach(array(FP_MODEL, FP_VALIDATOR, 'middleware', 'command', FP_LANG_PACKAGE, FP_CONF_DIR) as $sub){
-		mkdir(FP_COMMON.'/'.$sub, 0777, true);
+		mkdir(FP_COMMON.'/'.$sub, 0755, true);
 		create_app_index_html(FP_COMMON.'/'.$sub);
 	}
 	// 公共函数（只有本文件存在时才会被载入）
@@ -175,7 +175,7 @@ function create_app_index_view(){
 	if(FP_VIEW_TYPE == 'file'){
 		file_put_contents(FP_PATH.'/'.FP_VIEW.'/index_index.php', $str);
 	}else{
-		mkdir(FP_PATH.'/'.FP_VIEW.'/index', 0777, true);
+		mkdir(FP_PATH.'/'.FP_VIEW.'/index', 0755, true);
 		file_put_contents(FP_PATH.'/'.FP_VIEW.'/index/index.php', $str);
 	}
 }

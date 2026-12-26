@@ -6,7 +6,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.7.1
+ * @version   2.7.2
  */
 return array(
 	//数据库配置
@@ -114,7 +114,7 @@ return array(
 	),
 	// session 设置（对应 fast\Session 门面）
 	'session'           => array(
-		'prefix'    => '',      // 键名前缀，多应用共用一个 session 时用它隔离
+		'prefix'    => '',      // 键名前缀（仅 fast\Session 门面生效；Access/Captcha/token() 用各自键名）
 		'autostart' => false,   // 首次读写时是否自动 session_start（常量 FP_SESSION_START 也能开启）
 		'lifetime'  => 0,       // Cookie 有效期（秒），0 表示关闭浏览器即失效
 		'path'      => '/',     // Cookie 作用路径

@@ -5,7 +5,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.7.1
+ * @version   2.7.2
  */
 
 // 内存及运行时间起始记录
@@ -16,7 +16,7 @@ define('FP_INDEX_FILE_NAME' , 'index.php');
 // 页面后缀
 if(!defined('FP_SUFFIX')){define('FP_SUFFIX' , false);}
 // 框架版本
-define('FP_VERSION'         ,  '2.7.1');
+define('FP_VERSION'         ,  '2.7.2');
 // 系统分隔符
 define('FP_DS'              ,  DIRECTORY_SEPARATOR);
 // 框架核心目录所在位置
@@ -181,11 +181,25 @@ try{
 	// 强制 HTTPS（config/app.php 的 forceHttps，或入口 define('FP_FORCE_HTTPS', true)）
 	$forceHttps = defined('FP_FORCE_HTTPS') ? FP_FORCE_HTTPS : (bool)sc('forceHttps');
 	if($forceHttps && PHP_SAPI !== 'cli' && !headers_sent()){
-		$proto = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) : '';
+		// X-Forwarded-Proto 仅当显式信任代理时才采信，否则任意客户端带上这个头就能绕过强制 HTTPS
+		$proto = (defined('FP_TRUST_PROXY') && FP_TRUST_PROXY && isset($_SERVER['HTTP_X_FORWARDED_PROTO']))
+			? strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) : '';
 		$https = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') || $proto === 'https';
-		if(!$https && !empty($_SERVER['HTTP_HOST'])){
-			header('Location: https://'.$_SERVER['HTTP_HOST'].(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/'), true, 301);
-			exit;
+		if(!$https){
+			// Host 头必须过白名单校验（防 Host 注入 / 缓存投毒），REQUEST_URI 去掉控制字符
+			$host = class_exists('fast\\tools\\Url') ? \fast\tools\Url::host() : '';
+			if($host === '' && !empty($_SERVER['HTTP_HOST'])){
+				$candidate = strtolower(trim((string)$_SERVER['HTTP_HOST']));
+				if(preg_match('/^(\[[0-9a-f:.]+\]|[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)*)(:\d{1,5})?$/', $candidate)){
+					$host = $candidate;
+				}
+			}
+			if($host !== ''){
+				$uri = isset($_SERVER['REQUEST_URI']) ? preg_replace('/[\x00-\x1F\x7F]/', '', (string)$_SERVER['REQUEST_URI']) : '/';
+				if($uri === '' || $uri[0] !== '/'){$uri = '/';}
+				header('Location: https://'.$host.$uri, true, 301);
+				exit;
+			}
 		}
 	}
 	if(FP_SESSION_START){start_session();}
@@ -250,7 +264,12 @@ try{
 		$methodName  = 'index';
 	}
 	define('FP_M', $methodName);
-	$selfPath = isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : (isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/index.php');
+	// 用 SCRIPT_NAME（不含 PATH_INFO）而不是 PHP_SELF：后者在 /index.php/foo 这种
+	// 路径信息模式下会把用户可控的路径原样带进来，再被 u()/分页链接反射成 XSS。
+	$selfPath = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/index.php';
+	$selfPath = parse_url((string)$selfPath, PHP_URL_PATH);
+	$selfPath = is_string($selfPath) ? $selfPath : '/index.php';
+	$selfPath = preg_replace('#[^A-Za-z0-9_./\-]#', '', $selfPath);
 	define('FP_SROOT', str_replace(FP_INDEX_FILE_NAME, '', $selfPath));
 	array_shift($router);
 	array_shift($router);
