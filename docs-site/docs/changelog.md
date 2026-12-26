@@ -10,6 +10,92 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
+## 2.7.2 — 2026-12-27
+
+对 2.7.1 的二轮审计整改。新增 `fast\tools\Url` 工具类统一收敛跳转与 Host 校验，其余为缺陷修复；无破坏性 API 变更。
+
+### 新增
+
+- **`fast\tools\Url`**（`fastphp/tools/Url.php`）：`Url::host()` 校验 `HTTP_HOST`（域名 / IPv4 / `[IPv6]` + 可选端口，非法返回空串）、`Url::trustedHosts()` 给出同源判断域名（优先 `FP_SITE_HOST` / `FP_DOMAIN` / `config/app.php` 的 `siteHost`，未配置才用校验过的 `HTTP_HOST`）、`Url::current()` 拼当前 URL、`Url::safeRedirect($url, $fallback = '/')` 跳转白名单。控制器跳转、`Response::redirect()`、`Access::deny()`、`Request::url()`、`forceHttps` 全部走这里。
+
+### 修复（安全）
+
+- **`\fast\FastException` 不存在**：`traits/Guard.php`、`traits/Cache.php` 里 4 处写成 `\fast\FastException`（该类不存在，会直接 fatal `Error: Class "fast\FastException" not found`），改为全局 `\FastException`；`tests/traits_namespace_test.php` 的正则同时检查裸写与 `fast\FastException` 两种错误写法，并全框架扫描。
+- **`@` 抑制不再落日志**：`fp_log_error()` 的判断从 `error_reporting() === 0` 改为 `error_reporting() & $type`。PHP 8 起 `@` 抑制下 `error_reporting()` 返回 `4437` 而非 `0`，原判断失效，`@` 探测全部进日志。
+- **`FP_SROOT` 路径信息 XSS**：`FP_SROOT` 改取 `$_SERVER['SCRIPT_NAME']`（不含 `PATH_INFO`）并做字符白名单清洗；原先取 `PHP_SELF`，`/index.php/"><script>` 这类路径会被 `u()` / 分页链接原样反射。
+- **`Query` 函数 / 括号分支可注入**：新增 `safeFuncExpr()` / `safeOrderExpr()`，`field()`、`quoteField()`、`order()` 的函数表达式改走正例白名单（只允许 `函数名(标识符/数字/*/字面量/逗号/点)` + 可选 `AS 别名` / `asc|desc`），并拒绝 `UNION`、子查询、`sleep()`、`load_file()`、`information_schema` 等关键字；嵌套括号一律拒绝。`field('cate_id, count(*) as c')`、`field('COUNT(*) as fp_cnt')`、`order('id desc')`、`order('field(id,1,2) desc')`、`order('rand()')` 仍正常。表名 `quoteTable()` 的子查询只允许 `(SELECT ...)` 派生表，拒绝 `UNION` / `INTO OUTFILE`。复杂原生表达式请用 `orderRaw()` / `joinRaw()` / `whereRaw()`。
+- **开放重定向 / Host 头注入**：
+  - `safeRedirectUrl()` 与 `Url::safeRedirect()` 拦截 `/\evil.com`、`\\evil.com` 这类反斜杠变体（浏览器把 `\` 当 `/`），并去掉控制字符后再判断；
+  - 同源判断不再直接信 `HTTP_HOST`：配置了 `siteHost` / `FP_SITE_HOST` 时只信配置值；
+  - `forceHttps` 的 301：`X-Forwarded-Proto: https` 仅在 `define('FP_TRUST_PROXY', true)` 时采信（未开启时伪造该头无法绕过强制 HTTPS），`Host` 与 `REQUEST_URI` 都做校验 / 去控制字符；
+  - `Request::url()` 校验 `HTTP_HOST`（非法回退 `localhost`）并去掉 `REQUEST_URI` 的控制字符；
+  - **`Response::redirect()` 接入白名单**（2.7.1 变更日志已声明但未落实）：`javascript:` / `data:` / 外站地址 / `//evil.com` 一律降级为 `/`。
+- **路由路径参数允许 `..`**：`router()` 额外拦截 `.`、`..` 以及含 `..` 的段（400），避免业务把 `gets` 拼进文件路径时目录穿越。
+- **`Access::deny()` 跳转未过滤**：`loginUrl` / `denyUrl` 跳转前过同一白名单，非法回落 `/`。
+- **`RedisCacher::get()` 裸 `unserialize`**：加 `allowed_classes => false`，防共享 / 未授权 Redis 上的 POP 链（缓存里存对象会得到 `__PHP_Incomplete_Class`，建议只缓存数组与标量）。
+- **`remove_cookie()` 丢安全属性**：改用数组签名，`path` / `domain` / `secure` / `httponly` / `samesite` 与 `set_cookie()` 写入时一致（否则 `SameSite=None; Secure` 站点上删不掉 cookie）。
+
+### 修复（功能）
+
+- **500 页标题未使用 `$title`**：`templates/500.php` 的 `<title>` 与 `<h1>` 改为输出 `$title`；`fp_error_page()` 统一对标题做 HTML 转义（调用方传原始字符串即可，避免二次转义），`FastException::showBug()` 不再自行 `htmlspecialchars`；自定义 `<应用>/views/error/500.php` 模板可直接用 `$title`。
+- **非 `FastException` 的错误在 JSON 请求下输出 HTML**：`fp_exception()` 与 shutdown handler 都加了 `fp_wants_json()` 内容协商，新增 `fp_json_error()` 统一输出 `{"code":500,"msg":..,"data":null}`。
+- **`fast\tools\traits\Cache` 旧契约**：`getCacher()` 始终返回缓存对象（原实现首次和后续都返回 `null`）；`cache()` 改用 `has()` 判命中（`0` / `''` / `false` / `[]` 不再被当成未命中），`null` 结果不写入缓存——与 `fast\Model::cache()` 一致。
+- **`Upload::absolute()` 不认类 Unix 绝对路径**：`/var/www/upload` 原样返回，不再被拼到站点根下。
+- **`get_session()` 不启动会话**：与 `set_session()` 对齐，会话未启动时按同一套 cookie 参数启动、读完 `session_write_close()`。
+- **固定文件名日志 `clean()` 语义冲突**：`log.file` 指定固定文件名时不参与 `keepDays` 按天清理（原来会把整个历史日志清空），请用运维 logrotate 按大小切分。
+- **局部版本头 / branch-alias 过期**：`public/index.php`、`public/admin/index.php`、`public/api/index.php`、`fastphp/create.php`、`fastphp/templates/config.php`、`admin/app/controller/*`、`api/app/controller/index.php` 的 `@version` 与 `composer.json` 的 `branch-alias`（`2.7.x-dev`）同步到 2.7.2。
+- **`create.php` 目录权限**：`mkdir(..., 0777)` 改 `0755`，与 `Upload::makeDir()` 一致。
+
+### 测试
+
+- 新增 `tests/security_272_test.php`（46 项）：`@` 抑制、`FP_SROOT`（含 HTTP 层 `<script>` 反射检查）、`Query` 正例 / 反例、`Url` 与 `Response::redirect()`、500 模板 `$title`、`remove_cookie` 属性、JSON 协商、Redis `allowed_classes`、路由 `..`、固定文件名日志、`Upload` 绝对路径、`traits\Cache` 契约。
+- `tests/traits_namespace_test.php` 扩到 4 项（含全框架 `\fast\FastException` 扫描）。
+- 全量 26 个测试文件通过；PHP 7.3 / 8.2 双版本 `php -l` 0 错误。
+
+## 2.7.1 — 2026-12-27
+
+全量安全与缺陷修复版本。基于 2.7.0 的完整审计整改，业务代码无需改动即可升级；涉及安全默认值与异常行为的变化见下文「变更」段。
+
+### 修复（安全）
+
+- **缓存路径穿越**：文件缓存键先做哈希、写入限定在缓存目录 `realpath` 边界内、读取校验 HMAC 签名；键名不再能跳出缓存目录读写任意文件。
+- **PHP 对象注入**：缓存/会话反序列化入口收紧，不可信数据不再直接反序列化。
+- **反射型 / 存储型 XSS**：`Page` 分页链接输出转义、`halt()` 默认转义、路由路径参数改字符白名单（非法字符 400）。
+- **CSRF fail-closed**：令牌校验失败一律拒绝，不再存在「校验未通过仍放行」的路径。
+- **会话固定**：`Access::login()` 登录成功前重新打开会话并 `session_regenerate_id()`，防止会话 ID 被固定。
+- **开放重定向**：`Response::redirect()` 与跳转类助手新增 `safeRedirectUrl()`，仅放行相对路径与白名单同源地址；`javascript:` / `data:` / 控制字符 / 外部域名一律拦截。（`Response::redirect()` 的白名单实际在 2.7.2 才接入，见 2.7.2 一节。）
+- **文件上传绕过**：`checkFileSize()` 与 `Upload` 改用真实 `filesize()` 判大小（此前可被请求头伪造）；文件名剥离点号；`checkImage()` 做真实图片校验。
+- **Markdown XSS**：协议过滤补上 `svg` 的 `data:` URI 拦截。
+- **zip 解压炸弹**：解压图片按像素上限校验，防止解压炸弹耗尽内存。
+- **入口环境变量化**：`FP_ENV` 由环境变量注入，默认 `production`；未显式开启时 trace 面板、异常栈、兜底路由全部关闭。
+
+### 修复（功能）
+
+- **`FastException` 尊重 HTTP 状态码**：异常可携带状态码（`new FastException($msg, 404)`），`showBug()` 按状态码输出并做 JSON 内容协商（`Accept: application/json` 时返回 `{"code":..,"msg":..,"data":null}`）；此前 401/403/404 一律渲染为 500 HTML。
+- **`FastPHP` 方法不存在返回 404**：与「控制器不存在」语义一致（此前返回 500）。
+- **`BelongsToMany::loadCount` TypeError**：中间表查询返回的是数组行而非模型，`valueOf()` 误用导致类型错误，改为直接从数组行取键与计数。
+- **`destroyRaw()` 软删除分支失效**：逃生舱软删除缺少 `whereIn` 条件触发「无条件 update 拒绝」，且缺 `withTrashed()` 查不到已删记录，软删除静默不生效；两处补齐。
+- **关联 `withCount` 聚合下推**：`HasMany` / `BelongsToMany` 的计数改为 `COUNT(*) + GROUP BY` 一次查询聚合，不再逐行查询。
+- **点语法嵌套预加载**：`with('comments.article')` 支持点语法嵌套关联批量预载。
+- **软删除 `withTrashed` / `rowCount` 判定**：软删除记录的删除与行数判定修正。
+- **模型静态 `update()` / `destroy()` 走模型路径**：补充 `updateRaw()` / `destroyRaw()` 作为无模型实例的逃生舱。
+- **PDO 安全基线**：查询统一真实预处理，标识符（表名/字段名）走白名单校验，不再字符串拼接。
+- **配置加载跳过 `*.local.php`**：本地敏感配置不随包覆盖。
+- **嵌套事务 DDL 校验**：事务中执行 DDL 前校验，避免隐式提交导致事务状态错乱。
+- **缓存契约统一**：`has()` / `get()` 分离、`remember()` 基于 `has()`，redis/memcache/file 三种驱动行为一致。
+- **`Session` / `Cookie` / `Throttle` / `Log` / `Response` / `Captcha` / `Image` / `Page` / `Request` / `Query` 等十余项修正**：空值、时区、计数、类型转换等细节缺陷一并修复。
+
+### 变更
+
+- 异常默认行为变化：抛 `FastException` 时 HTTP 状态码随异常携带，页面与接口的响应形态按内容协商区分，升级后如自定义错误页需注意状态码。
+- 入口未定义 `FP_ENV` 时按 `production` 处理：开发期请在入口或服务器环境显式注入 `development`，否则 trace / 异常详情不输出。
+
+### 测试
+
+- 新增 `tests/relation_db_test.php`：真实 MySQL 关联测试，26 项断言，覆盖预载入、点语法、`withCount`、挂载/同步、软删除、逃生舱。
+- `tests/security_fix_test.php` 补 10 项开放重定向拦截用例，共 24 项。
+- 站点端到端：selftest 120/120、鉴权链路 24/24 全通过；PHP 7.3 / 8.2 语法检查各 156 文件 0 错误。
+
 ## 2.7.0 — 2026-12-17
 
 验证器支持图形验证码。纯新增规则，老项目不改代码也能升级。

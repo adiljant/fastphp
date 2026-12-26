@@ -1,6 +1,6 @@
 # FastPHP 2.x 完整开发手册
 
-> 版本：2.7.1
+> 版本：2.7.2
 > 适用：PHP 7.3 ~ 8.2（已在 7.3.4 / 8.0.2 / 8.2.9 实测）
 > 定位：
 > **轻量、零强制依赖（只要求 PDO）、多入口、一个入口文件就能跑**
@@ -2543,6 +2543,8 @@ return array(
 
 `templates/` 下其它页面模板（`500.php` 生产错误页、`error.php` PHP 错误页、`debug.php` 调试异常页、`trace.php` 调试面板）与 `jump.php` 共用 `templates/_base.php` 的设计令牌：浅灰底、白卡片、14px 圆角、细边线、统一字体栈，并且都支持深色模式。
 
+生产 500 页同样可覆盖：在**每个应用各自的目录**下写 `views/error/500.php`（前台 `app/views/error/500.php`、后台 `admin/app/views/error/500.php`、接口 `api/app/views/error/500.php`）。模板里可直接用 `$title` 输出页面标题（框架已在 `fp_error_page()` 里做过 HTML 转义，模板中无需再转义），不写则用内置的「服务器开小差了」。2.7.2 起 `$title` 会真正渲染到 `<title>` 与 `<h1>`。
+
 ### 11.13 视图相关写法速查
 
 | 写法 | 写在哪 | 作用 |
@@ -4316,7 +4318,9 @@ if($article->user_id != $_SESSION['uid']){$this->error('无权操作');}
 
 ### 17.11 Session / Cookie 安全属性
 
-`config/session.php`、`config/cookie.php` 默认 `httponly => true`、`samesite => 'Lax'`，HTTPS 请求下自动加 `Secure`。框架内**所有** session 启动路径（`fast\Session` 门面、`start_session()` / `set_session()` 助手、`Captcha`、`Access`）都统一应用这份配置；`set_cookie()` 助手同样带 `$httpOnly` / `$sameSite` 参数。登录成功后建议 `session_regenerate_id(true)`（`Access::login()` 已自动做）。
+`config/session.php`、`config/cookie.php` 默认 `httponly => true`、`samesite => 'Lax'`，HTTPS 请求下自动加 `Secure`。框架内**所有** session 启动路径（`fast\Session` 门面、`start_session()` / `set_session()` 助手、`Captcha`、`Access`）都统一应用这份配置；`set_cookie()` / `remove_cookie()` 助手同样带 `$httpOnly` / `$sameSite` 参数，且删除时属性与写入时一致（否则浏览器不会覆盖旧 cookie）。
+
+`sessions.prefix` 只作用于 `fast\Session` 门面（`Session::set/get/has/delete/flash`）；`Access` 登录态（`access.session`）、`Captcha`（`captcha.session`）、`token()` 表单令牌、`get_session()` / `set_session()` 仍直接读写 `$_SESSION` 原键名，不自动加前缀——多应用完全隔离请给各应用配置不同的 `session.name` / session 保存路径，或分别指定各自的键名。登录成功后建议 `session_regenerate_id(true)`（`Access::login()` 已自动做）。
 
 ### 17.12 IP 白名单与可信代理
 
@@ -4355,6 +4359,20 @@ if(!throttle_hit('login:'.$ip, 5, 60)){
 ### 17.15 强制 HTTPS 与其他默认防线
 
 - 全站 HTTPS：`config/app.php` 里 `'forceHttps' => true`（或入口 `define('FP_FORCE_HTTPS', true)`），HTTP 请求 301 跳转。
+  - 重定向的 `Host` 会过白名单校验，`Request::url()` 同样校验 `HTTP_HOST` 并去掉 `REQUEST_URI` 里的控制字符，防 Host 头注入 / 缓存投毒。
+  - `X-Forwarded-Proto: https` **仅在入口 `define('FP_TRUST_PROXY', true)` 时采信**（与 `Request::ip()` 一致），未开启时任意客户端伪造该头无法绕过强制 HTTPS。
+- 跳转地址白名单：控制器 `redirect()/success()/error()`、`Response::redirect()`、`Access::deny()` 的跳转都走 `fast\tools\Url::safeRedirect()`——只放行站内相对路径与同源绝对地址，`//evil.com`、`/\evil.com`、`javascript:`、`data:`、外站地址一律降级为站点根。
+- 内容安全头：框架不主动输出 `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy` / CSP，请在 Nginx / Apache 层统一添加，例如：
+
+```nginx
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "SAMEORIGIN" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+# 按业务需要收紧
+add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" always;
+```
+
+- `Query` 的字段 / 排序 / 表名：函数表达式（`count(*)`、`sum(price)`、`field(id,1,2)`）走正例白名单，`UNION`、子查询、`sleep()`、`load_file()` 等会被拒绝；真正的原生表达式请用 `orderRaw()` / `joinRaw()` / `whereRaw()` 这类**显式原生**入口（注入责任由调用方承担）。
 - `lang()` 的语言名来自 cookie，框架已做字母白名单校验（`[A-Za-z]{2,8}`），非法值回落 `zh`，不存在路径注入风险。
 - Markdown 输出默认转义 HTML，并拦截 `javascript:` / `vbscript:` / `data:`（图片除外）/ `blob:` / `filesystem:` / `file:` 协议链接。
 - 上线前删除 `selftest`、`acl`、`media`（upload/thumb）等演示 / 测试控制器——它们只在开发环境（`FP_DEBUG`）开放，生产环境 404。
@@ -4502,13 +4520,20 @@ server {
 
 ### 19.3 Apache
 
-根目录 `.htaccess`（框架包里已经带了）：
+站点根 `public/` 下的 `.htaccess`（框架包内已经带了 `public/.htaccess`，含 `/admin`、`/api` 分流与主应用兜底）：
 
 
 
 ```text
 <IfModule mod_rewrite.c>
 RewriteEngine on
+# 后台：/admin/xxx -> admin/index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^admin/(.*)$ admin/index.php?pathInfo=$1 [QSA,PT,L]
+# 接口：/api/xxx -> api/index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^api/(.*)$ api/index.php?pathInfo=$1 [QSA,PT,L]
+# 主应用
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
@@ -4516,6 +4541,8 @@ RewriteRule ^(.*)$ ./index.php?pathInfo=$1 [QSA,PT,L]
 ```
 
 需要 `AllowOverride All` 且开启 `mod_rewrite`。
+
+> 说明：项目根目录**不需要** `.htaccess`。2.2 起入口统一放在 `public/`，项目根与框架目录（`fastphp/`、`config/`、`app/` 等）都在站点根之外，浏览器访问不到；`fastphp/.htaccess` 只是防误把站点根指向项目根时的兜底。仅当老布局（入口 `index.php` 在项目根）才需要根目录的伪静态。
 
 ### 19.4 phpStudy（Windows 本地 / 内网）
 
@@ -4893,7 +4920,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.7.1`       | 框架版本                          |
+| `FP_VERSION`       | `2.7.2`       | 框架版本                          |
 | `FP_COMMON`        | `<根>/common` | 公共应用目录（控制器基类 / 模型 / 验证器 / 命令 / 配置 / 函数） |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
@@ -4969,12 +4996,19 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 ***
 
-**版本 2.7.1・保持轻量，不保持停滞。**
+**版本 2.7.2・保持轻量，不保持停滞。**
 ## 23. 更新日志
 
 完整版见同目录 [CHANGELOG.md](./CHANGELOG.md)，线上地址 <https://fastphp.hawaskar.com/changelog>。格式参考 Keep a Changelog，版本号遵循语义化版本。
 
-### 23.1 2.7.1（2026-12-27，全量安全与缺陷修复）
+### 23.1 2.7.2（2026-12-27，二轮审计整改）
+
+- 安全：新增 `fast\tools\Url` 统一收紧跳转 / Host 校验（`Url::host()` / `trustedHosts()` / `safeRedirect()` / `current()`）；`Response::redirect()` 接入白名单；`safeRedirectUrl()` 拦 `/\evil.com`；`forceHttps` 的 `X-Forwarded-Proto` 仅 `FP_TRUST_PROXY` 时采信；`Request::url()` 校验 Host；`Query` 函数 / 排序 / 派生表改正例白名单（拦 `UNION` / 子查询 / `sleep()`）；路由参数拒绝 `.` / `..`；`RedisCacher` 反序列化 `allowed_classes=false`；`remove_cookie()` 补齐 SameSite / HttpOnly / Secure。
+- 修复：`\fast\FastException` 不存在（4 处，改 `\FastException`）；`@` 抑制不再写日志（`error_reporting() & $type`）；`FP_SROOT` 改取 `SCRIPT_NAME` 防路径信息 XSS；500 页真正输出 `$title`；`traits\Cache` 对齐 `Model` 契约（`has()` 判命中、`null` 不缓存）；非 `FastException` 在 JSON 请求下返回 JSON；`Upload::absolute()` 认类 Unix 绝对路径；`get_session()` 自动启停会话；固定文件名日志不参与按天清理。
+- 文档：19.3 改为站点根 `public/` 的 `.htaccess`；17.11 / 17.15 补 `session.prefix` 作用范围、内容安全头示例与 `FP_TRUST_PROXY` 等说明。
+- 详见 [CHANGELOG.md](./CHANGELOG.md) 2.7.2 一节。
+
+### 23.2 2.7.1（2026-12-27，全量安全与缺陷修复）
 
 - 安全修复：缓存路径穿越（键哈希 + `realpath` 边界 + HMAC 签名）、开放重定向白名单（`safeRedirectUrl()` 拦 `javascript:` / `data:` / 控制字符 / 外部域名）、上传改用真实 `filesize()` 判大小、会话固定（`Access::login()` 先重开会话再 `session_regenerate_id()`）、Markdown `svg` data URI 拦截、zip 解压炸弹像素上限。
 - 异常行为：`FastException` 可携带 HTTP 状态码，`showBug()` 按状态码输出并做 JSON 内容协商；「方法不存在」返回 404（与控制器不存在一致，此前为 500）。
@@ -4982,14 +5016,14 @@ foreach($rows as $row){ /* $row['id'] */ }
 - 变更：入口未定义 `FP_ENV` 时按 `production` 处理，开发期需显式注入 `development`；配置加载跳过 `*.local.php`。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.7.1 一节。
 
-### 23.2 2.7.0（2026-12-17，验证器图形验证码）
+### 23.3 2.7.0（2026-12-17，验证器图形验证码）
 
 - 新增验证器规则 `captcha`：直接比对 `Captcha` 写进 session 的答案，`'captcha' => 'require|captcha'` 一行搞定，不用再手动 `check()`。
 - 支持 `captcha:login_captcha` 指定 session 键（一页多个验证码）；大小写不敏感，按 `config/captcha.php` 的 `ttl` 判断过期。
 - 校验通过即销毁，同一验证码不能重复提交；失败保留答案可重填；`captcha` 属于「空值也执行」的规则，留空直接报错。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.7.0 一节。
 
-### 23.3 2.6.0（2026-12-16，运行时配置）
+### 23.4 2.6.0（2026-12-16，运行时配置）
 
 - 新增 `config_set($key, $value, $remove = false)`：运行时覆盖配置，支持点语法、数组批量、撤销覆盖，返回写入前的有效值。
 - 新增 `config_reset($key = null)`：清空运行时覆盖（不传参清全部）。
@@ -4997,14 +5031,14 @@ foreach($rows as $row){ /* $row['id'] */ }
 - 边界：已实例化的 `Upload` / `Captcha` 不回溯；CLI 常驻进程需 `config_reset()` 防残留。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.6.0 一节。
 
-### 23.4 2.5.0（2026-12-15，安全修复与新能力）
+### 23.5 2.5.0（2026-12-15，安全修复与新能力）
 
 - 安全：`lang()` 语言包 cookie 白名单（修任意文件包含）；session cookie 的 HttpOnly / SameSite / Secure 全入口生效；`Request::ip()` 默认只信 `REMOTE_ADDR`（`FP_TRUST_PROXY` 显式开启）；`filemime` 以真实文件类型为准；Markdown 拦截 `blob:` / `filesystem:` / `file:`；演示控制器仅开发环境开放。
 - 功能：软删除模型 `destroy()` 改软删除；`Session::flash()` 前缀一致；`layout()` 无参返回当前布局；错误分级与 500 状态修正；缓存驱动语义统一；`templates/config.php` 补齐配置段；PHP 8.4 兼容。
 - 新增：数据库迁移 `php cli.php migrate`；`whereHas()` / `has()` 关联存在查询；断线重连；`hash_password()` / `check_password()`；`Throttle` 限流；`forceHttps`；路由 `method` 限制；composer PSR-4；`public/nginx.htaccess`。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.5.0 一节。
 
-### 23.5 2.0.0（2026-12-12）
+### 23.6 2.0.0（2026-12-12）
 
 基于 phpGrace 1.2.2 重写，保留纯原生 PHP、零依赖、无 Composer、单文件入口的宗旨。
 
@@ -5032,6 +5066,6 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 - 1.x 全部函数别名；旧框架缩写前缀命名统一为 `cost()` / `set_cookie()` / `get_cookie()` / `remove_cookie()`；类名后缀。
 
-### 23.6 1.2.2
+### 23.7 1.2.2
 
 上一代 phpGrace 的最后一个版本，仅作迁移基线保留，不再维护。升级见第 20 章。

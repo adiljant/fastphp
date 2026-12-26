@@ -699,3 +699,50 @@ docs/FastPHP-2.x-变更记录.md        本文件
 - 新增 `tests/relation_db_test.php`：真实 MySQL 关联测试 26 项断言。
 - `tests/security_fix_test.php` 补 10 项开放重定向用例，共 24 项。
 - 站点端到端：selftest 120/120、鉴权链路 24/24；PHP 7.3 / 8.2 语法检查各 156 文件 0 错误。
+
+---
+
+## 18. 2.7.2 二轮审计整改（2026-12-27）
+
+对 2.7.1 的二次审计（《框架检查报告-2026-12-27.md》）整改。新增 `fast\tools\Url` 统一收敛跳转 / Host 校验，其余为缺陷修复，无破坏性 API 变更。
+
+### 18.1 安全修复
+
+| 编号 | 缺陷 | 修复方式 |
+|---|---|---|
+| H-1 | `\fast\FastException` 不存在（`traits/Guard.php`、`traits/Cache.php` 4 处），fatal `Error: Class "fast\FastException" not found` | 改为全局 `\FastException`；`tests/traits_namespace_test.php` 同时检查裸写与 `fast\FastException`，并全框架扫描 |
+| H-2 | PHP 8 下 `@` 抑制时 `error_reporting()` 返回 4437 而非 0，`fp_log_error()` 的 `=== 0` 判断失效 | 改为 `if(!(error_reporting() & $type)) return false;` |
+| H-3 | `FP_SROOT` 取自 `$_SERVER['PHP_SELF']`，含 `PATH_INFO`，`/index.php/"><script>` 会被反射进 `u()` / 分页链接 | 改取 `SCRIPT_NAME` + `parse_url` + 字符白名单清洗 |
+| H-4 | `Query` 的「含 `(`」分支只过 `assertSafe()`（只拦 `; -- /* #`），可注入 `UNION`、子查询、`sleep()` | 新增 `safeFuncExpr()` / `safeOrderExpr()` 正例白名单；子查询表名只允许 `(SELECT ...)` 派生表；复杂原生表达式走 `orderRaw()` / `joinRaw()` / `whereRaw()` |
+| H-5 | `safeRedirectUrl('/\evil.com')` 原样返回；同源判断用未校验的 `HTTP_HOST`；`forceHttps` 的 301 可被 Host 头利用；`X-Forwarded-Proto` 未检查 `FP_TRUST_PROXY`；`Request::url()` 含 CRLF | 新增 `fast\tools\Url`：`host()` / `trustedHosts()` / `safeRedirect()` / `current()`；拦 `/\`、`//`、反斜杠变体与控制字符；同源优先用 `FP_SITE_HOST` / `FP_DOMAIN` / `siteHost`；`forceHttps` 的 `X-Forwarded-Proto` 仅 `FP_TRUST_PROXY` 时采信；`Request::url()` 校验 Host 并去控制字符 |
+| H-6 | `Response::redirect()` 未做 URL 校验，与 2.7.1 变更日志声明不符 | 接入 `Url::safeRedirect()`：`javascript:` / `data:` / 外站 / `//evil.com` 一律降级为 `/` |
+| M-3 | `Access::deny()` 的 `loginUrl` / `denyUrl` 跳转未过滤 | 过同一白名单，非法回落 `/` |
+| M-5 | `remove_cookie()` 用旧签名 `setcookie()`，丢 SameSite / HttpOnly / Secure | 改用数组签名，属性与 `set_cookie()` 写入时一致 |
+| M-9 | `RedisCacher::get()` 裸 `unserialize()` | 加 `allowed_classes => false` |
+| M-10 | 路由路径参数白名单允许 `.`，`..` 可通过 | 额外拦截 `.`、`..` 与含 `..` 的段（400） |
+
+### 18.2 功能修复
+
+| 编号 | 缺陷 | 修复方式 |
+|---|---|---|
+| M-1 | `fp_error_page($title)` 的 `$title` 从未输出，`500.php` 标题硬编码 | `500.php` 输出 `$title`（`$fpTitle`）；`fp_error_page()` 统一转义标题，`showBug()` 不再二次转义 |
+| M-2 | `traits\Cache` 的 `getCacher()` 永远返回 `null`；`cache()` 用 `if($cachedRes)` 判命中（0 / '' / false / [] 被当未命中） | 对齐 `fast\Model`：返回缓存对象、`has()` 判命中、`null` 不缓存 |
+| M-4 | `Upload::absolute()` 不认类 Unix 绝对路径，`/var/www/upload` 被拼到站点根下 | `$path[0] === '/'` 原样返回 |
+| M-6 | 非 `FastException` 的错误在 JSON 请求下仍输出 HTML 500 页 | `fp_exception()` 与 shutdown handler 加 `fp_wants_json()` 协商，新增 `fp_json_error()` |
+| M-8 | 8 处 `@version 2.3.0`、composer `branch-alias` 2.6.x | 全部同步到 2.7.2 / `2.7.x-dev` |
+| M-12 | `get_session()` 不启动会话（与 `set_session()` 不对称） | 未启动时按同一套 cookie 参数启动，读完 `session_write_close()` |
+| M-13 | 固定 `log.file` 时 `clean()` 会清空整个文件，与 `keepDays` 语义冲突 | 固定文件名不参与按天清理（请用 logrotate） |
+| L-2 | `create.php` 里 `mkdir(..., 0777)` | 改 `0755` |
+
+### 18.3 文档
+
+- `开发手册` 19.3 改为「站点根 `public/` 的 `.htaccess`（包内已带）」，说明项目根不需要 `.htaccess`。
+- `开发手册` 17.11 说明 `session.prefix` 只作用于 `fast\Session` 门面（`Access` / `Captcha` / `token()` / `get_session()` 不自动加前缀）。
+- `开发手册` 17.15 补内容安全头示例、`FP_TRUST_PROXY` 与 `forceHttps`、跳转白名单、`Query` 白名单；11.12 补 500 模板 `$title` 用法。
+- `config/session.php`、`fastphp/config.php` 补 `prefix` 作用范围注释；`docs/CHANGELOG.md` 2.7.1 的开放重定向条目补注「`Response::redirect()` 在 2.7.2 才接入」。
+
+### 18.4 验证
+
+- 新增 `tests/security_272_test.php`（46 项）：`@` 抑制、`FP_SROOT`（含 HTTP 层 `<script>` 反射检查）、`Query` 正反例、`Url` 与 `Response::redirect()`、500 模板 `$title`、`remove_cookie` 属性、JSON 协商、Redis `allowed_classes`、路由 `..`、固定文件名日志、`Upload` 绝对路径、`traits\Cache` 契约。
+- `tests/traits_namespace_test.php` 扩到 4 项（含全框架 `\fast\FastException` 扫描）。
+- 全量 26 个测试文件通过；PHP 7.3 / 8.2 双版本 `php -l` 0 错误；testframework.com 测试站鉴权链路 24/24。
