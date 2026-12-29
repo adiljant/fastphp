@@ -310,12 +310,7 @@ $this->access()->checkToken('article_save');
 ),
 ```
 
-`usergroup` 表：
-
-| id | name | rights |
-| --- | --- | --- |
-| 1 | editor | `post.add,post.edit,post.audit` |
-| 2 | admin | `*` |
+`usergroup` 表至少要有 `name` / `rights` / `allow_ip` 三列，默认数据见下文「[权限存数据库](#权限存数据库)」一节的完整建表脚本。
 
 登录时把组名写进 session：
 
@@ -420,15 +415,84 @@ $this->access()->checkIp();   // 不通过直接 403
 
 ## 权限存数据库
 
-权限多了以后写在配置里不好维护，可以建一张用户组表：
+权限多了以后写在配置里不好维护，可以建两张表：`usergroup`（用户组，存权限）和 `user`（用户，存登录名 / 密码 / 所属组）。
+
+框架包根目录自带 `access.sql`，直接导入即可（表前缀按 `fp_` 写，`config/db.php` 的 `pre` 不是 `fp_` 时整体替换或去掉前缀）：
+
+```bash
+mysql -u root -p 你的库名 < access.sql
+```
+
+也可以把下面整段复制到 phpMyAdmin / Navicat 执行，内容与 `access.sql` 完全一致：
 
 ```sql
-CREATE TABLE fp_usergroup (
-	id       int unsigned primary key auto_increment,
-	name     varchar(32)  not null,          -- user / editor / admin
-	rights   text,                           -- post.add,post.edit,comment.*
-	allow_ip varchar(255) default ''         -- 可选：该组限定的 IP
-);
+-- ============================================================
+-- FastPHP Access 权限表建表脚本
+-- 适用：MySQL 5.5+ / MariaDB 10+（InnoDB + utf8mb4）
+-- 用法：在目标库中直接执行本文件；phpMyAdmin / Navicat 粘贴执行同样可以
+--
+-- 表前缀：以下按 config/db.php 的 pre = 'fp_' 书写；
+--         若 pre 为其他值，请整体替换 fp_；若 pre 为空，去掉 fp_ 前缀。
+-- 对应配置（config/access.php）：
+--         'db' => 'usergroup',   // Access 读取 name / rights / allow_ip 三列
+--
+-- 注意：仓库自带的演示迁移（common/migrations/20261214000001_demo_tables.php）
+--       也会建一张 fp_user 表（博客示例用，只有 id / nickname / avatar / status /
+--       create_time）。如果你执行过 php cli.php migrate，fp_user 已存在，本脚本的
+--       CREATE TABLE 会被跳过、缺少登录字段；请先 DROP TABLE `fp_user`; 再执行本
+--       脚本，或自行 ALTER 补齐 username / password / group 等列。
+-- ============================================================
+
+-- ----------------------------
+-- 用户组表：Access 的权限来源
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `fp_usergroup` (
+  `id`          int unsigned NOT NULL AUTO_INCREMENT COMMENT '组 ID',
+  `name`        varchar(32)  NOT NULL DEFAULT '' COMMENT '组名：guest / user / editor / admin',
+  `rights`      text         COMMENT '权限列表，逗号或竖线分隔：post.add,post.edit,comment.* ；* 表示全部',
+  `allow_ip`    varchar(255) NOT NULL DEFAULT '' COMMENT '该组允许的 IP，逗号分隔，支持 192.168.* 与 10.0.0.0/8',
+  `sort`        int          NOT NULL DEFAULT 0  COMMENT '排序，越小越靠前（后台展示用）',
+  `remark`      varchar(255) NOT NULL DEFAULT '' COMMENT '备注',
+  `create_time` int unsigned NOT NULL DEFAULT 0  COMMENT '创建时间（时间戳）',
+  `update_time` int unsigned NOT NULL DEFAULT 0  COMMENT '更新时间（时间戳）',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='FastPHP 用户组（Access 权限来源）';
+
+-- 默认四个组，与 config/access.php 出厂 groups 一致
+INSERT IGNORE INTO `fp_usergroup`
+  (`id`, `name`, `rights`, `allow_ip`, `sort`, `remark`) VALUES
+  (1, 'guest',  '',                                   '',  0, '游客（未登录）'),
+  (2, 'user',   'post.add,post.edit.own,comment.add', '', 10, '普通用户'),
+  (3, 'editor', 'post.*,comment.*',                   '', 20, '编辑'),
+  (4, 'admin',  '*',                                  '', 99, '超级管理员（拥有全部权限）');
+
+-- ----------------------------
+-- 用户表
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `fp_user` (
+  `id`              int unsigned NOT NULL AUTO_INCREMENT COMMENT '用户 ID，登录后写入 session 的 uid',
+  `username`        varchar(50)  NOT NULL DEFAULT '' COMMENT '登录名',
+  `password`        varchar(255) NOT NULL DEFAULT '' COMMENT '密码哈希：hash_password() / password_hash() 的结果',
+  `nickname`        varchar(50)  NOT NULL DEFAULT '' COMMENT '昵称',
+  `email`           varchar(100) NOT NULL DEFAULT '' COMMENT '邮箱',
+  `avatar`          varchar(255) NOT NULL DEFAULT '' COMMENT '头像地址',
+  `group`           varchar(32)  NOT NULL DEFAULT 'user' COMMENT '所属用户组，对应 fp_usergroup.name（保留字，SQL 中需加反引号）',
+  `status`          tinyint(1)   NOT NULL DEFAULT 1 COMMENT '状态：1 正常，0 禁用',
+  `last_login_ip`   varchar(45)  NOT NULL DEFAULT '' COMMENT '最后登录 IP（长度兼容 IPv6）',
+  `last_login_time` int unsigned NOT NULL DEFAULT 0  COMMENT '最后登录时间（时间戳）',
+  `create_time`     int unsigned NOT NULL DEFAULT 0  COMMENT '注册时间（时间戳）',
+  `update_time`     int unsigned NOT NULL DEFAULT 0  COMMENT '更新时间（时间戳）',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_username` (`username`),
+  KEY `idx_group` (`group`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='FastPHP 用户表';
+
+-- 默认管理员：admin / admin123（bcrypt 哈希），上线前务必修改密码
+INSERT IGNORE INTO `fp_user`
+  (`id`, `username`, `password`, `nickname`, `group`, `status`, `create_time`) VALUES
+  (1, 'admin', '$2y$10$Zzz3biLRI0IUVAdARtQTf.SCCMPG.ysNKLvDJIgRNhicstr5TDeRG', '管理员', 'admin', 1, UNIX_TIMESTAMP());
 ```
 
 配置改成：
@@ -440,6 +504,32 @@ CREATE TABLE fp_usergroup (
 读取顺序：先按组名查库，查到就用库里的 `rights`；查不到再回落 `groups` 配置。所以配置里的 `groups` 可以只留 `admin`，其余全部走库。
 
 `rights` 字段用逗号或竖线分隔，支持 `post.*` 通配；`allow_ip` 用逗号分隔，会并入 IP 白名单。
+
+默认管理员是 `admin` / `admin123`（脚本里存的是 bcrypt 哈希），上线前务必改密码。改法：
+
+```php
+$newHash = hash_password('你的新密码');
+db('user')->where('id', 1)->update(array('password' => $newHash));
+```
+
+登录时把库里的用户写进 session，`group` 取 `user` 表的 `group` 列：
+
+```php
+$user = db('user')->where('username', $username)->find();
+if(!$user || !check_password($password, $user['password'])){
+	$this->error('账号或密码错误');
+}
+if((int)$user['status'] !== 1){
+	$this->error('账号已被禁用');
+}
+$this->access()->login(array(
+	'uid'   => $user['id'],
+	'name'  => $user['nickname'],
+	'group' => $user['group'],     // 对应 usergroup.name
+));
+```
+
+> 注意：仓库自带的演示迁移 `common/migrations/20261214000001_demo_tables.php` 也会建一张 `user` 表（博客示例用，只有 `id` / `nickname` / `avatar` / `status` / `create_time`）。如果先执行过 `php cli.php migrate`，`user` 表已存在，`access.sql` 里的 `CREATE TABLE IF NOT EXISTS` 会被跳过、缺少 `username` / `password` / `group` 等列；请先 `DROP TABLE` 再导入，或按 `access.sql` 的字段自行 `ALTER TABLE` 补齐。
 
 ## 和 set_token() 的关系
 

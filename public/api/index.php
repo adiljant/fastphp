@@ -6,7 +6,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.7.2
+ * @version   2.7.3
  */
 // 运行环境 development 开发 / production 生产；缺省 production，本地调试用 SetEnv FP_ENV development
 define('FP_ENV'         , (getenv('FP_ENV') ?: 'production'));

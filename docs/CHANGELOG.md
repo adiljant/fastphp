@@ -9,6 +9,18 @@
 
 在线版：<https://fastphp.hawaskar.com/changelog>
 
+## 2.7.3 — 2026-12-30
+
+### 新增
+
+- **`access.sql`**（框架包根目录）：按 `fast\tools\Access` 的读取约定写的建表脚本，导入即用。包含 `usergroup` 表（`name` / `rights` / `allow_ip`，Access 的权限来源）与 `user` 表（`username` / `password` / `nickname` / `group` / `status` / `last_login_ip` / `last_login_time` 等登录字段），并预置 `guest` / `user` / `editor` / `admin` 四个组与默认管理员 `admin`（密码 `admin123` 的 bcrypt 哈希）。表名按 `config/db.php` 的 `pre = 'fp_'` 书写，前缀不同时整体替换或去掉 `fp_`；脚本幂等（`CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE`），可重复执行。
+
+### 文档
+
+- 开发手册 16.8「权限存数据库」改为完整建表脚本 + 默认管理员改密 + 登录写 session 的示例，并说明与演示迁移 `fp_user` 表重名的处理；3.1 目录树补 `access.sql`。
+- 文档站 `advanced/access.md` 同步整段 SQL 与登录示例；`getting-started/structure.md` 目录树补 `access.sql`。
+- 文档站 `download.md` 更新为 2.7.3 包与哈希。
+
 ## 2.7.2 — 2026-12-27
 
 对 2.7.1 的二轮审计整改（《框架检查报告-2026-12-27.md》）。新增 `fast\tools\Url` 工具类统一收敛跳转与 Host 校验，其余为缺陷修复；无破坏性 API 变更。

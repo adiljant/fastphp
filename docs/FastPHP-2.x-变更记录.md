@@ -746,3 +746,27 @@ docs/FastPHP-2.x-变更记录.md        本文件
 - 新增 `tests/security_272_test.php`（46 项）：`@` 抑制、`FP_SROOT`（含 HTTP 层 `<script>` 反射检查）、`Query` 正反例、`Url` 与 `Response::redirect()`、500 模板 `$title`、`remove_cookie` 属性、JSON 协商、Redis `allowed_classes`、路由 `..`、固定文件名日志、`Upload` 绝对路径、`traits\Cache` 契约。
 - `tests/traits_namespace_test.php` 扩到 4 项（含全框架 `\fast\FastException` 扫描）。
 - 全量 26 个测试文件通过；PHP 7.3 / 8.2 双版本 `php -l` 0 错误；testframework.com 测试站鉴权链路 24/24。
+
+## 19. 2.7.3 Access 权限表建表脚本（2026-12-30）
+
+### 19.1 新增 `access.sql`
+
+框架包根目录新增 `access.sql`，按 `fast\tools\Access` 的读取约定给出 `usergroup` / `user` 两张表的建表语句与初始数据，开发者可直接导入或粘贴到 phpMyAdmin / Navicat 执行：
+
+- `fp_usergroup`：`id` / `name` / `rights` / `allow_ip` / `sort` / `remark` / `create_time` / `update_time`，`name` 唯一；预置 `guest`、`user`、`editor`、`admin` 四个组（与 `config/access.php` 出厂 `groups` 一致）。
+- `fp_user`：`id` / `username` / `password` / `nickname` / `email` / `avatar` / `group` / `status` / `last_login_ip` / `last_login_time` / `create_time` / `update_time`，`username` 唯一，`group` 与 `status` 建索引；预置管理员 `admin`（`admin123` 的 bcrypt 哈希）。
+- 表名按 `config/db.php` 的 `pre = 'fp_'` 书写，前缀不同时整体替换或去掉 `fp_`。
+- 幂等：`CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE`，重复执行不报错、不覆盖已有数据。
+- `fp_user.group` 是 MySQL 保留字，SQL 里用反引号包裹；框架 `Query` 的 `quoteField()` 会自动加反引号，业务代码不用手写。
+
+### 19.2 与演示迁移的关系
+
+`common/migrations/20261214000001_demo_tables.php` 也会建一张 `fp_user`（博客示例用，只有 `id` / `nickname` / `avatar` / `status` / `create_time`）。先跑过 `php cli.php migrate` 的环境里 `fp_user` 已存在，`access.sql` 的 `CREATE TABLE IF NOT EXISTS` 会被跳过、缺登录字段；文档与脚本注释都写了处理办法：先 `DROP TABLE` 再导入，或按脚本字段 `ALTER TABLE` 补齐。
+
+### 19.3 验证
+
+- 在本机 MySQL 5.7.26 临时库执行 `access.sql`：建表与初始数据成功，重复执行无报错（幂等）。
+- 用 `fast\tools\Access` 实测读库：`editor` 组得到 `post.*,comment.*`、`can('post.add')` 为真、`admin` 组 `isSuper()` 为真。
+- `admin123` 用 `password_verify()` 校验通过。
+- PHP 7.3 / 8.2 语法检查 0 错误；全部测试文件通过。
+

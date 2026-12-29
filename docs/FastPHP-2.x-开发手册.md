@@ -1,6 +1,6 @@
 # FastPHP 2.x 完整开发手册
 
-> 版本：2.7.2
+> 版本：2.7.3
 > 适用：PHP 7.3 ~ 8.2（已在 7.3.4 / 8.0.2 / 8.2.9 实测）
 > 定位：
 > **轻量、零强制依赖（只要求 PDO）、多入口、一个入口文件就能跑**
@@ -447,6 +447,7 @@ php -S 127.0.0.1:8899
 │   ├── static/               静态资源
 │   └── upload/               上传落盘
 ├── cli.php                   命令行入口
+├── access.sql                Access 权限表建表脚本（fp_user / fp_usergroup）
 ├── common/                   公共应用：三个应用共用，不对外访问（无对应 URL）
 │   ├── controller/           common\controller\*（Base 公共基类）
 │   ├── model/                common\model\*
@@ -4135,15 +4136,84 @@ $this->access()->checkIp();   // 不通过直接 403
 
 ### 16.8 权限存数据库
 
-权限多了以后写在配置里不好维护，可以建一张用户组表：
+权限多了以后写在配置里不好维护，可以建两张表：`usergroup`（用户组，存权限）和 `user`（用户，存登录名 / 密码 / 所属组）。
+
+框架包根目录自带 `access.sql`，直接导入即可（表前缀按 `fp_` 写，`config/db.php` 的 `pre` 不是 `fp_` 时整体替换或去掉前缀）：
+
+```bash
+mysql -u root -p 你的库名 < access.sql
+```
+
+也可以把下面整段复制到 phpMyAdmin / Navicat 执行，内容与 `access.sql` 完全一致：
 
 ```sql
-CREATE TABLE fp_usergroup (
-	id       int unsigned primary key auto_increment,
-	name     varchar(32)  not null,          -- user / editor / admin
-	rights   text,                           -- post.add,post.edit,comment.*
-	allow_ip varchar(255) default ''         -- 可选：该组限定的 IP
-);
+-- ============================================================
+-- FastPHP Access 权限表建表脚本
+-- 适用：MySQL 5.5+ / MariaDB 10+（InnoDB + utf8mb4）
+-- 用法：在目标库中直接执行本文件；phpMyAdmin / Navicat 粘贴执行同样可以
+--
+-- 表前缀：以下按 config/db.php 的 pre = 'fp_' 书写；
+--         若 pre 为其他值，请整体替换 fp_；若 pre 为空，去掉 fp_ 前缀。
+-- 对应配置（config/access.php）：
+--         'db' => 'usergroup',   // Access 读取 name / rights / allow_ip 三列
+--
+-- 注意：仓库自带的演示迁移（common/migrations/20261214000001_demo_tables.php）
+--       也会建一张 fp_user 表（博客示例用，只有 id / nickname / avatar / status /
+--       create_time）。如果你执行过 php cli.php migrate，fp_user 已存在，本脚本的
+--       CREATE TABLE 会被跳过、缺少登录字段；请先 DROP TABLE `fp_user`; 再执行本
+--       脚本，或自行 ALTER 补齐 username / password / group 等列。
+-- ============================================================
+
+-- ----------------------------
+-- 用户组表：Access 的权限来源
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `fp_usergroup` (
+  `id`          int unsigned NOT NULL AUTO_INCREMENT COMMENT '组 ID',
+  `name`        varchar(32)  NOT NULL DEFAULT '' COMMENT '组名：guest / user / editor / admin',
+  `rights`      text         COMMENT '权限列表，逗号或竖线分隔：post.add,post.edit,comment.* ；* 表示全部',
+  `allow_ip`    varchar(255) NOT NULL DEFAULT '' COMMENT '该组允许的 IP，逗号分隔，支持 192.168.* 与 10.0.0.0/8',
+  `sort`        int          NOT NULL DEFAULT 0  COMMENT '排序，越小越靠前（后台展示用）',
+  `remark`      varchar(255) NOT NULL DEFAULT '' COMMENT '备注',
+  `create_time` int unsigned NOT NULL DEFAULT 0  COMMENT '创建时间（时间戳）',
+  `update_time` int unsigned NOT NULL DEFAULT 0  COMMENT '更新时间（时间戳）',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='FastPHP 用户组（Access 权限来源）';
+
+-- 默认四个组，与 config/access.php 出厂 groups 一致
+INSERT IGNORE INTO `fp_usergroup`
+  (`id`, `name`, `rights`, `allow_ip`, `sort`, `remark`) VALUES
+  (1, 'guest',  '',                                   '',  0, '游客（未登录）'),
+  (2, 'user',   'post.add,post.edit.own,comment.add', '', 10, '普通用户'),
+  (3, 'editor', 'post.*,comment.*',                   '', 20, '编辑'),
+  (4, 'admin',  '*',                                  '', 99, '超级管理员（拥有全部权限）');
+
+-- ----------------------------
+-- 用户表
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `fp_user` (
+  `id`              int unsigned NOT NULL AUTO_INCREMENT COMMENT '用户 ID，登录后写入 session 的 uid',
+  `username`        varchar(50)  NOT NULL DEFAULT '' COMMENT '登录名',
+  `password`        varchar(255) NOT NULL DEFAULT '' COMMENT '密码哈希：hash_password() / password_hash() 的结果',
+  `nickname`        varchar(50)  NOT NULL DEFAULT '' COMMENT '昵称',
+  `email`           varchar(100) NOT NULL DEFAULT '' COMMENT '邮箱',
+  `avatar`          varchar(255) NOT NULL DEFAULT '' COMMENT '头像地址',
+  `group`           varchar(32)  NOT NULL DEFAULT 'user' COMMENT '所属用户组，对应 fp_usergroup.name（保留字，SQL 中需加反引号）',
+  `status`          tinyint(1)   NOT NULL DEFAULT 1 COMMENT '状态：1 正常，0 禁用',
+  `last_login_ip`   varchar(45)  NOT NULL DEFAULT '' COMMENT '最后登录 IP（长度兼容 IPv6）',
+  `last_login_time` int unsigned NOT NULL DEFAULT 0  COMMENT '最后登录时间（时间戳）',
+  `create_time`     int unsigned NOT NULL DEFAULT 0  COMMENT '注册时间（时间戳）',
+  `update_time`     int unsigned NOT NULL DEFAULT 0  COMMENT '更新时间（时间戳）',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_username` (`username`),
+  KEY `idx_group` (`group`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='FastPHP 用户表';
+
+-- 默认管理员：admin / admin123（bcrypt 哈希），上线前务必修改密码
+INSERT IGNORE INTO `fp_user`
+  (`id`, `username`, `password`, `nickname`, `group`, `status`, `create_time`) VALUES
+  (1, 'admin', '$2y$10$Zzz3biLRI0IUVAdARtQTf.SCCMPG.ysNKLvDJIgRNhicstr5TDeRG', '管理员', 'admin', 1, UNIX_TIMESTAMP());
 ```
 
 配置改成：
@@ -4155,6 +4225,32 @@ CREATE TABLE fp_usergroup (
 读取顺序：先按组名查库，查到就用库里的 `rights`；查不到再回落 `groups` 配置。所以配置里的 `groups` 可以只留 `admin`，其余全部走库。
 
 `rights` 字段用逗号或竖线分隔，支持 `post.*` 通配；`allow_ip` 用逗号分隔，会并入 IP 白名单。
+
+默认管理员是 `admin` / `admin123`（脚本里存的是 bcrypt 哈希），上线前务必改密码。改法：
+
+```php
+$newHash = hash_password('你的新密码');
+db('user')->where('id', 1)->update(array('password' => $newHash));
+```
+
+登录时把库里的用户写进 session，`group` 取 `user` 表的 `group` 列：
+
+```php
+$user = db('user')->where('username', $username)->find();
+if(!$user || !check_password($password, $user['password'])){
+	$this->error('账号或密码错误');
+}
+if((int)$user['status'] !== 1){
+	$this->error('账号已被禁用');
+}
+$this->access()->login(array(
+	'uid'   => $user['id'],
+	'name'  => $user['nickname'],
+	'group' => $user['group'],     // 对应 usergroup.name
+));
+```
+
+> 注意：仓库自带的演示迁移 `common/migrations/20261214000001_demo_tables.php` 也会建一张 `user` 表（博客示例用，只有 `id` / `nickname` / `avatar` / `status` / `create_time`）。如果先执行过 `php cli.php migrate`，`user` 表已存在，`access.sql` 里的 `CREATE TABLE IF NOT EXISTS` 会被跳过、缺少 `username` / `password` / `group` 等列；请先 `DROP TABLE` 再导入，或按 `access.sql` 的字段自行 `ALTER TABLE` 补齐。
 
 ### 16.9 和 set_token() 的关系
 
@@ -4920,7 +5016,7 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 | 常量                 | 默认            | 说明                            |
 | ------------------ | ------------- | ----------------------------- |
-| `FP_VERSION`       | `2.7.2`       | 框架版本                          |
+| `FP_VERSION`       | `2.7.3`       | 框架版本                          |
 | `FP_COMMON`        | `<根>/common` | 公共应用目录（控制器基类 / 模型 / 验证器 / 命令 / 配置 / 函数） |
 | `FP_ENV`           | `production`  | `development` / `production`，决定调试与报错 |
 | `FP_DEBUG`         | 由 `FP_ENV` 推导 | 调试模式（trace 面板），显式 define 可覆盖 |
@@ -4996,19 +5092,25 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 ***
 
-**版本 2.7.2・保持轻量，不保持停滞。**
+**版本 2.7.3・保持轻量，不保持停滞。**
 ## 23. 更新日志
 
 完整版见同目录 [CHANGELOG.md](./CHANGELOG.md)，线上地址 <https://fastphp.hawaskar.com/changelog>。格式参考 Keep a Changelog，版本号遵循语义化版本。
 
-### 23.1 2.7.2（2026-12-27，二轮审计整改）
+### 23.1 2.7.3（2026-12-30，Access 权限表建表脚本）
+
+- 新增 `access.sql`：`usergroup`（`name` / `rights` / `allow_ip`）+ `user`（`username` / `password` / `nickname` / `group` / `status` 等）建表与初始数据，导入即用；预置 `guest` / `user` / `editor` / `admin` 四个组与管理员 `admin`（`admin123`）。
+- 手册 16.8 补完整 SQL、默认管理员改密、登录写 session 示例；3.1 目录树补 `access.sql`。
+- 详见 [CHANGELOG.md](./CHANGELOG.md) 2.7.3 一节。
+
+### 23.2 2.7.2（2026-12-27，二轮审计整改）
 
 - 安全：新增 `fast\tools\Url` 统一收紧跳转 / Host 校验（`Url::host()` / `trustedHosts()` / `safeRedirect()` / `current()`）；`Response::redirect()` 接入白名单；`safeRedirectUrl()` 拦 `/\evil.com`；`forceHttps` 的 `X-Forwarded-Proto` 仅 `FP_TRUST_PROXY` 时采信；`Request::url()` 校验 Host；`Query` 函数 / 排序 / 派生表改正例白名单（拦 `UNION` / 子查询 / `sleep()`）；路由参数拒绝 `.` / `..`；`RedisCacher` 反序列化 `allowed_classes=false`；`remove_cookie()` 补齐 SameSite / HttpOnly / Secure。
 - 修复：`\fast\FastException` 不存在（4 处，改 `\FastException`）；`@` 抑制不再写日志（`error_reporting() & $type`）；`FP_SROOT` 改取 `SCRIPT_NAME` 防路径信息 XSS；500 页真正输出 `$title`；`traits\Cache` 对齐 `Model` 契约（`has()` 判命中、`null` 不缓存）；非 `FastException` 在 JSON 请求下返回 JSON；`Upload::absolute()` 认类 Unix 绝对路径；`get_session()` 自动启停会话；固定文件名日志不参与按天清理。
 - 文档：19.3 改为站点根 `public/` 的 `.htaccess`；17.11 / 17.15 补 `session.prefix` 作用范围、内容安全头示例与 `FP_TRUST_PROXY` 等说明。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.7.2 一节。
 
-### 23.2 2.7.1（2026-12-27，全量安全与缺陷修复）
+### 23.3 2.7.1（2026-12-27，全量安全与缺陷修复）
 
 - 安全修复：缓存路径穿越（键哈希 + `realpath` 边界 + HMAC 签名）、开放重定向白名单（`safeRedirectUrl()` 拦 `javascript:` / `data:` / 控制字符 / 外部域名）、上传改用真实 `filesize()` 判大小、会话固定（`Access::login()` 先重开会话再 `session_regenerate_id()`）、Markdown `svg` data URI 拦截、zip 解压炸弹像素上限。
 - 异常行为：`FastException` 可携带 HTTP 状态码，`showBug()` 按状态码输出并做 JSON 内容协商；「方法不存在」返回 404（与控制器不存在一致，此前为 500）。
@@ -5016,14 +5118,14 @@ foreach($rows as $row){ /* $row['id'] */ }
 - 变更：入口未定义 `FP_ENV` 时按 `production` 处理，开发期需显式注入 `development`；配置加载跳过 `*.local.php`。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.7.1 一节。
 
-### 23.3 2.7.0（2026-12-17，验证器图形验证码）
+### 23.4 2.7.0（2026-12-17，验证器图形验证码）
 
 - 新增验证器规则 `captcha`：直接比对 `Captcha` 写进 session 的答案，`'captcha' => 'require|captcha'` 一行搞定，不用再手动 `check()`。
 - 支持 `captcha:login_captcha` 指定 session 键（一页多个验证码）；大小写不敏感，按 `config/captcha.php` 的 `ttl` 判断过期。
 - 校验通过即销毁，同一验证码不能重复提交；失败保留答案可重填；`captcha` 属于「空值也执行」的规则，留空直接报错。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.7.0 一节。
 
-### 23.4 2.6.0（2026-12-16，运行时配置）
+### 23.5 2.6.0（2026-12-16，运行时配置）
 
 - 新增 `config_set($key, $value, $remove = false)`：运行时覆盖配置，支持点语法、数组批量、撤销覆盖，返回写入前的有效值。
 - 新增 `config_reset($key = null)`：清空运行时覆盖（不传参清全部）。
@@ -5031,14 +5133,14 @@ foreach($rows as $row){ /* $row['id'] */ }
 - 边界：已实例化的 `Upload` / `Captcha` 不回溯；CLI 常驻进程需 `config_reset()` 防残留。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.6.0 一节。
 
-### 23.5 2.5.0（2026-12-15，安全修复与新能力）
+### 23.6 2.5.0（2026-12-15，安全修复与新能力）
 
 - 安全：`lang()` 语言包 cookie 白名单（修任意文件包含）；session cookie 的 HttpOnly / SameSite / Secure 全入口生效；`Request::ip()` 默认只信 `REMOTE_ADDR`（`FP_TRUST_PROXY` 显式开启）；`filemime` 以真实文件类型为准；Markdown 拦截 `blob:` / `filesystem:` / `file:`；演示控制器仅开发环境开放。
 - 功能：软删除模型 `destroy()` 改软删除；`Session::flash()` 前缀一致；`layout()` 无参返回当前布局；错误分级与 500 状态修正；缓存驱动语义统一；`templates/config.php` 补齐配置段；PHP 8.4 兼容。
 - 新增：数据库迁移 `php cli.php migrate`；`whereHas()` / `has()` 关联存在查询；断线重连；`hash_password()` / `check_password()`；`Throttle` 限流；`forceHttps`；路由 `method` 限制；composer PSR-4；`public/nginx.htaccess`。
 - 详见 [CHANGELOG.md](./CHANGELOG.md) 2.5.0 一节。
 
-### 23.6 2.0.0（2026-12-12）
+### 23.7 2.0.0（2026-12-12）
 
 基于 phpGrace 1.2.2 重写，保留纯原生 PHP、零依赖、无 Composer、单文件入口的宗旨。
 
@@ -5066,6 +5168,6 @@ foreach($rows as $row){ /* $row['id'] */ }
 
 - 1.x 全部函数别名；旧框架缩写前缀命名统一为 `cost()` / `set_cookie()` / `get_cookie()` / `remove_cookie()`；类名后缀。
 
-### 23.7 1.2.2
+### 23.8 1.2.2
 
 上一代 phpGrace 的最后一个版本，仅作迁移基线保留，不再维护。升级见第 20 章。

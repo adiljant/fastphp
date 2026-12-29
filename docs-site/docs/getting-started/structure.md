@@ -23,6 +23,7 @@ sidebar_position: 14
 │   │   └── imgs/trace.png
 │   └── upload/                上传落盘目录（含禁执行 .htaccess）
 ├── cli.php                    命令行入口（php cli.php <命令>）
+├── access.sql                 Access 权限表建表脚本（user / usergroup，导入即用）
 ├── common/                    公共应用：三个应用共用，不对外访问（无对应 URL）
 │   ├── controller/            common\controller\*（Base 公共基类）
 │   ├── model/                 common\model\*

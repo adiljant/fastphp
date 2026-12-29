@@ -10,7 +10,7 @@
  * @license   https://fastphp.hawaskar.com/license
  * @package   FastPHP
  * @author    haijun liu mail:5213606@qq.com
- * @version   2.7.2
+ * @version   2.7.3
  */
 namespace app\controller;
 
