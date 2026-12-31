@@ -210,4 +210,4 @@ add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; st
 - **限流并发安全**：`fast\tools\Throttle::hit()` 改为单文件句柄 `flock(LOCK_EX)` 原子读改写，修正窗口边界为 `>= $window`，并加入过期限流文件 `gc()` 清理。
 - **CSRF 令牌过期校验**：`Access::checkToken()` 现已显式检查 `$store[$key]['e'] <= time()`，过期令牌在清理前也无法通过校验。
 - **目录最小权限**：`Access::ensureSession()` 与 `init_config()` 创建目录权限从 `0777` 收敛为 `0750`（系统临时回退目录为 `0700`），且 `ensureSession()` 仅在 `FP_SESSION_TYPE === 'file'` 时覆写 `session_save_path`。
-- **反序列化纵深防御**：`FileCacher::get()` 与 `RedisCacher::get()` 均使用 `unserialize(..., array('allowed_classes' => false))`。
+- **反序列化纵深防御**：`FileCacher::get()` 使用 `unserialize(..., array('allowed_classes' => array('stdClass')))`（兼容 `stdClass` 缓存并阻断任意类反序列化），`RedisCacher::get()` 使用 `unserialize(..., array('allowed_classes' => false))`。

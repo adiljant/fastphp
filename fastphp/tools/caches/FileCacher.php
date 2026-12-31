@@ -142,7 +142,7 @@ class FileCacher {
 		}
 		$raw = base64_decode($cacheData['payload'], true);
 		if($raw === false){return false;}
-		$val = @unserialize($raw, array('allowed_classes' => false));
+		$val = @unserialize($raw, array('allowed_classes' => array('stdClass')));
 		return $val === false ? false : $val;
 	}
 
