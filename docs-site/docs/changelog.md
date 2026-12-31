@@ -10,6 +10,26 @@ sidebar_position: 73
 - **修复**：缺陷修复
 - **移除**：删掉的东西（含 1.x 遗留别名）
 
+## 2.7.4 (2026-12-31) — 审计修复
+
+### 安全与高危修复
+- 修复 `fastphp/FastPHP.php` 提前定义 `FP_FORCE_HTTPS = false` 导致 `config/app.php` 的 `forceHttps` 静默失效的问题。
+- 修复 `FastPHP.php` 的 `$baseMethods` 与 `Guard::initAuth()` 的 `$authRules` 区分大小写导致的绕过问题（统一 `strtolower()` 归一化）。
+- 修复 `fast\tools\Throttle::hit()` 读改写无锁竞态问题（改用 `fopen('c+')` + `flock(LOCK_EX)`），修正窗口边界为 `>= $window`，并新增 `Throttle::gc()`。
+- 修复 `Access::checkToken()` 未检查令牌过期时间的问题。
+- 修复 `RedisCacher` 在 phpredis 5+/6+ 下调用已移除 `delete()` 的问题（改用 `del()`），补齐 `scan()` 返回 `false` 保护及 `timeout` / `database` 配置支持。
+- 将 `Access::ensureSession()` 与 `init_config()` 的目录权限从 `0777` 收敛为 `0750` / `0700`，且 `ensureSession()` 不再覆盖非 `file` 类型的 `FP_SESSION_TYPE`。
+
+### 兼容性与一致性修复
+- `FileCacher::get()` 增加 `allowed_classes => false`；放宽缓存文件入口守卫以兼容仅定义 `FP_CACHE_DIR` 的独立测试。
+- `Upload` 与 `Markdown` 为 `mb_substr()` / `mb_strlen()` / `mb_strtolower()` 增加 `function_exists` 回退。
+- `Captcha` 与 `Access::sessionSet()` 仅在调用前会话非活跃时执行 `session_write_close()`。
+- `Session::clear()` 配置 `prefix` 时仅清理当前前缀键与对应 flash 数据。
+- `Respond::renderResult()` 保留传入的非 200 HTTP 状态码；`Respond::dataList()` 增加 `tableKey` 判空保护。
+- `Query::offset()` 限制非负；`Request::json()` 支持 `DELETE`；`Request::header()` 限制非 `HTTP_` 键白名单；`Request::url()` 在 `FP_TRUST_PROXY` 下识别 `HTTP_X_FORWARDED_PROTO`。
+- `lang()` 正则支持 `zh-CN` / `en_US` 等 locale 格式；`Migrate::ensureTable()` 适配 SQLite 建表语句；`MemcacheCacher::removeCache()` 返回删除结果。
+- 统一 `Image.php` / `Captcha.php` / `helpers.php` 行尾为 LF；清理 `config/`、`fastphp/templates/config/` 与 `docs-site/docs/basics/facade.md` 中的旧命名空间 `FastPHP\tools\` 残留。
+
 ## 2.7.3 — 2026-12-30
 
 ### 新增

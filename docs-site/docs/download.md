@@ -5,30 +5,30 @@ sidebar_position: 11
 
 # 下载 FastPHP
 
-当前稳定版 **2.7.3**（2026-12-30）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
+当前稳定版 **2.7.4**（2026-12-31）。要求 PHP 7.3 及以上；框架本身零依赖，用数据库时才需要 `pdo_mysql`。
 
 ## 1. 本地下载（立即可用）
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
-| [FastPHP-2.7.3-framework.zip](/download/FastPHP-2.7.3-framework.zip) | 纯框架：`public/`（入口 + 静态 + 上传）+ `fastphp/` + 公共应用 `common/`（含 `migrate` 命令与演示迁移）+ 最小 `app` 骨架 + `admin`/`api` 多应用示例 + `cli.php` | 239.8 KB / 143 个文件 |
-| [FastPHP-2.7.3-docs.zip](/download/FastPHP-2.7.3-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录 | 432.1 KB / 54 个文件 |
+| [FastPHP-2.7.4-framework.zip](/download/FastPHP-2.7.4-framework.zip) | 纯框架（审计修复版）：`public/`（入口 + 静态 + 上传）+ `fastphp/` + 公共应用 `common/`（含 `migrate` 命令与演示迁移）+ 最小 `app` 骨架 + `admin`/`api` 多应用示例 + `cli.php` | 234.4 KB / 143 个文件 |
+| [FastPHP-2.7.4-docs.zip](/download/FastPHP-2.7.4-docs.zip) | 文档库 Markdown：开发手册 / API / 更新日志 / 变更记录（已同步 2.7.4 修复说明） | 434.7 KB / 54 个文件 |
 
 校验值（SHA256）：
 
 ```text
-framework  6d3e5395713d9d79d55e7654f50785be76dce13d21479bb7acf3faa1276a6231
-docs       525e03de184ff759728c16fc13c52ed8d3e010e6ebfcefb84f426c9ff88426e1
+framework  940fe2bad60ac4e2997e86dfee1cbeb52dad939544191b2816e5ba4161cd0f50
+docs       f221ab64eb6f8102b56985fd32388448fd0c3727e2375ad7bd6b4f178a7bb0b6
 ```
 
 下载后核对：
 
 ```bash
 # Windows PowerShell
-Get-FileHash .\FastPHP-2.7.3-framework.zip -Algorithm SHA256
+Get-FileHash .\FastPHP-2.7.4-framework.zip -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 FastPHP-2.7.3-framework.zip
+shasum -a 256 FastPHP-2.7.4-framework.zip
 ```
 
 解压后就是这样：
@@ -91,9 +91,9 @@ composer require adiljant/fastphp:^2.7
 
 ## 版本与要求
 
-| 项目 | 2.7.3 |
+| 项目 | 2.7.4 |
 | --- | --- |
-| 发布日期 | 2026-12-27 |
+| 发布日期 | 2026-12-31 |
 | PHP | >= 7.3，推荐 8.0+ |
 | 必需扩展 | `ext-json`、`ext-pdo`（PHP 8 默认开启）；数据库另需 `pdo_mysql` |
 | 可选扩展 | `mbstring`（多字节截取）、`gd`（验证码 / 水印缩略）、`fileinfo`（上传真实 MIME）、`redis` / `memcache`（对应缓存驱动） |
@@ -110,7 +110,7 @@ composer require adiljant/fastphp:^2.7
 
 ## 升级注意
 
-从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.7.3 新增根目录 `access.sql`（`usergroup` / `user` 建表与初始数据，导入即用），文档补完整建表与登录示例；升级只需替换 `fastphp/`，业务代码不用动。2.7.2 是二轮审计整改版：新增 `fast\tools\Url` 统一收敛跳转与 Host 校验（同源判断优先认 `siteHost` / `FP_SITE_HOST`），修复 `@` 抑制仍进日志、`FP_SROOT` 路径信息 XSS、`Query` 函数 / 括号分支注入、`Response::redirect()` 漏接白名单、`forceHttps` 伪造 `X-Forwarded-Proto` 绕过、`traits\Cache` 旧契约、`remove_cookie()` 丢 `SameSite` / `Secure`、固定文件名日志被 `clean()` 清空、500 模板不认 `$title`、JSON 请求下非 `FastException` 错误输出 HTML 等问题；升级只需替换 `fastphp/`，业务代码不用动。2.7.1 是全量安全与缺陷修复版：缓存路径穿越、开放重定向、上传大小伪造、会话固定、Markdown SVG XSS、解压炸弹等安全项全部加固，`FastException` 现在携带真实 HTTP 状态码，「方法不存在」改返回 404，关联 `withCount` 与软删除逃生舱修复；升级只需替换 `fastphp/`，业务代码不用动，但需注意异常状态码与 `FP_ENV` 默认值两处行为变化（详见[更新日志](/docs/changelog)与[安全实践](/docs/security/practice)）。2.7.0 只给验证器加了 `captcha` 规则：`'captcha' => 'require|captcha'` 直接校验图形验证码，升级只需替换 `fastphp/`，已有验证器与业务代码不用动。2.6.0 只新增运行时配置 `config_set()` / `config_reset()`：不改配置文件、在当前请求内临时覆盖配置，`sc()` / `config()` 立即读到新值；升级只需替换 `fastphp/`，`config/` 与业务代码不用动。2.5.0 是安全加固版：`lang()` / `filemime` / `Request::ip()` / Markdown 协议过滤都收紧了默认行为（详见「安全实践」），并新增 `php cli.php migrate` 数据库迁移、`has()` / `whereHas()` 关联存在查询、`Throttle` 限流；老项目升级只需注意「可信代理」与「自定义 language cookie」两处。2.4.0 把提示页改成模板渲染：`success()` / `error()` 页面模式走 `fastphp/templates/jump.php`，可用 `config/view.php` 的 `jump` 键替换，接口模式行为不变，业务代码不需要改；2.3.0 只加了 `common/` 公共应用（没有该目录时行为与 2.2.0 完全一致）；2.2.0 补了日志、500 页、CLI 与环境开关，入口文件建议把 `FP_DEBUG` / `FP_SHOWERROR` 换成一行 `define('FP_ENV', 'development')`。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
+从 1.2.2 升到 2.0 见 [从 1.2.2 迁移](/docs/appendix/migrate)。2.7.4 为审计修复版：修复 `forceHttps` 配置失效、`$baseMethods`/`$authRules` 大小写绕过、`Throttle` 并发竞态、CSRF 过期校验、`RedisCacher::del()` 兼容、`0777` 目录权限等 6 项高危与 13 项中危问题（升级只需替换 `fastphp/` 与 `common/command/Migrate.php`，详见[更新日志](/docs/changelog)）。2.7.3 新增根目录 `access.sql`（`usergroup` / `user` 建表与初始数据，导入即用），文档补完整建表与登录示例；升级只需替换 `fastphp/`，业务代码不用动。2.7.2 是二轮审计整改版：新增 `fast\tools\Url` 统一收敛跳转与 Host 校验（同源判断优先认 `siteHost` / `FP_SITE_HOST`），修复 `@` 抑制仍进日志、`FP_SROOT` 路径信息 XSS、`Query` 函数 / 括号分支注入、`Response::redirect()` 漏接白名单、`forceHttps` 伪造 `X-Forwarded-Proto` 绕过、`traits\Cache` 旧契约、`remove_cookie()` 丢 `SameSite` / `Secure`、固定文件名日志被 `clean()` 清空、500 模板不认 `$title`、JSON 请求下非 `FastException` 错误输出 HTML 等问题；升级只需替换 `fastphp/`，业务代码不用动。2.7.1 是全量安全与缺陷修复版：缓存路径穿越、开放重定向、上传大小伪造、会话固定、Markdown SVG XSS、解压炸弹等安全项全部加固，`FastException` 现在携带真实 HTTP 状态码，「方法不存在」改返回 404，关联 `withCount` 与软删除逃生舱修复；升级只需替换 `fastphp/`，业务代码不用动，但需注意异常状态码与 `FP_ENV` 默认值两处行为变化（详见[更新日志](/docs/changelog)与[安全实践](/docs/security/practice)）。2.7.0 只给验证器加了 `captcha` 规则：`'captcha' => 'require|captcha'` 直接校验图形验证码，升级只需替换 `fastphp/`，已有验证器与业务代码不用动。2.6.0 只新增运行时配置 `config_set()` / `config_reset()`：不改配置文件、在当前请求内临时覆盖配置，`sc()` / `config()` 立即读到新值；升级只需替换 `fastphp/`，`config/` 与业务代码不用动。2.5.0 是安全加固版：`lang()` / `filemime` / `Request::ip()` / Markdown 协议过滤都收紧了默认行为（详见「安全实践」），并新增 `php cli.php migrate` 数据库迁移、`has()` / `whereHas()` 关联存在查询、`Throttle` 限流；老项目升级只需注意「可信代理」与「自定义 language cookie」两处。2.4.0 把提示页改成模板渲染：`success()` / `error()` 页面模式走 `fastphp/templates/jump.php`，可用 `config/view.php` 的 `jump` 键替换，接口模式行为不变，业务代码不需要改；2.3.0 只加了 `common/` 公共应用（没有该目录时行为与 2.2.0 完全一致）；2.2.0 补了日志、500 页、CLI 与环境开关，入口文件建议把 `FP_DEBUG` / `FP_SHOWERROR` 换成一行 `define('FP_ENV', 'development')`。2.0 不保留旧类名与旧函数别名：`class indexController`、`articleModel::find()`、`grace_post()` 这类写法会直接报错，必须改成 `class Index extends Controller`、`Article::find()`、`post()`。
 
 ## 关于仓库与官网
 

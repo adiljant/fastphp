@@ -137,4 +137,4 @@ return array(
 
 除了四个有实体文件的顶层类，`fast\Validate`、`fast\Request`、`fast\Response`、`fast\View`、`fast\Image`、`fast\Captcha`、`fast\Markdown`、`fast\Upload` 等**也可以直接这样写**：自动加载在顶层找不到同名文件时会回退到 `fast\tools\Xxx` 并注册别名，效果与 `use fast\tools\Validate` 完全相同。
 
-旧的 `FastPHP\tools\Xxx` 前缀仍兼容（内部重定向 + 别名），但新项目请统一用 `fast\`。
+旧的 `FastPHP\tools\Xxx` 前缀已在 2.1 移除，请统一使用 `fast\`（核心门面）与 `fast\tools\`（工具类）。

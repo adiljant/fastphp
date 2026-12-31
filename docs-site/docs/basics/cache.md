@@ -109,3 +109,9 @@ $hot = Cache::remember('home_hot', function(){
 - 等待超时则阻塞抢锁，拿到锁后先再读一次缓存，确实没有才由自己回源（避免请求挂死）。
 
 回调返回 `null` 或 `false` 时不写缓存，适合「查不到就是查不到」的场景。
+
+## 驱动兼容性说明（2.7.4）
+
+- **Redis（phpredis 5+/6+）**：`RedisCacher` 已将废弃/移除的 `delete()` 替换为 `del()`，并为 `scan()` 增加 `$keys === false` 保护，支持 `timeout` 与 `database` 配置项。
+- **FileCacher**：`get()` 在校验 HMAC-SHA256 签名后额外传入 `array('allowed_classes' => false)`；独立使用且仅定义 `FP_CACHE_DIR` 时不再因缺少 `FP_PATH` 而退出。
+- **Memcache / Memcached**：`removeCache()` 现返回底层删除结果；注意新版 Memcached 上 `getAllKeys()` 可能不可用，按前缀清理不保证覆盖全部键。
