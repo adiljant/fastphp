@@ -17,11 +17,15 @@ class RedisCacher {
 		}
 		$this->rdCacher = new \Redis();
 		$port = empty($conf['port']) ? 6379 : $conf['port'];
-		if(!$this->rdCacher->connect($conf['host'], $port)){
+		$timeout = isset($conf['timeout']) ? (float)$conf['timeout'] : 2.5;
+		if(!$this->rdCacher->connect($conf['host'], $port, $timeout)){
 			throw new \FastException('redis 连接失败');
 		}
 		if(!empty($conf['password'])){
 			$this->rdCacher->auth($conf['password']);
+		}
+		if(isset($conf['database']) && (int)$conf['database'] > 0){
+			$this->rdCacher->select((int)$conf['database']);
 		}
 		$this->pre = isset($conf['pre']) ? $conf['pre'] : '';
 	}
@@ -54,7 +58,7 @@ class RedisCacher {
 	}
 
 	public function removeCache($name){
-		return $this->rdCacher->delete($name);
+		return $this->rdCacher->del($name);
 	}
 
 	/**
@@ -65,7 +69,8 @@ class RedisCacher {
 		$iterator = null;
 		while(true){
 			$keys = $this->rdCacher->scan($iterator, $this->pre.'*', 500);
-			if(!empty($keys)){$this->rdCacher->delete($keys);}
+			if($keys === false){break;}
+			if(!empty($keys)){$this->rdCacher->del($keys);}
 			if($iterator === 0){break;}
 		}
 		return true;

@@ -68,7 +68,7 @@ class MemcacheCacher {
 	}
 
 	public function removeCache($name){
-		$this->memcacher->delete($name);
+		return $this->memcacher->delete($name);
 	}
 
 	/**

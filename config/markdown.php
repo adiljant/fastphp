@@ -1,6 +1,6 @@
 <?php
 /**
- * Markdown 解析默认配置（FastPHP\tools\Markdown 的默认值）
+ * Markdown 解析默认配置（fast\tools\Markdown 的默认值）
  *
  * config_load() 是「文件名即配置项名」，本文件返回的数组整体成为 sc('markdown')，
  * 所以这里必须直接 return 平铺的键，不能再套一层 'markdown'。

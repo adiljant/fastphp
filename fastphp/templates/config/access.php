@@ -1,6 +1,6 @@
 <?php
 /**
- * 权限控制（对应 FastPHP\tools\Access）
+ * 权限控制（对应 fast\tools\Access）
  *
  * 不配置时权限类照常可用，只是没有任何权限来源，check() 一律不通过。
  */

@@ -152,7 +152,7 @@ class Request {
 	public function json($name = null, $default = null){
 		if(is_null($this->jsonData)){
 			$this->jsonData = array();
-			if($this->isJson() || $this->method() === 'PUT' || $this->method() === 'PATCH'){
+			if($this->isJson() || in_array($this->method(), array('PUT', 'PATCH', 'DELETE'), true)){
 				$raw = file_get_contents('php://input');
 				if($raw !== '' && $raw !== false){
 					$decoded = json_decode($raw, true);
@@ -213,10 +213,14 @@ class Request {
 
 	public function header($name = null){
 		if(is_null($name)){return $this->server;}
-		$key = 'HTTP_'.strtoupper(str_replace('-', '_', $name));
+		$norm = strtoupper(str_replace('-', '_', $name));
+		$key  = 'HTTP_'.$norm;
 		if(isset($this->server[$key])){return $this->server[$key];}
-		$key = strtoupper(str_replace('-', '_', $name));
-		return isset($this->server[$key]) ? $this->server[$key] : null;
+		$allowed = array('CONTENT_TYPE', 'CONTENT_LENGTH', 'CONTENT_MD5');
+		if(in_array($norm, $allowed, true) && isset($this->server[$norm])){
+			return $this->server[$norm];
+		}
+		return null;
 	}
 
 	/**
@@ -238,7 +242,8 @@ class Request {
 	}
 
 	public function url(){
-		$scheme = (!empty($this->server['HTTPS']) && $this->server['HTTPS'] !== 'off') ? 'https' : 'http';
+		$proto  = (defined('FP_TRUST_PROXY') && FP_TRUST_PROXY && isset($this->server['HTTP_X_FORWARDED_PROTO'])) ? strtolower($this->server['HTTP_X_FORWARDED_PROTO']) : '';
+		$scheme = ((!empty($this->server['HTTPS']) && strtolower($this->server['HTTPS']) !== 'off') || $proto === 'https') ? 'https' : 'http';
 		$host   = isset($this->server['HTTP_HOST']) ? (string)$this->server['HTTP_HOST'] : '';
 		// Host 头先过白名单校验（防 CRLF 注入 / 伪造同源），非法则回退 localhost
 		if(class_exists('fast\\tools\\Url')){

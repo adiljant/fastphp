@@ -62,8 +62,7 @@ if(!defined('FP_SESSION_START')){define('FP_SESSION_START' , false);}
 if(!defined('FP_SESSION_HOST')){define('FP_SESSION_HOST' , 'tcp://127.0.0.1:11211');}
 // 是否部署在可信代理后面（true 时 Request::ip() 才读取 X-Forwarded-For，防止伪造 IP）
 if(!defined('FP_TRUST_PROXY')){define('FP_TRUST_PROXY' , false);}
-// 强制 HTTPS：false 不强制；true 时 HTTP 请求 301 到 https（也可在 config/app.php 写 'forceHttps' => true）
-if(!defined('FP_FORCE_HTTPS')){define('FP_FORCE_HTTPS' , false);}
+// 强制 HTTPS：入口显式 define('FP_FORCE_HTTPS', true/false) 时优先；否则读取 config/app.php 的 'forceHttps'
 
 // Web 根目录与应用目录
 // 推荐布局：public 作为站点根，入口之外的文件都落在 Web 根之外，不会被直接访问。
@@ -179,7 +178,7 @@ try{
 	if(count($includedFiles) < 3){exit;}
 	if(PHP_SAPI !== 'cli'){header('content-type:text/html; charset=utf-8');}
 	// 强制 HTTPS（config/app.php 的 forceHttps，或入口 define('FP_FORCE_HTTPS', true)）
-	$forceHttps = defined('FP_FORCE_HTTPS') ? FP_FORCE_HTTPS : (bool)sc('forceHttps');
+	$forceHttps = defined('FP_FORCE_HTTPS') ? (bool)FP_FORCE_HTTPS : (bool)sc('forceHttps');
 	if($forceHttps && PHP_SAPI !== 'cli' && !headers_sent()){
 		// X-Forwarded-Proto 仅当显式信任代理时才采信，否则任意客户端带上这个头就能绕过强制 HTTPS
 		$proto = (defined('FP_TRUST_PROXY') && FP_TRUST_PROXY && isset($_SERVER['HTTP_X_FORWARDED_PROTO']))
@@ -250,12 +249,12 @@ try{
 	$res  = preg_match($mode, $methodName);
 	if(!$res){$methodName = 'index';}
 	$baseMethods = array(
-		'__init', 'display', 'json', 'dataList', 'getDataById', 'getDefaultVal',
-		'skipToIndex', 'getCacher', 'cache', 'clearCache', 'removeCache', 'initVal', 'intVal',
-		'assign', 'fetch', 'redirect', 'success', 'error', 'request', 'validate',
-		'isPost', 'isGet', 'isAjax', 'access', 'checkAuth', 'initAuth'
+		'__init', 'display', 'json', 'datalist', 'getdatabyid', 'getdefaultval',
+		'skiptoindex', 'getcacher', 'cache', 'clearcache', 'removecache', 'initval', 'intval',
+		'assign', 'fetch', 'redirect', 'success', 'error', 'errorresult', 'request', 'validate',
+		'ispost', 'isget', 'isajax', 'access', 'checkauth', 'initauth'
 	);
-	if(in_array($methodName, $baseMethods)){$methodName  = 'index';}
+	if(in_array(strtolower($methodName), $baseMethods, true)){$methodName  = 'index';}
 	if(!method_exists($controller, $methodName)){
 		if(!$routeFallback && $methodName !== 'index'){
 			http_response_code(404);

@@ -57,20 +57,26 @@ class Throttle {
 		$window = max(1, (int)$window);
 		$dir    = self::dir();
 		if(!is_dir($dir)){@mkdir($dir, 0750, true);}
+		if(mt_rand(1, 100) === 1){self::gc();}
 		$file = self::file($key);
-		$data = null;
-		if(is_file($file)){
-			$raw  = (string)@file_get_contents($file);
-			$data = json_decode($raw, true);
-		}
-		$now = time();
-		if(!is_array($data) || !isset($data['count'], $data['start']) || $now - (int)$data['start'] > $window){
+		$now  = time();
+		$fp   = @fopen($file, 'c+');
+		if(!$fp){return true;}
+		if(!@flock($fp, LOCK_EX)){fclose($fp); return true;}
+		$raw  = stream_get_contents($fp);
+		$data = ($raw !== false && $raw !== '') ? json_decode($raw, true) : null;
+		if(!is_array($data) || !isset($data['count'], $data['start']) || $now - (int)$data['start'] >= $window){
 			$data = array('count' => 1, 'start' => $now, 'window' => $window);
 		}else{
 			$data['count']  = (int)$data['count'] + 1;
 			$data['window'] = $window;
 		}
-		@file_put_contents($file, json_encode($data), LOCK_EX);
+		rewind($fp);
+		ftruncate($fp, 0);
+		fwrite($fp, json_encode($data));
+		fflush($fp);
+		flock($fp, LOCK_UN);
+		fclose($fp);
 		return $data['count'] <= $limit;
 	}
 
@@ -92,6 +98,24 @@ class Throttle {
 		if(!is_array($data) || !isset($data['count'], $data['start'])){return 0;}
 		$window = isset($data['window']) ? max(1, (int)$data['window']) : 60;
 		$elapsed = time() - (int)$data['start'];
-		return $elapsed > $window ? 0 : (int)$data['count'];
+		return $elapsed >= $window ? 0 : (int)$data['count'];
+	}
+
+	/** 清理已过期的限流文件 */
+	public static function gc(){
+		$dir = self::dir();
+		$files = @glob($dir.'/*.json');
+		if(empty($files)){return 0;}
+		$now = time();
+		$removed = 0;
+		foreach($files as $f){
+			$data = json_decode((string)@file_get_contents($f), true);
+			if(!is_array($data) || !isset($data['start'])){continue;}
+			$window = isset($data['window']) ? max(1, (int)$data['window']) : 60;
+			if($now - (int)$data['start'] >= $window){
+				if(@unlink($f)){$removed++;}
+			}
+		}
+		return $removed;
 	}
 }

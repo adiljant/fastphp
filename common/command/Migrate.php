@@ -62,15 +62,24 @@ class Migrate
 
 	protected function ensureTable()
 	{
-		$pre = $this->conn()->tablePrefix();
-		$this->conn()->execute(
-			'CREATE TABLE IF NOT EXISTS `'.$pre.'fp_migration` ('
-			.'`version` varchar(64) NOT NULL,'
-			.'`name` varchar(200) NOT NULL DEFAULT \'\','
-			.'`applied_at` int unsigned NOT NULL DEFAULT 0,'
-			.'PRIMARY KEY (`version`)'
-			.') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
-		);
+		$conn = $this->conn();
+		$pre  = $conn->tablePrefix();
+		$type = strtolower((string)$conn->getConfig('databaseType'));
+		if ($type === 'sqlite') {
+			$sql = 'CREATE TABLE IF NOT EXISTS `'.$pre.'fp_migration` ('
+				.'`version` TEXT NOT NULL PRIMARY KEY,'
+				.'`name` TEXT NOT NULL DEFAULT \'\','
+				.'`applied_at` INTEGER NOT NULL DEFAULT 0'
+				.')';
+		} else {
+			$sql = 'CREATE TABLE IF NOT EXISTS `'.$pre.'fp_migration` ('
+				.'`version` varchar(64) NOT NULL,'
+				.'`name` varchar(200) NOT NULL DEFAULT \'\','
+				.'`applied_at` int unsigned NOT NULL DEFAULT 0,'
+				.'PRIMARY KEY (`version`)'
+				.') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
+		}
+		$conn->execute($sql);
 		return $pre;
 	}
 

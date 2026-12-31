@@ -161,8 +161,12 @@ class Markdown{
 	 */
 	public function excerpt($text, $len = 120, $suffix = '…'){
 		$t = $this->plain($text);
-		if(mb_strlen($t, 'UTF-8') <= $len){return $t;}
-		return mb_substr($t, 0, $len, 'UTF-8').$suffix;
+		if(function_exists('mb_strlen') && function_exists('mb_substr')){
+			if(mb_strlen($t, 'UTF-8') <= $len){return $t;}
+			return mb_substr($t, 0, $len, 'UTF-8').$suffix;
+		}
+		if(strlen($t) <= $len){return $t;}
+		return substr($t, 0, $len).$suffix;
 	}
 
 	/**
@@ -552,7 +556,7 @@ class Markdown{
 			return $prefix.'h-'.(count($this->headings) + 1);
 		}
 		$plain = $this->plainText($text);
-		$slug  = mb_strtolower($plain, 'UTF-8');
+		$slug  = function_exists('mb_strtolower') ? mb_strtolower($plain, 'UTF-8') : strtolower($plain);
 		$slug  = preg_replace('/[^\p{L}\p{N}]+/u', '-', $slug);
 		$slug  = trim($slug, '-');
 		if($slug === ''){$slug = 'section';}

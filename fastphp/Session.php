@@ -172,7 +172,19 @@ class Session {
 	 */
 	public static function clear(){
 		self::ensure();
-		$_SESSION = array();
+		$prefix = self::conf()['prefix'];
+		if($prefix === ''){
+			$_SESSION = array();
+			return true;
+		}
+		foreach(array_keys($_SESSION) as $k){
+			if(strpos($k, $prefix) === 0){unset($_SESSION[$k]);}
+		}
+		if(isset($_SESSION['__flash']) && is_array($_SESSION['__flash'])){
+			foreach(array_keys($_SESSION['__flash']) as $k){
+				if(strpos($k, $prefix) === 0){unset($_SESSION['__flash'][$k]);}
+			}
+		}
 		return true;
 	}
 

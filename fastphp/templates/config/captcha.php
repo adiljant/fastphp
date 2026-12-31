@@ -1,6 +1,6 @@
 <?php
 /**
- * 图形验证码（FastPHP\tools\Captcha 的默认值）
+ * 图形验证码（fast\tools\Captcha 的默认值）
  *
  * 构造时传数组只覆盖对应键，其余读这里。
  */

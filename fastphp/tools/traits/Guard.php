@@ -37,11 +37,16 @@ trait Guard {
 		$method = defined('FP_M') ? FP_M : 'index';
 		$rule   = null;
 		if(is_array($this->authRules)){
-			if(array_key_exists($method, $this->authRules)){
-				$rule = $this->authRules[$method];
-			}elseif(array_key_exists('*', $this->authRules)){
-				$rule = $this->authRules['*'];
-			}elseif(isset($this->authRules[0])){
+			$lowerMethod = strtolower($method);
+			$lowerRules  = array();
+			foreach($this->authRules as $rk => $rv){
+				$lowerRules[is_string($rk) ? strtolower($rk) : $rk] = $rv;
+			}
+			if(array_key_exists($lowerMethod, $lowerRules)){
+				$rule = $lowerRules[$lowerMethod];
+			}elseif(array_key_exists('*', $lowerRules)){
+				$rule = $lowerRules['*'];
+			}elseif(isset($lowerRules[0])){
 				$rule = $this->authRules;
 			}
 		}else{

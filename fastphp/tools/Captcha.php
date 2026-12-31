@@ -178,31 +178,34 @@ class Captcha{
 		$data = array('code' => strtolower($this->code), 'time' => time());
 		self::$cache[$this->session] = $data;
 		// CLI / 未开启 session 的环境只用静态缓存，不碰 session
+		$wasActive = (session_status() === PHP_SESSION_ACTIVE);
 		$this->sessionOpen();
 		if(isset($_SESSION)){$_SESSION[$this->session] = $data;}
-		if(session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
+		if(!$wasActive && session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
 		return $this;
 	}
 
 	/** 销毁已保存的验证码 */
 	public function clear(){
 		unset(self::$cache[$this->session]);
+		$wasActive = (session_status() === PHP_SESSION_ACTIVE);
 		$this->sessionOpen();
 		if(isset($_SESSION)){unset($_SESSION[$this->session]);}
-		if(session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
+		if(!$wasActive && session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
 		return $this;
 	}
 
 	/** 读取已保存的答案，过期或不存在返回空串 */
 	public function stored(){
 		$data = null;
+		$wasActive = (session_status() === PHP_SESSION_ACTIVE);
 		$this->sessionOpen();
 		if(isset($_SESSION) && isset($_SESSION[$this->session])){
 			$data = $_SESSION[$this->session];
 		}elseif(isset(self::$cache[$this->session])){
 			$data = self::$cache[$this->session];
 		}
-		if(session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
+		if(!$wasActive && session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
 		if(!is_array($data) || !isset($data['code'])){return '';}
 		if($this->ttl > 0 && isset($data['time']) && time() - (int)$data['time'] > $this->ttl){
 			$this->clear();

@@ -240,7 +240,8 @@ class Upload{
 		$base = preg_replace('/[^\p{L}\p{N}_\-]+/u', '_', $base);
 		$base = trim($base, '_-');
 		if($base === ''){$base = date('YmdHis');}
-		return mb_substr($base, 0, 80, 'UTF-8').'.'.$ext;
+		$short = function_exists('mb_substr') ? mb_substr($base, 0, 80, 'UTF-8') : substr($base, 0, 80);
+		return $short.'.'.$ext;
 	}
 
 	private function mime($path){

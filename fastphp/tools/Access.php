@@ -304,10 +304,20 @@ class Access {
 		$once  = is_null($once) ? (bool)$this->conf['tokenOnce'] : (bool)$once;
 		$key   = $this->tokenKey($action);
 		$store = $this->readTokenStore();
-		$expect= isset($store[$key]) ? (string)$store[$key]['v'] : null;
+		$item  = isset($store[$key]) ? $store[$key] : null;
+		$now   = time();
+		if(!is_array($item) || !isset($item['v'], $item['e']) || (int)$item['e'] <= $now){
+			if(isset($store[$key])){
+				unset($store[$key]);
+				$this->sessionSet('__fp_token', $store);
+			}
+			$this->deny('表单已过期，请刷新页面重试', 403);
+			return false;
+		}
+		$expect= (string)$item['v'];
 		$given = $this->tokenFromRequest();
 
-		if(is_null($expect) || $given === '' || !hash_equals($expect, $given)){
+		if($given === '' || !hash_equals($expect, $given)){
 			$this->deny('表单已过期，请刷新页面重试', 403);
 			return false;
 		}
@@ -546,12 +556,14 @@ class Access {
 			$root = isset($_SERVER['SCRIPT_FILENAME']) ? dirname($_SERVER['SCRIPT_FILENAME']) : getcwd();
 			$dir  = rtrim($root, '\\/').DIRECTORY_SEPARATOR.$dir;
 		}
-		if(!is_dir($dir)){@mkdir($dir, 0777, true);}
-		if(!is_dir($dir) || !is_writable($dir)){
-			$dir = rtrim(sys_get_temp_dir(), '\\/').DIRECTORY_SEPARATOR.'fp_sessions';
-			if(!is_dir($dir)){@mkdir($dir, 0777, true);}
+		if(!defined('FP_SESSION_TYPE') || FP_SESSION_TYPE === 'file'){
+			if(!is_dir($dir)){@mkdir($dir, 0750, true);}
+			if(!is_dir($dir) || !is_writable($dir)){
+				$dir = rtrim(sys_get_temp_dir(), '\\/').DIRECTORY_SEPARATOR.'fp_sessions';
+				if(!is_dir($dir)){@mkdir($dir, 0700, true);}
+			}
+			if(is_dir($dir) && is_writable($dir)){@session_save_path($dir);}
 		}
-		if(is_dir($dir) && is_writable($dir)){@session_save_path($dir);}
 		// 与 start_session() 共用同一份 cookie 安全属性（HttpOnly / SameSite / Secure）
 		if(function_exists('fp_session_cookie_params')){fp_session_cookie_params();}
 		@session_start();
@@ -572,7 +584,8 @@ class Access {
 
 	protected function sessionSet($key, $value){
 		$this->ensureSession();
-		if(session_status() !== PHP_SESSION_ACTIVE){
+		$wasActive = (session_status() === PHP_SESSION_ACTIVE);
+		if(!$wasActive){
 			if(headers_sent()){
 				if(is_null($value)){unset($_SESSION[$key]);}else{$_SESSION[$key] = $value;}
 				return $this;
@@ -581,7 +594,7 @@ class Access {
 			@session_start();
 		}
 		if(is_null($value)){unset($_SESSION[$key]);}else{$_SESSION[$key] = $value;}
-		@session_write_close();
+		if(!$wasActive && session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
 		return $this;
 	}
 

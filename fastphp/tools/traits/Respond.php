@@ -20,8 +20,10 @@ trait Respond {
 	// 获取数据列表
 
 	protected function dataList($everyPagerNum = 20, $fields = '*'){
-		if($this->order == null){$this->order = $this->tableKey.' desc';}
-		$arr = $this->db->page($everyPagerNum)->order($this->order)->select($fields);
+		if($this->order === null && !empty($this->tableKey)){$this->order = $this->tableKey.' desc';}
+		$q = $this->db->page($everyPagerNum);
+		if(!empty($this->order)){$q = $q->order($this->order);}
+		$arr = $q->select($fields);
 		$this->pager = $arr[1];
 		return $arr[0];
 	}
@@ -142,7 +144,7 @@ trait Respond {
 	protected function renderResult($status, $msg, $data, $url, $code){
 		// 跳转地址先过白名单，再进 JSON / 模板 / 兜底页
 		if(!is_null($url)){$url = $this->safeRedirectUrl($url);}
-		if(!headers_sent()){http_response_code($status === 0 ? 200 : (int)$code);}
+		if(!headers_sent()){http_response_code((int)$code > 0 ? (int)$code : 200);}
 		$payload = array('code' => $status, 'msg' => $msg, 'data' => $data);
 		if(!is_null($url)){$payload['url'] = $url;}
 		if($this->wantsJson()){

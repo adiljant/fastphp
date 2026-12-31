@@ -142,7 +142,7 @@ class FileCacher {
 		}
 		$raw = base64_decode($cacheData['payload'], true);
 		if($raw === false){return false;}
-		$val = @unserialize($raw);
+		$val = @unserialize($raw, array('allowed_classes' => false));
 		return $val === false ? false : $val;
 	}
 
@@ -151,7 +151,7 @@ class FileCacher {
 		if($cacheFile === false){return false;}
 		$payload = base64_encode(serialize($data));
 		$sig     = hash_hmac('sha256', $payload, $this->secret());
-		$content = '<?php if(!defined("FP_PATH")){exit;} return array('
+		$content = '<?php if(!defined("FP_PATH") && !defined("FP_CACHE_DIR")){exit;} return array('
 			.'"expire" => '.(int)(time() + (int)$expire).','
 			.'"payload" => "'.$payload.'",'
 			.'"sig" => "'.$sig.'"'

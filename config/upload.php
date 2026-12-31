@@ -1,6 +1,6 @@
 <?php
 /**
- * 文件上传（FastPHP\tools\Upload 的默认值）
+ * 文件上传（fast\tools\Upload 的默认值）
  *
  * savePath 相对项目根（Web 根 public/ 的上一级），写绝对路径也认；urlPath 是对外访问前缀（Web 根下的相对地址）。
  */

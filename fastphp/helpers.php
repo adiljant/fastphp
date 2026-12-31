@@ -18,7 +18,7 @@ function init_config(){
 	$confDir = $root.FP_DS.'config';
 	$tplDir  = FP_IN.'templates'.FP_DS.'config';
 	if(!is_dir($confDir) && is_dir($tplDir)){
-		mkdir($confDir, 0777, true);
+		mkdir($confDir, 0750, true);
 		foreach(glob($tplDir.FP_DS.'*.php') as $file){
 			$target = $confDir.FP_DS.basename($file);
 			if(!is_file($target)){copy($file, $target);}
@@ -841,7 +841,7 @@ function lang($key){
 	if(is_null($Lang)){
 		// 语言名只能由字母组成（安全修复：cookie 可控，直接拼路径存在任意文件包含漏洞）
 		$langName = empty($_COOKIE['fastphp_lang']) ? 'zh' : $_COOKIE['fastphp_lang'];
-		if(!is_string($langName) || !preg_match('/^[A-Za-z]{2,8}$/', $langName)){$langName = 'zh';}
+		if(!is_string($langName) || !preg_match('/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{2,8})?$/', $langName)){$langName = 'zh';}
 		// 公共语言包先读，应用语言包后读：同键时应用覆盖公共
 		$files = array();
 		if(defined('FP_COMMON')){$files[] = FP_COMMON.'/'.FP_LANG_PACKAGE.'/'.$langName.'.php';}

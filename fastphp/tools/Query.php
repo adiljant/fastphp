@@ -484,7 +484,7 @@ class Query {
 		return $this;
 	}
 
-	public function offset($n){$this->offsetN = (int)$n; return $this;}
+	public function offset($n){$this->offsetN = max(0, (int)$n); return $this;}
 
 	public function lock($mode = 'FOR UPDATE'){$this->lock = $this->assertSafe($mode); return $this;}
 
