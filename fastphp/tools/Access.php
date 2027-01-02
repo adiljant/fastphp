@@ -88,7 +88,7 @@ class Access {
 	public function user(){
 		if(!is_null($this->user)){return $this->user;}
 		$this->ensureSession();
-		$user = isset($_SESSION[$this->conf['session']]) ? $_SESSION[$this->conf['session']] : null;
+		$user = \fast\Session::getRaw($this->conf['session'], null);
 		if(is_array($user) && empty($user)){$user = null;}
 		$this->user = $user;
 		return $this->user;
@@ -109,10 +109,7 @@ class Access {
 	 */
 	public function login(array $user){
 		$this->ensureSession();
-		// ensureSession() 结尾会 session_write_close()，此处必须重新打开会话，
-		// 否则 session_status() 恒为 NONE，session_regenerate_id() 一次都不会执行。
-		$this->reopenSession();
-		if(session_status() === PHP_SESSION_ACTIVE){@session_regenerate_id(true);}
+		\fast\Session::regenerate(true);
 		$this->sessionSet($this->conf['session'], $user);
 		$this->user   = $user;
 		$this->loaded = false;
@@ -125,16 +122,7 @@ class Access {
 	 */
 	public function logout(){
 		$this->ensureSession();
-		$this->reopenSession();
-		$_SESSION = array();
-		if(session_status() === PHP_SESSION_ACTIVE){
-			// 清掉会话 cookie，再销毁服务端数据
-			if(!headers_sent() && ini_get('session.use_cookies')){
-				$p = session_get_cookie_params();
-				@setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
-			}
-			@session_destroy();
-		}
+		\fast\Session::destroy();
 		$this->sessionReady = false;
 		$this->user   = null;
 		$this->loaded = false;
@@ -546,61 +534,31 @@ class Access {
 	/* ---------- session ---------- */
 
 	protected function ensureSession(){
-		if($this->sessionReady){return;}
-		if(session_status() === PHP_SESSION_ACTIVE){$this->sessionReady = true; return;}
-		if(headers_sent()){$this->sessionReady = true; return;}
-
-		$dir = defined('FP_SESSION_DIR') ? FP_SESSION_DIR : (defined('FP_ROOT') ? FP_ROOT.FP_DS.'storage'.FP_DS.'sessions' : './sessions');
-		// 相对路径按入口文件所在目录解析，避免受 php-cgi 工作目录影响
-		if(!preg_match('/^([A-Za-z]:[\\\\\/]|[\\\\\/])/', $dir)){
-			$root = isset($_SERVER['SCRIPT_FILENAME']) ? dirname($_SERVER['SCRIPT_FILENAME']) : getcwd();
-			$dir  = rtrim($root, '\\/').DIRECTORY_SEPARATOR.$dir;
+		if(!class_exists('fast\\Session') && is_file(dirname(__DIR__).'/Session.php')){
+			require_once dirname(__DIR__).'/Session.php';
 		}
-		if(!defined('FP_SESSION_TYPE') || FP_SESSION_TYPE === 'file'){
-			if(!is_dir($dir)){@mkdir($dir, 0750, true);}
-			if(!is_dir($dir) || !is_writable($dir)){
-				$dir = rtrim(sys_get_temp_dir(), '\\/').DIRECTORY_SEPARATOR.'fp_sessions';
-				if(!is_dir($dir)){@mkdir($dir, 0700, true);}
-			}
-			if(is_dir($dir) && is_writable($dir)){@session_save_path($dir);}
-		}
-		// 与 start_session() 共用同一份 cookie 安全属性（HttpOnly / SameSite / Secure）
-		if(function_exists('fp_session_cookie_params')){fp_session_cookie_params();}
-		@session_start();
-		@session_write_close();
+		if($this->sessionReady && \fast\Session::started()){return;}
+		\fast\Session::start();
 		$this->sessionReady = true;
 	}
 
-	/**
-	 * 重新打开会话到 ACTIVE 状态（ensureSession() / sessionSet() 都会把会话关掉，
-	 * 需要 session_regenerate_id() / session_destroy() 时必须先调它）
-	 */
 	protected function reopenSession(){
-		if(session_status() === PHP_SESSION_ACTIVE){return true;}
-		if(headers_sent()){return false;}
-		if(function_exists('fp_session_cookie_params')){fp_session_cookie_params();}
-		return @session_start();
+		return \fast\Session::start();
 	}
 
 	protected function sessionSet($key, $value){
 		$this->ensureSession();
-		$wasActive = (session_status() === PHP_SESSION_ACTIVE);
-		if(!$wasActive){
-			if(headers_sent()){
-				if(is_null($value)){unset($_SESSION[$key]);}else{$_SESSION[$key] = $value;}
-				return $this;
-			}
-			if(function_exists('fp_session_cookie_params')){fp_session_cookie_params();}
-			@session_start();
+		if(is_null($value)){
+			\fast\Session::deleteRaw($key);
+		}else{
+			\fast\Session::setRaw($key, $value);
 		}
-		if(is_null($value)){unset($_SESSION[$key]);}else{$_SESSION[$key] = $value;}
-		if(!$wasActive && session_status() === PHP_SESSION_ACTIVE){@session_write_close();}
 		return $this;
 	}
 
 	protected function readTokenStore(){
 		$this->ensureSession();
-		$store = isset($_SESSION['__fp_token']) ? $_SESSION['__fp_token'] : array();
+		$store = \fast\Session::getRaw('__fp_token', array());
 		return is_array($store) ? $store : array();
 	}
 

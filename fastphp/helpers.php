@@ -175,19 +175,14 @@ function validate($rules = array(), $messages = array()){
  */
 function token($name = '__token__'){
 	$name = ($name === '' || is_null($name)) ? '__token__' : $name;
-	// 启动会话，加载已有令牌
-	if(session_status() !== PHP_SESSION_ACTIVE && !headers_sent()){
-		if(function_exists('start_session')){@start_session(true);}
-		else{@session_start();}
-	}
-	$value = isset($_SESSION[$name]) ? $_SESSION[$name] : '';
+	$value = \fast\Session::getRaw($name, '');
 	if(empty($value)){
 		try{
 			$value = bin2hex(random_bytes(16));
 		}catch(\Exception $e){
 			$value = bin2hex(hash('sha256', uniqid('', true).microtime(true).mt_rand(), true));
 		}
-		$_SESSION[$name] = $value;
+		\fast\Session::setRaw($name, $value);
 	}
 	return $value;
 }
@@ -669,41 +664,25 @@ function fp_session_cookie_params(){
  *   需要继续读写 $_SESSION 的调用方（如 fast\Session、Access）应传 true。
  */
 function start_session($keepOpen = false){
-	fp_session_cookie_params();
-	switch(FP_SESSION_TYPE){
-		case 'file' :
-			if(!is_dir(FP_SESSION_DIR)){mkdir(FP_SESSION_DIR, 0755, true);}
-			session_save_path(FP_SESSION_DIR);
-		break;
-		case 'memcache' :
-			ini_set("session.save_handler", "memcache");
-			ini_set("session.save_path", FP_SESSION_HOST);
-		break;
-		case 'redis':
-			ini_set("session.save_handler", "redis");
-			ini_set("session.save_path", FP_SESSION_HOST);
-		break;
-		default:
-			if(!is_dir(FP_SESSION_DIR)){mkdir(FP_SESSION_DIR, 0755, true);}
-			session_save_path(FP_SESSION_DIR);
-	}
-	session_start();
-	if(!$keepOpen){session_write_close();}
+	\fast\Session::start();
+	// keepOpen 参数保留以兼容历史调用，自建 Session Store 在内存态保持可读写并在 shutdown 自动落盘
+	return true;
 }
 
 /**
  * 设置 session
  * @param $name session 名称
- * @param $val  对应的值
+ * @param $val  session 值
  */
 function set_session($name, $val){
-	if(session_status() !== PHP_SESSION_ACTIVE){fp_session_cookie_params(); session_start();}
-	if(is_array($val)){
-		foreach($val as $k => $v){$_SESSION[$k] = $v;}
+	if(is_array($name)){
+		foreach($name as $k => $v){\fast\Session::setRaw($k, $v);}
+	}elseif(is_array($val) && $name === ''){
+		foreach($val as $k => $v){\fast\Session::setRaw($k, $v);}
 	}else{
-		$_SESSION[$name] = $val;
+		\fast\Session::setRaw($name, $val);
 	}
-	session_write_close();
+	return true;
 }
 
 /**
@@ -711,18 +690,7 @@ function set_session($name, $val){
  * @param $name session 名称
  */
 function get_session($name){
-	// 与 set_session() 对齐：会话未启动时先按同一套 cookie 参数启动，读完立即关闭，
-	// 否则在 FP_SESSION_START=false 的请求里永远返回 null（2.7.2 M-12 / L-1）
-	$started = false;
-	if(session_status() !== PHP_SESSION_ACTIVE){
-		if(headers_sent()){return isset($_SESSION[$name]) ? $_SESSION[$name] : null;}
-		fp_session_cookie_params();
-		session_start();
-		$started = true;
-	}
-	$value = isset($_SESSION[$name]) ? $_SESSION[$name] : null;
-	if($started){session_write_close();}
-	return $value;
+	return \fast\Session::getRaw($name, null);
 }
 
 /**
@@ -730,15 +698,12 @@ function get_session($name){
  * @param $name session 名称
  */
 function remove_session($name){
-	if(session_status() !== PHP_SESSION_ACTIVE){fp_session_cookie_params(); session_start();}
 	if(is_array($name)){
-		foreach($name as $k){
-			if(isset($_SESSION[$k])){unset($_SESSION[$k]);}
-		}
+		foreach($name as $k){\fast\Session::deleteRaw($k);}
 	}else{
-		if(isset($_SESSION[$name])){unset($_SESSION[$name]);}
+		\fast\Session::deleteRaw($name);
 	}
-	session_write_close();
+	return true;
 }
 
 /**

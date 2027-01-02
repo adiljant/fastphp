@@ -656,19 +656,14 @@ class Validate {
 			}
 		}
 
-		if(session_status() !== PHP_SESSION_ACTIVE && !headers_sent() && function_exists('start_session')){
-			try{@start_session();}catch(\Throwable $e){}
-		}
-		if(!isset($_SESSION) || !is_array($_SESSION) || !isset($_SESSION[$key]) || !is_array($_SESSION[$key])){return false;}
-
-		$stored = $_SESSION[$key];
-		if(!isset($stored['code'])){return false;}
+		$stored = class_exists('fast\\Session') ? \fast\Session::getRaw($key, null) : null;
+		if(!is_array($stored) || !isset($stored['code'])){return false;}
 
 		if(!empty($stored['time']) && function_exists('config')){
 			$conf = config('captcha');
 			$ttl  = (is_array($conf) && isset($conf['ttl'])) ? (int)$conf['ttl'] : 300;
 			if($ttl > 0 && time() - (int)$stored['time'] > $ttl){
-				unset($_SESSION[$key]);
+				\fast\Session::deleteRaw($key);
 				return false;
 			}
 		}
@@ -676,7 +671,7 @@ class Validate {
 		$ok = function_exists('hash_equals')
 			? hash_equals((string)$stored['code'], $input)
 			: ((string)$stored['code'] === $input);
-		if($ok){unset($_SESSION[$key]);}
+		if($ok){\fast\Session::deleteRaw($key);}
 		return $ok;
 	}
 
@@ -685,23 +680,12 @@ class Validate {
 	 */
 	protected function checkToken($value, $param){
 		$key = $param !== '' ? $param : '__token__';
-		if(session_status() !== PHP_SESSION_ACTIVE && !headers_sent()){
-			if(function_exists('start_session')){
-				@start_session();
-			}else{
-				@session_start();
-			}
-		}
-		if(isset($_SESSION) && is_array($_SESSION) && isset($_SESSION[$key])){
-			$stored = $_SESSION[$key];
+		if(!class_exists('fast\\Session') && is_file(dirname(__DIR__).'/Session.php')){require_once dirname(__DIR__).'/Session.php';}
+		if(class_exists('fast\\Session')){
+			$stored = \fast\Session::getRaw($key, null);
 		}elseif(function_exists('get_session')){
 			$stored = get_session($key);
-		}elseif(function_exists('getSession')){
-			$stored = getSession($key);
 		}else{
-			// 拿不到会话就无法校验令牌：fail-closed。
-			// 原来这里 return true 放行，Web 场景下若 session 因 header 已输出而无法启动，
-			// CSRF 校验会被静默绕过。
 			return false;
 		}
 		if(empty($stored) || empty($value)){return false;}
