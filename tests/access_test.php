@@ -10,7 +10,7 @@ require $base.FP_DS.'tools'.FP_DS.'Access.php';
 
 use fast\tools\Access;
 
-$_SESSION = array();
+if(class_exists('fast\\Session')){\fast\Session::reset();}
 
 $pass = 0; $fail = 0;
 function ok($title, $cond, $extra = ''){
@@ -89,7 +89,8 @@ ok('空权限串 = 无权限', $c->rights() === array());
 $d = new Access(array('groups' => array('user' => array('post.add')), 'throw' => true));
 $d->login(array('uid' => 7, 'group' => 'user'));
 ok('login 后 isLogin', $d->isLogin() === true);
-ok('login 写入 session', isset($_SESSION['user']) && (int)$_SESSION['user']['uid'] === 7);
+$sessUser = \fast\Session::getRaw('user');
+ok('login 写入 session', is_array($sessUser) && (int)$sessUser['uid'] === 7);
 $d->logout();
 ok('logout 后未登录', $d->isLogin() === false);
 

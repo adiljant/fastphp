@@ -34,7 +34,7 @@ t('Session delete', \fast\Session::has('uid') === false);
 \fast\Session::clear();
 t('Session clear', \fast\Session::all() === array());
 
-$cookie = session_get_cookie_params();
+$cookie = \fast\Session::cookieParams();
 t('Session cookie HttpOnly', !empty($cookie['httponly']));
 t('Session cookie SameSite=Lax', isset($cookie['samesite']) && $cookie['samesite'] === 'Lax');
 t('Session cookie path=/', isset($cookie['path']) && $cookie['path'] === '/');

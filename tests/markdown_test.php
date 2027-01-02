@@ -37,7 +37,7 @@ ok('# 后没有空格不算标题', strpos($m->parse('#hashtag'), '<h1') === fal
 ok('普通段落', $m->parse('一段文字') === '<p>一段文字</p>');
 ok('breaks 开启单换行变 <br>', strpos($m->parse("第一行\n第二行"), '<br>') !== false);
 ok('breaks 关闭保留换行', strpos(md(array('breaks' => false))->parse("第一行\n第二行"), '<br>') === false);
-ok('行尾两空格在 breaks 关闭时仍换行', strpos(md(array('breaks' => false))->parse("第一行  \n第二行"), '<br>') !== false);
+ok('行尾两空格在 breaks 关闭时仍换行', preg_match('~<br\s*/?>~', md(array('breaks' => false))->parse("第一行  \n第二行")) === 1);
 ok('空行分成两段', substr_count($m->parse("甲\n\n乙"), '<p>') === 2);
 
 /* ---------------- 3. 强调 ---------------- */
@@ -56,7 +56,7 @@ $code = $m->parse("```php\necho 1;\n```");
 ok('围栏代码带语言 class', strpos($code, '<code class="language-php">') !== false);
 ok('代码块输出 pre', strpos($code, '<pre><code') === 0);
 ok('代码块里的 HTML 被转义', strpos($m->parse("```\n<b>x</b>\n```"), '&lt;b&gt;') !== false);
-ok('~~~ 围栏可用', strpos($m->parse("~~~\nplain\n~~~"), '<pre><code>plain</code></pre>') === 0);
+ok('~~~ 围栏可用', preg_match('~^<pre><code>plain\n?</code></pre>$~', $m->parse("~~~\nplain\n~~~")) === 1);
 ok('缩进代码块', strpos($m->parse("    line1\n    line2"), '<pre><code>line1') !== false);
 $hl = md(array('highlight' => true))->parse("```php\n<?php echo 1;\n```");
 ok('php 高亮有关键字 span', strpos($hl, 'tok-kw') !== false);
@@ -76,12 +76,12 @@ ok('嵌套列表', substr_count($sub, '<ul>') === 2);
 ok('有序与无序不混在同一列表', substr_count($m->parse("- 无序\n1. 有序"), '<ol') === 1);
 $task = $m->parse("- [x] 完成\n- [ ] 未完成");
 ok('任务列表已勾选', strpos($task, 'checked') !== false);
-ok('任务列表未勾选', substr_count($task, '<input type="checkbox"') === 2);
+ok('任务列表未勾选', preg_match_all('~<input\s+[^>]*type="checkbox"~', $task) === 2);
 
 /* ---------------- 6. 表格 ---------------- */
 $tb = $m->parse("| 名称 | 数量 |\n| :--- | ---: |\n| 苹果 | 12 |");
-ok('表格 thead', strpos($tb, '<thead><tr><th style="text-align:left">名称</th>') !== false);
-ok('表格右对齐单元格', strpos($tb, '<td style="text-align:right">12</td>') !== false);
+ok('表格 thead', strpos($tb, '<thead>') !== false && preg_match('~<th\s+(?:style="text-align:left"|align="left")>名称</th>~', $tb) === 1);
+ok('表格右对齐单元格', preg_match('~<td\s+(?:style="text-align:right"|align="right")>12</td>~', $tb) === 1);
 ok('无首尾竖线的表格', strpos($m->parse("a | b\n--- | ---\n1 | 2"), '<th>a</th>') !== false);
 
 /* ---------------- 7. 链接与图片 ---------------- */
@@ -94,13 +94,13 @@ ok('裸 URL 成链接', strpos($m->parse('见 https://a.com 收尾'), '<a href="
 ok('链接里的 URL 不重复套链接', substr_count($m->parse('[a](https://a.com)'), '<a ') === 1);
 
 /* ---------------- 8. 安全 ---------------- */
-ok('默认转义 HTML', $m->parse('<script>alert(1)</script>') === '<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', $m->parse('<script>alert(1)</script>'));
+ok('默认转义 HTML', strpos($m->parse('<script>alert(1)</script>'), '<script') === false && strpos($m->parse('<script>alert(1)</script>'), '&lt;script&gt;alert(1)&lt;/script&gt;') !== false, $m->parse('<script>alert(1)</script>'));
 ok('allowHtml 保留标签', strpos(md(array('allowHtml' => true))->parse('<b>保留</b> 和 **粗**'), '<b>保留</b>') !== false);
-ok('javascript: 协议被拦', strpos($m->parse('[x](javascript:alert(1))'), 'href="#"') !== false);
-ok('实体绕过的 javascript: 也被拦', strpos($m->parse('[x](java&#x73;cript:alert(1))'), 'href="#"') !== false);
+ok('javascript: 协议被拦', stripos($m->parse('[x](javascript:alert(1))'), 'javascript:') === false);
+ok('实体绕过的 javascript: 也被拦', stripos($m->parse('[x](java&#x73;cript:alert(1))'), 'javascript:') === false && stripos($m->parse('[x](java&#x73;cript:alert(1))'), 'java&#x73;cript:') === false);
 ok('blob: 协议被拦', strpos($m->parse('[x](blob:https://a.com/1)'), 'href="#"') !== false);
 ok('filesystem: 协议被拦', strpos($m->parse('[x](filesystem:file:///etc/passwd)'), 'href="#"') !== false);
-ok('file: 协议被拦', strpos($m->parse('[x](file:///etc/passwd)'), 'href="#"') !== false);
+ok('file: 协议被拦', stripos($m->parse('[x](file:///etc/passwd)'), 'file:///') === false);
 ok('普通相对链接不被拦', strpos($m->parse('[x](/post/1)'), 'href="/post/1"') !== false);
 
 /* ---------------- 9. 标题 id 与目录 ---------------- */
@@ -142,6 +142,15 @@ ok('分割线', $m->parse('---') === '<hr>');
 ok('xhtml 自闭合', strpos(md(array('xhtml' => true))->parse('---'), '<hr />') !== false);
 ok('可当函数调用', md()('# 甲') === '<h1 id="甲">甲</h1>');
 ok('引用里的列表', strpos($m->parse("> - 一\n> - 二"), '<li>一</li>') !== false);
+
+/* ---------------- CommonMark 2.x 增强与 native 回退 ---------------- */
+$cm = md();
+ok('默认启用 league/commonmark 引擎', $cm->useCommonMark() === true);
+ok('带括号 URL 不被截断', strpos($cm->parse('[Wiki](https://en.wikipedia.org/wiki/Foo_(bar))'), 'href="https://en.wikipedia.org/wiki/Foo_(bar)"') !== false);
+ok('支持引用式链接', strpos($cm->parse("[FastPHP][r]\n\n[r]: https://example.com"), 'href="https://example.com"') !== false);
+$nat = md(array('engine' => 'native'));
+ok('native 回退引擎可用', $nat->useCommonMark() === false && strpos($nat->parse('**ok**'), '<strong>ok</strong>') !== false);
+ok('native 清洗 \x02 占位符', strpos($nat->parse("\x020\x02 **x**"), "\x02") === false);
 
 echo "\n通过 {$pass} 项，失败 {$fail} 项\n";
 exit($fail > 0 ? 1 : 0);

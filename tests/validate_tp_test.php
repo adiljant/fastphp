@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/fastphp/Session.php';
 /**
  * 验证器测试（对齐 ThinkPHP 的验证器特性）
  * 运行：php tests\validate_tp_test.php
@@ -190,12 +191,12 @@ $v2 = new Validate(array('n' => 'even'));
 ok('extend 自定义错误文案', $v2->check(array('n' => 5)) === false && $v2->getError() === 'n 必须是偶数');
 
 /* ---------------- 8. 表单令牌 ---------------- */
-$_SESSION = array('__token__' => 'abc123');
+\fast\Session::setRaw('__token__', 'abc123');
 $v = new Validate(array('__token__' => 'require|token'));
 ok('令牌一致通过', $v->check(array('__token__' => 'abc123')) === true);
 ok('令牌不一致被拦', (new Validate(array('__token__' => 'token')))->check(array('__token__' => 'xxx')) === false);
 ok('令牌缺失被拦', (new Validate(array('__token__' => 'token')))->check(array()) === false);
-$_SESSION = array();
+\fast\Session::clear();
 
 /* ---------------- 9. 对象数据 ---------------- */
 $v = new Validate(array('name' => 'require'));

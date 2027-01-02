@@ -106,7 +106,7 @@ define("FP_AUTO_DISPLAY", FALSE);
 define("FP_SESSION_START", FALSE);
 include "'.$baseChild.'/FastPHP.php";
 start_session();
-$p = session_get_cookie_params();
+$p = \fast\Session::cookieParams();
 echo json_encode(array(
 	"httponly" => !empty($p["httponly"]),
 	"samesite" => strtolower(isset($p["samesite"]) ? $p["samesite"] : "")
