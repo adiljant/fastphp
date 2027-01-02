@@ -8,11 +8,6 @@
 if (defined('FP_COMMONMARK_AUTOLOADED')) { return; }
 define('FP_COMMONMARK_AUTOLOADED', true);
 
-if (!function_exists('trigger_deprecation')) {
-    require_once __DIR__ . '/symfony/deprecation-contracts/function.php';
-}
-require_once __DIR__ . '/symfony/polyfill-php80/bootstrap.php';
-
 spl_autoload_register(static function ($class) {
     $base = __DIR__ . '/';
     static $prefixes = array(
@@ -97,3 +92,8 @@ spl_autoload_register(static function ($class) {
         if (is_file($file)) { require_once $file; }
     }
 });
+
+if (!function_exists('trigger_deprecation')) {
+    require_once __DIR__ . '/symfony/deprecation-contracts/function.php';
+}
+require_once __DIR__ . '/symfony/polyfill-php80/bootstrap.php';

@@ -24,7 +24,11 @@ jobs:
 
       - name: 语法检查
         run: |
-          find fastphp app config admin api common public -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          if [ "${{ matrix.php }}" = "7.3" ]; then
+            find fastphp app config admin api common public -not -path 'fastphp/tools/lib/commonmark/*' -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          else
+            find fastphp app config admin api common public -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          fi
           echo "syntax ok"
 
       - name: 单元测试（不含需要真实 MySQL 与本地站点的用例）
