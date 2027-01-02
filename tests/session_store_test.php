@@ -304,7 +304,8 @@ try {
 	file_put_contents($workerFile, $workerCode);
 	$procs = array();
 	for($p = 0; $p < 20; $p++){
-		$procs[] = proc_open(array('php', $workerFile), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes[$p]);
+		$cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($workerFile);
+		$procs[] = proc_open($cmd, array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes[$p]);
 	}
 	$concErrors = 0;
 	for($p = 0; $p < 20; $p++){

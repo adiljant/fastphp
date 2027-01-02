@@ -145,9 +145,13 @@ ok('引用里的列表', strpos($m->parse("> - 一\n> - 二"), '<li>一</li>') !
 
 /* ---------------- CommonMark 2.x 增强与 native 回退 ---------------- */
 $cm = md();
-ok('默认启用 league/commonmark 引擎', $cm->useCommonMark() === true);
-ok('带括号 URL 不被截断', strpos($cm->parse('[Wiki](https://en.wikipedia.org/wiki/Foo_(bar))'), 'href="https://en.wikipedia.org/wiki/Foo_(bar)"') !== false);
-ok('支持引用式链接', strpos($cm->parse("[FastPHP][r]\n\n[r]: https://example.com"), 'href="https://example.com"') !== false);
+if(PHP_VERSION_ID >= 70400 && extension_loaded('mbstring')){
+	ok('默认启用 league/commonmark 引擎', $cm->useCommonMark() === true);
+	ok('带括号 URL 不被截断', strpos($cm->parse('[Wiki](https://en.wikipedia.org/wiki/Foo_(bar))'), 'href="https://en.wikipedia.org/wiki/Foo_(bar)"') !== false);
+	ok('支持引用式链接', strpos($cm->parse("[FastPHP][r]\n\n[r]: https://example.com"), 'href="https://example.com"') !== false);
+}else{
+	ok('PHP < 7.4 自动回退 native 引擎', $cm->useCommonMark() === false);
+}
 $nat = md(array('engine' => 'native'));
 ok('native 回退引擎可用', $nat->useCommonMark() === false && strpos($nat->parse('**ok**'), '<strong>ok</strong>') !== false);
 ok('native 清洗 \x02 占位符', strpos($nat->parse("\x020\x02 **x**"), "\x02") === false);
