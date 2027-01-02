@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the league/commonmark package.
+ *
+ * (c) Colin O'Dell <colinodell@gmail.com>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace League\CommonMark\Extension\FrontMatter;
+
+use League\CommonMark\Extension\FrontMatter\Data\FrontMatterDataParserInterface;
+use League\CommonMark\Extension\FrontMatter\Exception\InvalidFrontMatterException;
+use League\CommonMark\Extension\FrontMatter\Input\MarkdownInputWithFrontMatter;
+use League\CommonMark\Parser\Cursor;
+
+final class FrontMatterParser implements FrontMatterParserInterface
+{
+    /** @psalm-readonly */
+    private FrontMatterDataParserInterface $frontMatterParser;
+
+    public function __construct(FrontMatterDataParserInterface $frontMatterParser)
+    {
+        $this->frontMatterParser = $frontMatterParser;
+    }
+
+    /**
+     * @throws InvalidFrontMatterException if the front matter cannot be parsed
+     */
+    public function parse(string $markdownContent): MarkdownInputWithFrontMatter
+    {
+        // Strip any leading UTF-8 BOM, as MarkdownInput does, so that it doesn't hide the front matter
+        if (\strncmp($markdownContent, "\xEF\xBB\xBF", 3) === 0) {
+            $markdownContent = \substr($markdownContent, 3);
+        }
+
+        $cursor = new Cursor($markdownContent);
+
+        // Locate the front matter
+        $frontMatter = self::findFrontMatter($markdownContent);
+        if ($frontMatter === null) {
+            return new MarkdownInputWithFrontMatter($markdownContent);
+        }
+
+        $cursor->advanceBy(\mb_strlen($frontMatter, 'UTF-8'));
+
+        // Trim the last line (ending ---s and newline, if any)
+        $frontMatter = \preg_replace('/---[ \t]*+\R?$/', '', $frontMatter);
+        if ($frontMatter === null) {
+            return new MarkdownInputWithFrontMatter($markdownContent);
+        }
+
+        // Parse the resulting YAML data
+        $data = $this->frontMatterParser->parse($frontMatter);
+
+        // Advance through any remaining newlines which separated the front matter from the Markdown text
+        $trailingNewlines = $cursor->matchInPlace('/\G\R+/');
+
+        // Calculate how many lines the Markdown is offset from the front matter by counting the number of newlines
+        // Don't forget to add 1 because we stripped one out when trimming the trailing delims
+        $lineOffset = \preg_match_all('/(?!\x85)\R/', $frontMatter . $trailingNewlines) + 1;
+
+        return new MarkdownInputWithFrontMatter($cursor->getRemainder(), $lineOffset, $data);
+    }
+
+    /**
+     * Returns the leading `---` block, including its closing `---` line, or null if there isn't one
+     *
+     * Matches exactly what /\A---[ \t]*\R(?:.*?\R)??---[ \t]*(?:\R|\z)/s would if \R excluded \x85 (see newlineLengthAt()),
+     * without the backtrack limit that regex hits at about 1MB. As in Jekyll, spaces and tabs may follow either `---`, and
+     * there may be nothing between the two.
+     */
+    private static function findFrontMatter(string $content): ?string
+    {
+        if (\strncmp($content, '---', 3) !== 0) {
+            return null;
+        }
+
+        $openingEnd    = 3 + \strspn($content, " \t", 3);
+        $openingLength = self::newlineLengthAt($content, $openingEnd);
+        $bodyStart     = $openingEnd + $openingLength;
+        if ($openingLength === 0 || $bodyStart >= \strlen($content)) {
+            return null;
+        }
+
+        for ($pos = \strpos($content, '---', $bodyStart); $pos !== false; $pos = \strpos($content, '---', $pos + 1)) {
+            // The closing `---` must start a line
+            if (self::newlineLengthAt($content, $pos - 1) === 0) {
+                continue;
+            }
+
+            $closingEnd     = $pos + 3 + \strspn($content, " \t", $pos + 3);
+            $closingNewline = self::newlineLengthAt($content, $closingEnd);
+            if ($closingNewline > 0 || $closingEnd === \strlen($content)) {
+                return \substr($content, 0, $closingEnd + $closingNewline);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns the length in bytes of the newline at the given offset (0 if none)
+     *
+     * Newlines are whatever PCRE's \R matches, except for \x85: in UTF-8 that's only ever part of a longer character,
+     * such as "Å" (C3 85) or "х" (D1 85)
+     */
+    private static function newlineLengthAt(string $content, int $offset): int
+    {
+        $char = $content[$offset] ?? '';
+        if ($char === "\r") {
+            return ($content[$offset + 1] ?? '') === "\n" ? 2 : 1;
+        }
+
+        return \in_array($char, ["\n", "\x0b", "\x0c"], true) ? 1 : 0;
+    }
+}

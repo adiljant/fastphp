@@ -37,7 +37,8 @@ class Markdown{
 		'toc'           => true,    // 是否收集标题供 toc() 使用
 		'autoLink'      => true,    // 裸 URL、<http://> 是否自动成链接
 		'highlight'     => false,   // 代码块是否做轻量着色（php/js/sql/python 等）
-		'xhtml'         => false    // 自闭合标签是否输出 <br />（老式 XHTML）
+		'xhtml'         => false,   // 自闭合标签是否输出 <br />（老式 XHTML）
+		'engine'        => 'auto'   // 解析引擎：auto（PHP>=7.4且有mbstring优先用 league/commonmark）| commonmark | native
 	);
 
 	/** 解析过程中收集的标题：level / id / text */
@@ -45,6 +46,9 @@ class Markdown{
 
 	/** 标题 slug 去重计数 */
 	private $slugCount = array();
+
+	/** @var array<string, object> 缓存 CommonMark 转换器实例 */
+	private static $cmConverters = array();
 
 	public function __construct($config = array()){
 		// 默认值来自 config/markdown.php（全局）与 <应用>/config/markdown.php（覆盖）
@@ -88,7 +92,82 @@ class Markdown{
 		$text = str_replace(array("\r\n", "\r"), "\n", (string)$text);
 		// 去掉 UTF-8 BOM，避免首个标题被当成正文
 		if(substr($text, 0, 3) === "\xEF\xBB\xBF"){$text = substr($text, 3);}
+		if($text === ''){return '';}
+		if($this->useCommonMark()){
+			return $this->parseCommonMark($text);
+		}
 		return trim($this->blocks($text));
+	}
+
+	/** 判断当前是否启用内置 league/commonmark 2.x 引擎 */
+	public function useCommonMark(){
+		$engine = isset($this->opts['engine']) ? strtolower((string)$this->opts['engine']) : 'auto';
+		if($engine === 'native'){return false;}
+		if(PHP_VERSION_ID < 70400 || !extension_loaded('mbstring')){return false;}
+		$autoload = __DIR__.'/lib/commonmark/autoload.php';
+		if(!class_exists('League\\CommonMark\\GithubFlavoredMarkdownConverter', false)){
+			if(!is_file($autoload)){return false;}
+			require_once $autoload;
+		}
+		return class_exists('League\\CommonMark\\GithubFlavoredMarkdownConverter');
+	}
+
+	/** 使用 league/commonmark 2.x 解析，并衔接标题 ID / TOC / 轻量代码着色 / URL 兜底 */
+	private function parseCommonMark($text){
+		$xhtml = !empty($this->opts['xhtml']) ? ' /' : '';
+		$allowHtml = !empty($this->opts['allowHtml']);
+		$config = array(
+			'html_input'         => $allowHtml ? 'allow' : 'escape',
+			'allow_unsafe_links' => false,
+			'renderer'           => array(
+				'soft_break' => !empty($this->opts['breaks']) ? '<br'.$xhtml.'>' : "\n",
+			),
+		);
+		$ckey = ($allowHtml ? '1' : '0').(!empty($this->opts['breaks']) ? '1' : '0').$xhtml;
+		if(!isset(self::$cmConverters[$ckey])){
+			self::$cmConverters[$ckey] = new \League\CommonMark\GithubFlavoredMarkdownConverter($config);
+		}
+		$html = self::$cmConverters[$ckey]->convert($text)->getContent();
+		$self = $this;
+
+		// 为标题注入 id 并收集供 toc() 使用
+		$collect = !empty($this->opts['toc']) || (isset($this->opts['headingId']) && $this->opts['headingId'] !== 'none');
+		if($collect){
+			$html = preg_replace_callback('~<h([1-6])>(.*?)</h\1>~s', function($m) use ($self){
+				$level = (int)$m[1];
+				$inner = $m[2];
+				$plain = trim(html_entity_decode(strip_tags($inner), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+				$id = $self->headingId($plain, $level);
+				if($id !== '' && !empty($self->opts['toc'])){
+					$self->headings[] = array('level' => $level, 'id' => $id, 'text' => $plain);
+				}
+				$attr = $id !== '' ? ' id="'.$self->attr($id).'"' : '';
+				return '<h'.$level.$attr.'>'.$inner.'</h'.$level.'>';
+			}, $html);
+		}
+
+		// 可选轻量代码高亮（保持与 native 引擎一致）
+		if(!empty($this->opts['highlight'])){
+			$html = preg_replace_callback('~<pre><code(?: class="language-([A-Za-z0-9_+-]+)")?>(.*?)</code></pre>~s', function($m) use ($self){
+				$lang = isset($m[1]) ? strtolower($m[1]) : '';
+				$raw  = html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+				return $self->codeBlock($raw, $lang);
+			}, $html);
+		}
+
+		// URL 协议二次兜底（拦截 blob: / filesystem: / file: / data:image/svg+xml）
+		$html = preg_replace_callback('~\b(href|src)="([^"]*)"~i', function($m) use ($self){
+			$attr = strtolower($m[1]);
+			$url  = html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			$safe = $self->safeUrl($url, $attr === 'src');
+			return $m[1].'="'.$self->attr($safe).'"';
+		}, $html);
+
+		// 默认 xhtml=false 时将自闭合空标签统一为 HTML5 形态
+		if($xhtml === ''){
+			$html = preg_replace('~<(br|hr|img|input)\b([^>]*?)\s*/>~i', '<$1$2>', $html);
+		}
+		return trim($html);
 	}
 
 	/**
@@ -710,6 +789,7 @@ class Markdown{
 	 * 再整体转义，最后处理强调、链接、换行，最后回填占位。
 	 */
 	private function inline($text){
+		$text = str_replace("\x02", '', (string)$text);
 		$stash = array();
 		$put = function($html) use (& $stash){
 			$k = "\x02".count($stash)."\x02";
